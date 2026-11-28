@@ -31,7 +31,7 @@ Add a row before starting; delete it the moment you stop. Rules are in `AGENTS.m
 
 | Surface / task | Claimed by (human or agent) | Since (CET) | Refs |
 |---|---|---|---|
-| _none_ | | | |
+| Vonage live calls for guest and ops | Codex (Ali's Issue #1) | 2026-11-28 15:04 CET | Issue #1, EXP-0008, `ali/vonage-video` |
 
 ---
-Last updated: 2026-11-28 13:46 CET by hackathon-setup agent
+Last updated: 2026-11-28 15:04 CET by Codex (Issue #1 claimed)
