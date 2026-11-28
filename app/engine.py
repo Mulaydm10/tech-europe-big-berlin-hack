@@ -335,11 +335,13 @@ class Engine:
             raise ValueError("invalid team or scope")
         r = self.reservations[case.reservation_id]
         unit = self.units[r["unit_id"]]
-        existing = self._find_duplicate(team, scope, unit, case.type)
+        existing = self._find_duplicate(team, scope, unit, case.type, case)
         if existing:
             if case.id not in existing.linked_cases:
                 existing.linked_cases.append(case.id)
             existing.log(f"Same problem reported by {r['guest_name']} ({case.id}): linked instead of duplicated")
+            if title and title[:60].lower() not in (existing.title or "").lower():
+                existing.log(f"Also asked: {title}")   # keep the new wording on the one ticket
             if SEVERITY_RANK[priority] > SEVERITY_RANK[existing.priority]:
                 existing.priority = priority
                 existing.log(f"Priority raised to {priority}")
@@ -437,12 +439,27 @@ class Engine:
         sla = min(t["sla_hours"] for t in spec["tickets"])
         self._host(rid, spec["guest_update"].format(**ctx, sla_hours=sla), {"tag": "escalated"})
 
-    def _find_duplicate(self, team: str, scope: str, unit: dict, ctype: str) -> Ticket | None:
+    def _find_duplicate(self, team: str, scope: str, unit: dict, ctype: str,
+                        case: Case | None = None) -> Ticket | None:
+        """An open ticket that is really the same job. Arbio's own rule: a second report widens the
+        ticket, it does not multiply it."""
         for tk in self.tickets.values():
-            if tk.status == "done" or tk.team != team or tk.scope != scope:
+            if tk.status == "done" or tk.team != team:
                 continue
-            same_place = (scope == "building" and tk.building_id == unit["building_id"]) or \
-                         (scope == "unit" and tk.unit_id == unit["id"])
+            # the same team never holds two open tickets for one case: that is a duplicate ask,
+            # whatever scope each was filed under
+            if case is not None and case.id in ([tk.case_id] + list(tk.linked_cases)):
+                return tk
+            if tk.scope != scope:
+                continue
+            same_place = (
+                (scope == "building" and tk.building_id == unit["building_id"])
+                or (scope == "unit" and tk.unit_id == unit["id"])
+                # reservation scope was never matched here, so one guest could collect several
+                # tickets with the same team for the same problem
+                or (scope == "reservation" and case is not None
+                    and tk.reservation_id == case.reservation_id)
+            )
             if same_place and self.cases[tk.case_id].type == ctype:
                 return tk
         return None
