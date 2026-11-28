@@ -8,6 +8,7 @@ import {
   speakLive,
   startSession,
   transcribeLive,
+  trace,
   videoLink,
   type LiveMessage,
   type Session,
@@ -179,7 +180,9 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
       setDraft("");
       setAttach(null);
       setMsgs((m) => [...m, { from: "guest", text: body || (picture ? "(sent a photo)" : "") }]);
+      trace(session, "send", { chars: body.length, withPhoto: !!picture });
       const st = await sendLive(session, body || "Here is a photo of the problem.", picture?.b64);
+      trace(session, st ? "send_ok" : "send_failed", { messages: st?.messages.length ?? 0 });
       if (st) {
         version.current = st.version;
         setMsgs(st.messages);
@@ -194,33 +197,63 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
   async function dictate() {
     if (!session) return;
     if (rec) {
+      trace(session, "mic_stop_pressed");
       recorder.current?.stop();
       return;
     }
+    // getUserMedia only exists on a secure origin; on plain http it is undefined, not an error
+    if (!navigator.mediaDevices?.getUserMedia) {
+      trace(session, "mic_unavailable", { secure: window.isSecureContext, origin: location.protocol });
+      setNote(
+        window.isSecureContext
+          ? "This browser will not give access to a microphone. Typing works too."
+          : "The microphone needs a secure (https) page. Typing works too.",
+      );
+      return;
+    }
     try {
+      trace(session, "mic_requesting");
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream);
+      const mime = ["audio/webm", "audio/mp4", "audio/ogg"].find((m) => MediaRecorder.isTypeSupported(m));
+      const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      trace(session, "mic_started", { mime: mr.mimeType || "default" });
       const chunks: Blob[] = [];
       mr.ondataavailable = (e) => chunks.push(e.data);
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         setRec(false);
+        const clip = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+        trace(session, "mic_recorded", { bytes: clip.size, type: clip.type, chunks: chunks.length });
+        if (clip.size < 1200) {
+          setNote("That was too short to hear. Hold the button while you speak.");
+          return;
+        }
         setNote("Transcribing…");
         try {
-          const wav = await toWav(new Blob(chunks, { type: mr.mimeType || "audio/webm" }));
+          const wav = await toWav(clip);
+          trace(session, "mic_converted", { wavBytes: wav.size });
           const text = await transcribeLive(session, wav);
+          trace(session, "mic_transcribed", { words: text ? text.split(/\s+/).length : 0, empty: !text });
           setNote("");
           if (text) void send(text);
           else setNote("I could not make that out. Typing works too.");
-        } catch {
+        } catch (err) {
+          const why = err instanceof Error ? err.name : "unknown";
+          trace(session, "mic_failed", { stage: "convert_or_send", why });
           setNote("That recording could not be read. Typing works too.");
         }
       };
       recorder.current = mr;
       mr.start();
       setRec(true);
-    } catch {
-      setNote("No microphone available. Typing works too.");
+    } catch (err) {
+      const why = err instanceof Error ? err.name : "unknown";
+      trace(session, "mic_denied", { why });
+      setNote(
+        why === "NotAllowedError"
+          ? "The microphone was blocked. Allow it in the address bar, then try again."
+          : "No microphone available. Typing works too.",
+      );
     }
   }
 
@@ -232,6 +265,7 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
     }
     setNote(file.type.startsWith("video/") ? "Taking a frame from the video…" : "");
     try {
+      trace(session, "attach_picked", { kind: file.type, kb: Math.round(file.size / 1024) });
       const b64 = await toFrame(file);
       setAttach({ b64, preview: `data:image/jpeg;base64,${b64}`, kind: file.type });
       setNote("");

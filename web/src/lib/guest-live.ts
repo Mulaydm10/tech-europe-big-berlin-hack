@@ -28,6 +28,18 @@ export type LiveState = {
 
 const auth = (s: Session) => ({ Authorization: `Bearer ${s.token}`, "Content-Type": "application/json" });
 
+/** Report what the browser saw, so a failure that never reaches the server is still traceable.
+ *  Never send the token, the transcript or the audio: only names and numbers. */
+export function trace(s: Session | null, event: string, data: Record<string, unknown> = {}): void {
+  if (!s) return;
+  void fetch(`${FIXFLOW_API}/api/widget/${s.reservation_id}/log`, {
+    method: "POST",
+    headers: auth(s),
+    body: JSON.stringify({ event, data }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
 export async function startSession(name: string, language: string): Promise<Session | null> {
   try {
     const r = await fetch(`${FIXFLOW_API}/api/widget/demo-session`, {

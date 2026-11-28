@@ -177,6 +177,14 @@ class ModelSwitch(BaseModel):
     smart: str | None = None  # Dispatcher model
 
 
+@app.get("/api/logs")
+def system_logs(after: int = 0, where: str | None = None, limit: int = 300):
+    """Trace window for whoever is running the demo. Deliberately NOT on the public mirror:
+    it carries conversation metadata, so it stays on the private tailnet."""
+    from . import obs
+    return obs.tail(after=after, where=where, limit=min(limit, 1000))
+
+
 @app.get("/api/models")
 def models_get():
     from . import llm

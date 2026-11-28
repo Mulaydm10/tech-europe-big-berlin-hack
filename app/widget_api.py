@@ -19,6 +19,8 @@ from fastapi import APIRouter, Header, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
+from .obs import Timer, log
+
 from .engine import Engine
 
 TOKEN_LIFETIME_SECONDS = 24 * 60 * 60
@@ -98,6 +100,11 @@ class DemoSession(BaseModel):
     language: str = Field(default="en", max_length=5)
 
 
+class ClientEvent(BaseModel):
+    event: str = Field(max_length=60)
+    data: dict | None = None
+
+
 class CallRequest(BaseModel):
     phone: str = Field(min_length=6, max_length=24)
 
@@ -109,6 +116,11 @@ class CallRequest(BaseModel):
 DEMO_PREFIX = "rsv-demo-"
 DEMO_MAX = 60                      # keep the engine small; oldest demo stays are recycled
 _rate: dict[str, list[float]] = {}  # ip -> recent session starts
+
+
+def _who(ip: str) -> str:
+    """A short stable tag for one client. Enough to spot abuse, not enough to identify anybody."""
+    return hashlib.sha256(f"fixflow:{ip}".encode()).hexdigest()[:8]
 
 
 def _rate_ok(ip: str, limit: int = 40, window: float = 300.0) -> bool:
@@ -172,8 +184,10 @@ def register_widget_routes(engine: Engine) -> APIRouter:
         Only reservations this route created can be opened this way."""
         ip = (request.client.host if request.client else "?") or "?"
         if not _rate_ok(ip):
+            log("widget", "rate_limited", client=_who(ip))
             raise HTTPException(429, "too many sessions from this address, try again in a few minutes")
         rid = _new_demo_stay(engine, body.name, body.language)
+        log("widget", "session_opened", rid=rid, client=_who(ip), lang=body.language)
         expires_at = int(time.time()) + TOKEN_LIFETIME_SECONDS
         unit = engine.units[engine.reservations[rid]["unit_id"]]
         return {"reservation_id": rid, "token": issue_guest_token(rid, expires_at=expires_at),
@@ -186,7 +200,10 @@ def register_widget_routes(engine: Engine) -> APIRouter:
         _authorize(reservation_id, authorization)
         from . import voice
         lang = engine.reservations.get(reservation_id, {}).get("language", "en")
-        audio = await voice.tts(body.text[:600], lang)
+        with Timer("voice", "tts", rid=reservation_id, chars=len(body.text)):
+            audio = await voice.tts(body.text[:600], lang)
+        log("voice", "tts_result", rid=reservation_id, bytes=len(audio) if audio else 0,
+            configured=voice.enabled())
         if not audio:
             raise HTTPException(503, "voice is not configured")
         return Response(audio, media_type="audio/wav")
@@ -197,12 +214,21 @@ def register_widget_routes(engine: Engine) -> APIRouter:
         _authorize(reservation_id, authorization)
         from . import voice
         raw = await request.body()
+        head = raw[:4].decode("ascii", "replace") if len(raw) >= 4 else ""
+        log("voice", "stt_received", rid=reservation_id, bytes=len(raw), header=head,
+            looks_like_wav=head == "RIFF", content_type=request.headers.get("content-type"))
         if not raw:
             raise HTTPException(400, "no audio")
+        if len(raw) < 2000:
+            log("voice", "stt_too_short", rid=reservation_id, bytes=len(raw))
+            raise HTTPException(400, "that clip was too short to hear")
         lang = engine.reservations.get(reservation_id, {}).get("language", "en")
-        text = await voice.stt(raw, lang)
+        with Timer("voice", "stt", rid=reservation_id, bytes=len(raw)):
+            text = await voice.stt(raw, lang)
+        log("voice", "stt_result", rid=reservation_id, words=len((text or "").split()),
+            empty=not text, configured=voice.enabled())
         if text is None:
-            raise HTTPException(503, "transcription is not configured")
+            raise HTTPException(503, "transcription did not return anything")
         return {"text": text}
 
     @router.post("/{reservation_id}/call")
@@ -218,9 +244,12 @@ def register_widget_routes(engine: Engine) -> APIRouter:
         lang = res.get("language", "en")
         greeting = ("Hallo, hier ist Mia von Arbio. Wie kann ich helfen?" if lang == "de"
                     else "Hello, this is Mia from Arbio guest support. How can I help?")
+        log("phone", "callback_requested", rid=reservation_id)
         try:
-            out = await phone.start(reservation_id, number, greeting, lang)
+            with Timer("phone", "start_call", rid=reservation_id):
+                out = await phone.start(reservation_id, number, greeting, lang)
         except Exception as exc:                      # Vonage not configured, or the number is unverified
+            log("phone", "callback_failed", rid=reservation_id, error=str(exc)[:200])
             raise HTTPException(503, f"could not place the call: {exc}") from exc
         return {"ok": True, "calling": number, "detail": out}
 
@@ -234,6 +263,15 @@ def register_widget_routes(engine: Engine) -> APIRouter:
             return {"ok": True, "token": token, "url": video_invite.link(token)}
         except Exception as exc:
             raise HTTPException(503, f"video is not configured: {exc}") from exc
+
+    @router.post("/{reservation_id}/log")
+    def widget_log(reservation_id: str, body: ClientEvent, authorization: str | None = Header(default=None)) -> dict:
+        """What the guest's browser saw. Only names and numbers: no token, no audio, no transcript."""
+        _authorize(reservation_id, authorization)
+        safe = {k: v for k, v in (body.data or {}).items()
+                if k not in ("token", "authorization", "text", "transcript") and len(str(v)) < 120}
+        log("browser", body.event[:60], rid=reservation_id, **safe)
+        return {"ok": True}
 
     @router.get("/{reservation_id}")
     def get_conversation(
@@ -262,9 +300,14 @@ def register_widget_routes(engine: Engine) -> APIRouter:
             raise HTTPException(400, "message is empty")
         if body.image_b64 and len(body.image_b64) > 3_000_000:
             raise HTTPException(413, "attachment too large")
-        replies = engine.guest_message(
-            reservation_id, text or "(sent a photo)", body.image_b64,
-            channel="video" if body.image_b64 else "chat")
+        log("widget", "guest_message", rid=reservation_id, chars=len(text),
+            image_kb=round(len(body.image_b64) / 1024) if body.image_b64 else 0)
+        with Timer("widget", "agents_turn", rid=reservation_id):
+            replies = engine.guest_message(
+                reservation_id, text or "(sent a photo)", body.image_b64,
+                channel="video" if body.image_b64 else "chat")
+        log("widget", "replied", rid=reservation_id, replies=len(replies),
+            chars=sum(len(r.get("text", "")) for r in replies))
         return {**_conversation(engine, reservation_id), "replies": [
             {key: message[key] for key in MESSAGE_FIELDS if key in message}
             for message in replies
