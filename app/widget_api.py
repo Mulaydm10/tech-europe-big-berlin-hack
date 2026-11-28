@@ -82,6 +82,13 @@ class WidgetMessage(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
 
 
+class WidgetGuestMessage(BaseModel):
+    """What the guest sends: words, a picture, or both. A video is sampled to a frame in the browser,
+    because the Vision agent reads frames."""
+    text: str = Field(default="", max_length=2000)
+    image_b64: str | None = Field(default=None)
+
+
 class TokenRequest(BaseModel):
     reservation_id: str
 
@@ -244,16 +251,20 @@ def register_widget_routes(engine: Engine) -> APIRouter:
     @router.post("/{reservation_id}/messages")
     def send_message(
         reservation_id: str,
-        body: WidgetMessage,
+        body: WidgetGuestMessage,
         authorization: str | None = Header(default=None),
     ) -> dict:
         _authorize(reservation_id, authorization)
         if reservation_id not in engine.reservations:
             raise HTTPException(404, "reservation not found")
         text = body.text.strip()
-        if not text:
+        if not text and not body.image_b64:
             raise HTTPException(400, "message is empty")
-        replies = engine.guest_message(reservation_id, text, channel="chat")
+        if body.image_b64 and len(body.image_b64) > 3_000_000:
+            raise HTTPException(413, "attachment too large")
+        replies = engine.guest_message(
+            reservation_id, text or "(sent a photo)", body.image_b64,
+            channel="video" if body.image_b64 else "chat")
         return {**_conversation(engine, reservation_id), "replies": [
             {key: message[key] for key in MESSAGE_FIELDS if key in message}
             for message in replies

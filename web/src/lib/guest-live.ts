@@ -43,12 +43,16 @@ export async function startSession(name: string, language: string): Promise<Sess
   }
 }
 
-export async function sendLive(s: Session, text: string): Promise<LiveState | null> {
+export async function sendLive(
+  s: Session,
+  text: string,
+  imageB64?: string | null,
+): Promise<LiveState | null> {
   try {
     const r = await fetch(`${FIXFLOW_API}/api/widget/${s.reservation_id}/messages`, {
       method: "POST",
       headers: auth(s),
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, image_b64: imageB64 ?? null }),
       signal: AbortSignal.timeout(120000), // the agents may search, diagnose and route
     });
     if (!r.ok) return null;

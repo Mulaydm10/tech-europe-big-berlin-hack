@@ -22,6 +22,39 @@ const prompts = [
   ["Late checkout", "Could I check out late tomorrow?"],
 ];
 
+const MAX_EDGE = 1280;        // the Vision agent does not need more, and the payload stays small
+
+/** A picture the Vision agent can read: downscaled, JPEG, base64 without the data: prefix. */
+async function toFrame(file: File): Promise<string> {
+  const bitmap = file.type.startsWith("video/")
+    ? await frameFromVideo(file)
+    : await createImageBitmap(file);
+  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.82).split(",")[1];
+}
+
+/** Videos are sampled: the agents read a frame, so take one a little way in rather than black frame 0. */
+function frameFromVideo(file: File): Promise<ImageBitmap> {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.muted = true;
+    video.src = URL.createObjectURL(file);
+    video.onloadedmetadata = () => {
+      video.currentTime = Math.min(1, (video.duration || 2) / 3);
+    };
+    video.onseeked = () => {
+      createImageBitmap(video).then(resolve, reject);
+      URL.revokeObjectURL(video.src);
+    };
+    video.onerror = () => reject(new Error("could not read that video"));
+  });
+}
+
 /** The agents write light markdown; render **bold** rather than showing the asterisks. */
 function Rich({ text }: { text: string }) {
   return (
@@ -56,6 +89,8 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
   const [panel, setPanel] = useState<"none" | "call" | "video">("none");
   const [phone, setPhone] = useState("");
   const [video, setVideo] = useState<string | null>(null);
+  const [attach, setAttach] = useState<{ b64: string; preview: string; kind: string } | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const version = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -106,12 +141,14 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
   const send = useCallback(
     async (text: string) => {
       const body = text.trim();
-      if (!session || !body || busy) return;
+      if (!session || (!body && !attach) || busy) return;
+      const picture = attach;
       setBusy(true);
       setNote("");
       setDraft("");
-      setMsgs((m) => [...m, { from: "guest", text: body }]);
-      const st = await sendLive(session, body);
+      setAttach(null);
+      setMsgs((m) => [...m, { from: "guest", text: body || (picture ? "(sent a photo)" : "") }]);
+      const st = await sendLive(session, body || "Here is a photo of the problem.", picture?.b64);
       if (st) {
         version.current = st.version;
         setMsgs(st.messages);
@@ -120,7 +157,7 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
       }
       setBusy(false);
     },
-    [session, busy],
+    [session, busy, attach],
   );
 
   async function dictate() {
@@ -148,6 +185,22 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
       setRec(true);
     } catch {
       setNote("No microphone available. Typing works too.");
+    }
+  }
+
+  async function pickFile(file: File | undefined) {
+    if (!file) return;
+    if (file.size > 40 * 1024 * 1024) {
+      setNote("That file is too big. Anything under 40 MB works.");
+      return;
+    }
+    setNote(file.type.startsWith("video/") ? "Taking a frame from the video…" : "");
+    try {
+      const b64 = await toFrame(file);
+      setAttach({ b64, preview: `data:image/jpeg;base64,${b64}`, kind: file.type });
+      setNote("");
+    } catch {
+      setNote("I could not read that file. A photo works best.");
     }
   }
 
@@ -288,6 +341,23 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
         ))}
       </div>
 
+      {attach ? (
+        <div className="mx-4 mb-1 flex items-center gap-3 rounded-xl bg-mist p-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={attach.preview} alt="What you are sending" className="h-14 w-14 rounded-lg object-cover" />
+          <p className="flex-1 text-base leading-5">
+            {attach.kind.startsWith("video/") ? "A frame from your video" : "Photo"} goes to the Vision agent.
+          </p>
+          <button
+            type="button"
+            onClick={() => setAttach(null)}
+            className="rounded-lg bg-white px-2 py-1 font-mono text-[10px] uppercase tracking-[0.08em]"
+          >
+            Remove
+          </button>
+        </div>
+      ) : null}
+
       <form
         className="border-t border-ink/10 p-3"
         onSubmit={(e) => {
@@ -296,6 +366,25 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
         }}
       >
         <div className="flex items-end gap-2">
+          <input
+            ref={picker}
+            type="file"
+            accept="image/*,video/*"
+            className="hidden"
+            onChange={(e) => {
+              void pickFile(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => picker.current?.click()}
+            title="Add a photo or a video"
+            aria-label="Add a photo or a video"
+            className="grid size-11 shrink-0 place-items-center rounded-xl bg-mist text-xl hover:bg-lime"
+          >
+            +
+          </button>
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -311,7 +400,7 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
           />
           <button
             type="submit"
-            disabled={busy || !draft.trim() || !session}
+            disabled={busy || (!draft.trim() && !attach) || !session}
             className="h-11 rounded-xl bg-ink px-4 text-base text-white disabled:opacity-40"
           >
             Send
