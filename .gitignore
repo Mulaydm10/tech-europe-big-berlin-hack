@@ -38,3 +38,7 @@ coverage/
 
 # real phone numbers for demo contacts (never commit)
 data/contacts.local.yaml
+
+# rulebook runtime state (answers + card edits are per-deployment)
+data/ledger_amendments.json
+data/team_card_edits.json

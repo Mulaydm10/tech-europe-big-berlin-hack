@@ -146,13 +146,34 @@ def assess(engine, case, latest_text: str, now: datetime, wait: float | None = N
         case.type not in ("checkout", "early_checkin") or re.search(r"smoke|rauchmelder|fire|gas", guest_texts, re.I))
     if case.type in ("heating", "hot_water") and sig["safety"] and not sig["vulnerable"]:
         real_danger = False  # cold without a vulnerable person is urgent, not an emergency
+    from . import autonomy, ledger
+    pay = None
+    if case.type in ("extension", "checkout", "early_checkin", "access", "parking"):
+        pay = autonomy.payment_gate(engine, case.reservation_id)
+        if not pay["allowed"]:
+            reasons.append(f"rulebook: {pay['reason']}")
+    open_q = ledger.open_question(case.type, scope="guest")
+    internal_q = ledger.open_question(case.type, scope="internal")
+    if internal_q:
+        ledger.blocked(case.id, internal_q["id"])
+        reasons.append(f"rulebook: {internal_q['id']} is {internal_q['status']} internally "
+                       f"({internal_q.get('note')}) - noted on the ticket, does not block the guest")
+    if open_q:
+        ledger.blocked(case.id, open_q["id"])
+        reasons.append(f"rulebook: {open_q['id']} is {open_q['status']} ({open_q.get('note') or 'no written process'})")
     if real_danger:
         mode = "emergency"
         reasons.append("hard trigger: safety -> dispatch now, safety instructions first")
+    elif pay and not pay["allowed"]:
+        mode = "assist"
+        reasons.append(f"payment gate: {pay['decider']} must confirm before more stay or access is granted")
     elif sig["asked_for_human"] or sig["money"]:
         mode = "assist"
         reasons.append("hard trigger: " + ("guest asked for a person" if sig["asked_for_human"] else "money involved")
                        + " -> human approves the reply")
+    elif open_q:
+        mode = "assist"
+        reasons.append(f"the documents do not settle this ({open_q['id']}): ask {open_q.get('decider')}, do not guess")
     elif sig["chasing"] or (case.status == "escalated"):
         mode = "escalate"
         reasons.append("already with a team: update tickets, keep the guest informed")
@@ -165,7 +186,14 @@ def assess(engine, case, latest_text: str, now: datetime, wait: float | None = N
     else:
         mode = "auto"
         reasons.append("AI can solve this remotely")
-    return Verdict(mode, priority, score, can_ground, should_automate, reasons, sig)
+    v = Verdict(mode, priority, score, can_ground, should_automate, reasons, sig)
+    if pay and not pay["allowed"]:
+        v.signals["payment_gate"] = {"decider": pay["decider"], "reason": pay["reason"], "rule": pay["rule"]}
+    if open_q:
+        v.signals["open_rule"] = {"id": open_q["id"], "status": open_q["status"],
+                                  "question": open_q.get("note") or open_q["if"],
+                                  "decider": open_q.get("decider"), "quote": open_q["source"]["quote"][:200]}
+    return v
 
 
 def _next_arrival(engine, unit_id: str, now: datetime) -> datetime | None:

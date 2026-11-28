@@ -182,6 +182,7 @@ def build() -> tuple[dict, dict, dict]:
             "check_out": datetime.fromisoformat(f"{r['departureDate']}T{r.get('checkOutTime') or '11:00'}"),
             "channel": r["channelName"], "notes": ", ".join(notes), "lifecycle": r["lifecycleState"],
             "payment": r["paymentState"], "door_code": active[0]["code"] if active else None,
+            "paid": r.get("totalPaid"), "price": r.get("totalPrice"),
             "nights": (datetime.fromisoformat(r["departureDate"]) - datetime.fromisoformat(r["arrivalDate"])).days,
         }
     return buildings, units, reservations

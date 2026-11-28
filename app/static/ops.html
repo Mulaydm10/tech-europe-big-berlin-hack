@@ -65,6 +65,22 @@
   .sit{border-radius:16px;background:#fff;border:1px solid rgba(24,24,27,.07);padding:14px;text-align:left;transition:transform .5s cubic-bezier(.32,.72,0,1),box-shadow .5s cubic-bezier(.32,.72,0,1)}
   .sit:hover{transform:translateY(-2px);box-shadow:0 12px 30px -16px rgba(24,24,27,.25)}
   .sit .s-ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-size:19px}
+  /* rulebook */
+  .rb-card{border-radius:18px;background:#fff;border:1px solid rgba(24,24,27,.08);padding:16px;display:flex;flex-direction:column;gap:10px}
+  .rb-card.edited{border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.1)}
+  .rb-ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:19px;background:#f4f4f5;color:#3f3f46}
+  .cap{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:3px 9px;border-radius:999px;cursor:pointer;border:1px solid transparent;transition:all .35s cubic-bezier(.32,.72,0,1);user-select:none}
+  .cap.on{background:#ecfdf5;color:#047857;border-color:#a7f3d0}.cap.off{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
+  .cap.none{background:#fafafa;color:#a1a1aa;border-color:#e4e4e7}
+  .cap:hover{transform:translateY(-1px)}
+  .rb-src{font-size:10.5px;color:#71717a;border-left:2px solid #e4e4e7;padding-left:8px;line-height:1.45;font-style:italic}
+  .rule{border-radius:14px;border:1px solid rgba(24,24,27,.07);background:#fff;padding:12px}
+  .rule.contested{border-left:4px solid #f59e0b}.rule.gap{border-left:4px solid #ef4444}
+  .rule.stale{border-left:4px solid #a1a1aa}.rule.settled{border-left:4px solid #10b981}
+  .st{font-size:10px;text-transform:uppercase;letter-spacing:.1em;padding:2px 8px;border-radius:999px;font-weight:600}
+  .st.contested{background:#fffbeb;color:#92400e}.st.gap{background:#fef2f2;color:#991b1b}
+  .st.stale{background:#f4f4f5;color:#52525b}.st.settled{background:#ecfdf5;color:#047857}
+  .quote{font-size:11.5px;color:#3f3f46;background:#fafafa;border-left:3px solid #d4d4d8;padding:7px 10px;border-radius:0 8px 8px 0;line-height:1.5}
   /* context graph */
   .cg-wrap{background:#0c0c0e;border-radius:20px;padding:18px;color:#e4e4e7;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
   .cg-head{display:flex;align-items:center;gap:12px}.cg-stats{margin-left:auto;font-size:12px;color:#a1a1aa}.cg-stats b{color:#6ee7b7}
@@ -221,8 +237,8 @@ function render(){
   const st=S.stats, tk=Object.values(S.tickets);
   document.getElementById("clock").textContent=(S.arbio?"Arbio time · ":"")+new Date(S.now).toLocaleString([], {weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
   document.getElementById("ai").innerHTML=S.llm?'<span class="text-emerald-600">● AI agents online</span>':'<span class="text-slate-400">● Rule fallback (no AI key)</span>';
-  const views=[["flow","AI flow","live"],["situations","Situations",S.arbio?"14":""],["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions],["e2e","E2E results","14"],["graph","Context graph",""]];
-  const NI={graph:"ph-graph",e2e:"ph-check-square-offset",flow:"ph-graph",situations:"ph-film-script",tickets:"ph-ticket",board:"ph-kanban",conversations:"ph-chats-circle",agents:"ph-robot"};
+  const views=[["flow","AI flow","live"],["situations","Situations",S.arbio?"14":""],["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions],["e2e","E2E results","14"],["graph","Context graph",""],["rulebook","Rulebook","RB"]];
+  const NI={rulebook:"ph-scales",graph:"ph-graph",e2e:"ph-check-square-offset",flow:"ph-graph",situations:"ph-film-script",tickets:"ph-ticket",board:"ph-kanban",conversations:"ph-chats-circle",agents:"ph-robot"};
   document.getElementById("nav").innerHTML=views.map(([k,l,n])=>`<button onclick="go('${k}')" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl ${view===k?"nav-on":"hover:bg-zinc-100"}"><i class="ph ${NI[k]} text-[17px]"></i>${l}<span class="ml-auto text-xs ${view===k?"text-slate-300":"text-slate-400"}">${n||""}</span></button>`).join("");
   document.getElementById("teams").innerHTML=`<button onclick="team='';render()" class="w-full flex px-3 py-1.5 rounded-md ${!team?"bg-slate-100 font-medium":"hover:bg-slate-50"}">All teams<span class="ml-auto text-xs text-slate-400">${st.open_tickets}</span></button>`+
     Object.entries(S.teams).map(([k,t])=>`<button onclick="team='${k}';render()" class="w-full flex items-center gap-2 px-3 py-1.5 rounded-md ${team===k?"bg-slate-100 font-medium":"hover:bg-slate-50"}"><span class="w-2 h-2 rounded-full ${(C[t.color]||C.slate)[2]}"></span>${esc(t.label)}<span class="ml-auto text-xs text-slate-400">${st.by_team[k]||""}</span></button>`).join("");
@@ -232,7 +248,7 @@ function render(){
   document.getElementById("kpis").innerHTML=K.map(([l,v,s,c],i)=>`<div class="kpi ${i===1?"accent":c?"warn":""}"><div class="k-ic"><i class="ph ${KI[i]}"></i></div><div class="min-w-0"><div class="text-[11px] text-zinc-500">${l}</div><div class="text-xl font-semibold tabular-nums leading-tight ${c||""}">${v}</div><div class="text-[10.5px] text-zinc-400 truncate">${s||"&nbsp;"}</div></div></div>`).join("");
   document.getElementById("title").textContent=views.find(x=>x[0]===view)[1]+(team?" · "+S.teams[team].label:"");
   const el=document.getElementById("view");
-  el.innerHTML=view==="graph"?graphView():view==="e2e"?e2eView():view==="flow"?flowView():view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
+  el.innerHTML=view==="rulebook"?rulebookView():view==="graph"?graphView():view==="e2e"?e2eView():view==="flow"?flowView():view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
   if(view==="tickets"){ const i=document.getElementById("q"); i.value=q; }
   const stage=document.getElementById("stage"); const showMap=view==="flow"||(view==="situations"&&curSit);
   stage.style.display=showMap?"":"none"; if(window.FlowViz) FlowViz.mount(stage); if(window.FlowViz) FlowViz.focusTeam(team);
@@ -278,6 +294,70 @@ function board(tk){
     </div>`).join("")}</div></div>`}).join("")}</div>`;
 }
 
+let RB=null, rbTab="teams", rbFilter="all";
+async function loadRB(){ RB=await (await fetch("/api/rulebook")).json(); render(); }
+async function rbPatch(team, body){ await fetch(`/api/rulebook/teams/${team}`,{method:"PATCH",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({by:"ops",...body})}); RB=null; V=null; await loadRB(); }
+function rbToggle(team, cap){ const c=RB.teams[team]; const may=new Set(c.may), no=new Set(c.may_not);
+  if(may.has(cap)){ may.delete(cap); no.add(cap); } else if(no.has(cap)){ no.delete(cap); } else { may.add(cap); no.delete(cap); }
+  rbPatch(team,{may:[...may],may_not:[...no]}); }
+function rbLimit(team, field, v){ rbPatch(team,{limits:{...RB.teams[team].limits,[field]:Number(v)||0}}); }
+async function rbAmend(rid){ const t=document.getElementById("am-"+rid); const v=t.value.trim(); if(!v) return;
+  await fetch(`/api/rulebook/rules/${rid}/amend`,{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({answer:v,by:"ops"})}); RB=null; V=null; await loadRB(); }
+function rulebookView(){
+  if(!RB){ loadRB(); return `<div class="text-sm text-zinc-400">Loading the rulebook…</div>`; }
+  const L=RB.ledger, c=L.counts;
+  const kpi=[["Rules from Arbio's own documents",c.total,"ph-scroll",""],["Settled",c.settled,"ph-check-circle",""],
+    ["Contested — AI must not guess",c.contested,"ph-warning-diamond","warn"],["Gaps — no written process",c.gap,"ph-question","warn"],
+    ["Cases blocked on an open rule",c.debt_cases,"ph-hand-palm",c.debt_cases?"warn":""],["Answered by a human",c.amended,"ph-seal-check","accent"]];
+  const tabs=["teams","rules"].map(t=>`<button onclick="rbTab='${t}';render()" class="text-xs px-3 py-1.5 rounded-full ${rbTab===t?"bg-zinc-900 text-white":"bg-white border border-zinc-200 hover:bg-zinc-50"}">${t==="teams"?"Team profile cards":"Rule ledger"}</button>`).join("");
+  return `<div class="text-sm text-zinc-500 mb-4 max-w-[80ch]">Arbio: <i>"What we do not have is the knowledge of what to do in a case… that lives in people's heads."</i>
+    This is that knowledge, extracted from their own documents with the source quote attached — and it governs what each AI team may do on its own. Edit a card and the next decision changes.</div>
+  <div class="grid sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5">${kpi.map(([l,v,i,k])=>`<div class="kpi ${k==="accent"?"accent":k==="warn"&&v?"warn":""}"><div class="k-ic"><i class="ph ${i}"></i></div><div class="min-w-0"><div class="text-[11px] text-zinc-500 leading-tight">${l}</div><div class="text-xl font-semibold">${v}</div></div></div>`).join("")}</div>
+  <div class="flex items-center gap-2 mb-4">${tabs}<span class="ml-auto text-[11px] text-zinc-400">built ${esc(L.built_at||"")} from ${L.sources.map(esc).join(" + ")}</span></div>
+  ${rbTab==="teams"?rbTeams():rbRules()}`;
+}
+function rbTeams(){
+  const caps=Object.keys(RB.capabilities);
+  return `<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">${Object.entries(RB.teams).map(([k,c])=>{
+    const src=c.sources||{};
+    return `<div class="rb-card ${c.edited?"edited":""}">
+      <div class="flex items-center gap-3"><div class="rb-ic"><i class="ph ${esc(c.icon)}"></i></div>
+        <div class="min-w-0"><div class="font-semibold text-sm">${esc(c.label)}</div>
+          <div class="text-[11px] text-zinc-500">${c.edited?`edited by ${esc(c.edited_by||"ops")}`:"as written in Arbio's documents"}</div></div></div>
+      <div class="text-[11px] uppercase tracking-wide text-zinc-400 font-semibold">Degrees of freedom</div>
+      <div class="flex flex-wrap gap-1.5">${caps.map(cap=>{const on=c.may.includes(cap), off=c.may_not.includes(cap);
+        return `<span class="cap ${on?"on":off?"off":"none"}" title="${esc(RB.capabilities[cap])} — click to change" onclick="rbToggle('${k}','${cap}')">${on?"✓":off?"✕":"–"} ${esc(cap.replace(/_/g," "))}</span>`}).join("")}</div>
+      <div class="flex gap-3 text-[11px] text-zinc-600">
+        <label>Spend limit €<input type="number" value="${c.limits.spend_eur}" onchange="rbLimit('${k}','spend_eur',this.value)" class="w-20 ml-1 border border-zinc-300 rounded px-1.5 py-0.5"></label>
+        <label>Compensation €<input type="number" value="${c.limits.compensation_eur}" onchange="rbLimit('${k}','compensation_eur',this.value)" class="w-20 ml-1 border border-zinc-300 rounded px-1.5 py-0.5"></label></div>
+      ${c.note?`<div class="text-[11px] text-zinc-500">${esc(c.note)}</div>`:""}
+      ${Object.entries(src).map(([f,s])=>`<div class="rb-src">“${esc(s.quote)}” <span class="not-italic text-zinc-400">— ${esc(s.doc)} · ${esc(s.section)} · ${esc(s.rule)}</span></div>`).join("")}
+    </div>`}).join("")}</div>`;
+}
+function rbRules(){
+  const all=RB.ledger.rules, f=rbFilter;
+  const shown=all.filter(r=>f==="all"||r.status===f||(f==="open"&&["contested","gap"].includes(r.status)));
+  const btn=(k,l)=>`<button onclick="rbFilter='${k}';render()" class="text-xs px-3 py-1.5 rounded-md ${f===k?"bg-zinc-900 text-white":"bg-white border border-zinc-200"}">${l}</button>`;
+  return `<div class="flex gap-2 mb-3">${btn("all","All "+all.length)}${btn("open","Needs a human "+(RB.ledger.counts.contested+RB.ledger.counts.gap))}${btn("contested","Contested")}${btn("gap","Gaps")}${btn("stale","Stale")}${btn("settled","Settled")}</div>
+  <div class="grid lg:grid-cols-2 gap-3">${shown.map(r=>`<div class="rule ${r.status}">
+    <div class="flex items-center gap-2 flex-wrap"><span class="text-[11px] font-mono text-zinc-400">${r.id}</span>
+      <span class="st ${r.status}">${r.status}</span>
+      ${r.scope==="internal"?`<span class="text-[10px] px-1.5 rounded bg-zinc-100 text-zinc-600">internal only — does not block the guest</span>`:""}
+      ${r.debt?`<span class="text-[10px] px-1.5 rounded bg-amber-100 text-amber-800">${r.debt} case${r.debt>1?"s":""} blocked</span>`:""}
+      ${(r.case_types||[]).length?`<span class="ml-auto text-[10px] text-zinc-400">${r.case_types.map(esc).join(", ")}</span>`:""}</div>
+    <div class="text-sm mt-1.5"><b>IF</b> ${esc(r.if)}</div>
+    ${r.then?`<div class="text-sm"><b>THEN</b> ${esc(r.then)}</div>`:""}
+    ${r.because?`<div class="text-[12px] text-zinc-500"><b>BECAUSE</b> ${esc(r.because)}</div>`:""}
+    ${r.note?`<div class="text-[11.5px] text-amber-800 mt-1">⚠ ${esc(r.note)}</div>`:""}
+    <div class="quote mt-2">“${esc(r.source.quote)}”<div class="text-[10px] text-zinc-400 mt-1 not-italic">${esc(r.source.doc)} · ${esc(r.source.section)}${r.source.written?" · written "+esc(r.source.written):""}${r.source.author?" · "+esc(r.source.author):""}</div></div>
+    ${(r.amendments||[]).map(am=>`<div class="mt-2 text-[11.5px] bg-emerald-50 border border-emerald-200 rounded-lg p-2"><b>Answered by ${esc(am.by)}</b> · ${esc(am.at)}<div>${esc(am.answer)}</div></div>`).join("")}
+    ${["contested","gap"].includes(r.status)&&!(r.amendments||[]).length?`<div class="mt-2 flex gap-2">
+      <input id="am-${r.id}" placeholder="${esc(r.decider||"Decider")}: settle this…" class="flex-1 text-xs border border-zinc-300 rounded-md px-2 py-1.5">
+      <button onclick="rbAmend('${r.id}')" class="text-xs px-3 rounded-md bg-emerald-600 text-white">Settle</button></div>`:""}
+  </div>`).join("")}</div>`;
+}
 let cgRid=null, cgDrawn=null;
 function graphView(){
   const opts=Object.values(S.reservations); if(!cgRid||!S.reservations[cgRid]){ const c=Object.values(S.cases).reverse().find(c=>c.type!=="double_booking"); cgRid=c?c.reservation_id:opts[0].id; }

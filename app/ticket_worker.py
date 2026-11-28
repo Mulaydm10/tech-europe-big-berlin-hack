@@ -131,6 +131,11 @@ def answered(engine, token: str, said: str) -> list[dict]:
     extra = c.get("extra_cost_eur")
     tk.log(note + f" -> in progress{f', ETA {when:%a %H:%M}' if when else ''}"
            + (f", extra cost {extra:.0f} EUR needs approval" if extra or c.get("needs_approval") else ""), "worker")
+    if extra:
+        from . import autonomy
+        gate = autonomy.check("property_management", "approve_spend", amount=float(extra),
+                              case_type=engine.cases[tk.case_id].type, case_id=tk.case_id)
+        tk.log(("Rulebook: " + gate["reason"]) + ("" if gate["allowed"] else f" -> {gate.get('escalate_to')} must approve"), "worker")
     if extra or c.get("needs_approval"):
         # Arbio: costs beyond the plan need Property Management's OK before anything is promised to the guest
         pm = next((t for t in engine.tickets.values() if t.case_id == tk.case_id and t.team == "property_management"

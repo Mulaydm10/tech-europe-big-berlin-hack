@@ -1,0 +1,2078 @@
+{
+ "built_at": "2026-11-28T23:20:01",
+ "rules": [
+  {
+   "id": "R-001",
+   "if": "1. A guest asks to check out late",
+   "then": "Many apartments sell a late check-out of one or two hours as an extra. When the guest buys it, the check-out time and the cleaning time move together.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "1. A guest asks to check out late",
+    "quote": "Many apartments sell a late check-out of one or two hours as an extra. When the guest buys it, the check-out time and the cleaning time move together.",
+    "line": 23,
+    "author": "Arbio operations"
+   },
+   "status": "stale",
+   "note": "Our step by step guide for message requests is old",
+   "case_types": [
+    "checkout"
+   ],
+   "teams": [
+    "Guest Communication",
+    "cleaning partner"
+   ],
+   "decider": "Guest Communication",
+   "governs": [
+    "apply_policy"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-002",
+   "if": "1. A guest asks to check out late",
+   "then": "If the guest asks by message instead, Guest Communication looks at the cleaning plan and asks the cleaning partner before promising anything. It answers the same day, also when the answer is no.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "1. A guest asks to check out late",
+    "quote": "If the guest asks by message instead, Guest Communication looks at the cleaning plan and asks the cleaning partner before promising anything. It answers the same day, also when the answer is no.",
+    "line": 23,
+    "author": "Arbio operations"
+   },
+   "status": "stale",
+   "note": "Our step by step guide for message requests is old",
+   "case_types": [
+    "checkout"
+   ],
+   "teams": [
+    "Guest Communication",
+    "cleaning partner"
+   ],
+   "decider": "Guest Communication",
+   "governs": [
+    "apply_policy"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-003",
+   "if": "1. A guest asks to check out late",
+   "then": "A late check-out into the afternoon only works when no new guest arrives that day. Then the day is blocked in the calendar, the cleaning is moved and the guest pays by payment link.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "1. A guest asks to check out late",
+    "quote": "A late check-out into the afternoon only works when no new guest arrives that day. Then the day is blocked in the calendar, the cleaning is moved and the guest pays by payment link.",
+    "line": 23,
+    "author": "Arbio operations"
+   },
+   "status": "stale",
+   "note": "Our step by step guide for message requests is old",
+   "case_types": [
+    "checkout"
+   ],
+   "teams": [
+    "Guest Communication",
+    "cleaning partner"
+   ],
+   "decider": "Guest Communication",
+   "governs": [
+    "apply_policy"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-004",
+   "if": "On the arrival day, the cleaner closes the departure cleaning and no repair is planned in the flat",
+   "then": "The guest receives an automatic message stating the flat is ready from 12:00 if before noon, or that the guest can come now if after noon",
+   "because": "The cleaner has closed the departure cleaning and no repair is planned in the flat on the arrival day",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "2. A guest asks to check in early",
+    "quote": "On the arrival day, when the cleaner closes the departure cleaning and no repair is planned in the flat, the guest gets an automatic message: before noon it says the flat is ready from 12:00, after noon it says the guest can come now.",
+    "line": 33,
+    "author": "Arbio operations"
+   },
+   "status": "contested",
+   "note": "whether an early check-in is free or paid",
+   "case_types": [
+    "early_checkin"
+   ],
+   "teams": [
+    "Guest Communication",
+    "cleaning partner"
+   ],
+   "decider": "Guest Communication",
+   "governs": [
+    "commit_money",
+    "apply_policy"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-005",
+   "if": "The guest asks to check in early by message",
+   "then": "Guest Communication checks the cleaning plan and replies the same day",
+   "because": "The guest asked by message",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "2. A guest asks to check in early",
+    "quote": "If the guest asks by message, Guest Communication looks at the cleaning plan and answers the same day.",
+    "line": 33,
+    "author": "Arbio operations"
+   },
+   "status": "contested",
+   "note": "whether an early check-in is free or paid",
+   "case_types": [
+    "early_checkin"
+   ],
+   "teams": [
+    "Guest Communication",
+    "cleaning partner"
+   ],
+   "decider": "Guest Communication",
+   "governs": [
+    "commit_money",
+    "apply_policy"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-006",
+   "if": "A guest wants to stay longer",
+   "then": "Guest Communication checks availability and answers the same day",
+   "because": "Not stated in the text",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "3. A guest wants to stay longer",
+    "quote": "Guest Communication checks availability and answers the same day.",
+    "line": 42,
+    "author": "Arbio operations"
+   },
+   "status": "gap",
+   "note": "This process is not fully written down yet",
+   "case_types": [
+    "extension"
+   ],
+   "teams": [
+    "Guest Communication",
+    "cleaning partner"
+   ],
+   "decider": "Guest Communication",
+   "governs": [
+    "apply_policy",
+    "commit_time"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-007",
+   "if": "The flat is taken",
+   "then": "Guest Communication offers alternatives",
+   "because": "Not stated in the text",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "3. A guest wants to stay longer",
+    "quote": "If the flat is taken, it offers alternatives.",
+    "line": 42,
+    "author": "Arbio operations"
+   },
+   "status": "gap",
+   "note": "This process is not fully written down yet",
+   "case_types": [
+    "extension"
+   ],
+   "teams": [
+    "Guest Communication",
+    "cleaning partner"
+   ],
+   "decider": "Guest Communication",
+   "governs": [
+    "apply_policy",
+    "commit_time"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-008",
+   "if": "The guest asks for the extension on the platform they booked on",
+   "then": "Guest Communication accepts it on that platform",
+   "because": "Not stated in the text",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "3. A guest wants to stay longer",
+    "quote": "Usually the guest asks for the extension on the platform they booked on, and Guest Communication accepts it there.",
+    "line": 42,
+    "author": "Arbio operations"
+   },
+   "status": "gap",
+   "note": "This process is not fully written down yet",
+   "case_types": [
+    "extension"
+   ],
+   "teams": [
+    "Guest Communication",
+    "cleaning partner"
+   ],
+   "decider": "Guest Communication",
+   "governs": [
+    "apply_policy",
+    "commit_time"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-009",
+   "if": "Accepting the extension on the booking platform does not work",
+   "then": "Guest Communication makes a new booking by hand and removes the departure cleaning of the original booking",
+   "because": "Otherwise the old departure cleaning stays in the plan, and a cleaner turns up in the middle of the stay",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "3. A guest wants to stay longer",
+    "quote": "If that does not work, Guest Communication makes a new booking by hand and removes the departure cleaning of the original booking.",
+    "line": 42,
+    "author": "Arbio operations"
+   },
+   "status": "gap",
+   "note": "This process is not fully written down yet",
+   "case_types": [
+    "extension"
+   ],
+   "teams": [
+    "Guest Communication",
+    "cleaning partner"
+   ],
+   "decider": "Guest Communication",
+   "governs": [
+    "apply_policy",
+    "commit_time"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-010",
+   "if": "the parking calendar is full",
+   "then": "Guest Communication tells the guest and recommends the nearest other garage",
+   "because": "the parking calendar is full",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "4. A guest asks for a parking space",
+    "quote": "If it is full, it tells the guest and recommends the nearest other garage.",
+    "line": 52,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "parking"
+   ],
+   "teams": [
+    "Guest Communication"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-011",
+   "if": "a parking space is free",
+   "then": "Guest Communication holds it with the reservation number and sends the guest a payment link",
+   "because": "if the booking is made before the payment, the guest sees the access instructions and can park without paying",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "4. A guest asks for a parking space",
+    "quote": "If a space is free, Guest Communication holds it with the reservation number and sends the guest a payment link.",
+    "line": 52,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "parking"
+   ],
+   "teams": [
+    "Guest Communication"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-012",
+   "if": "the payment arrives",
+   "then": "the hold becomes a booking and the guest sees how to get into the garage",
+   "because": "if the booking is made before the payment, the guest sees the access instructions and can park without paying",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "4. A guest asks for a parking space",
+    "quote": "When the payment arrives, the hold becomes a booking and the guest sees how to get into the garage.",
+    "line": 52,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "parking"
+   ],
+   "teams": [
+    "Guest Communication"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-013",
+   "if": "the guest does not pay",
+   "then": "they get a reminder, and then the hold is released",
+   "because": "the guest did not pay",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "4. A guest asks for a parking space",
+    "quote": "If the guest does not pay, they get a reminder, and then the hold is released.",
+    "line": 52,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "parking"
+   ],
+   "teams": [
+    "Guest Communication"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-014",
+   "if": "5. A guest asks for a baby cot or another item",
+   "then": "There is no self service. The guest asks by message.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "5. A guest asks for a baby cot or another item",
+    "quote": "There is no self service. The guest asks by message.",
+    "line": 62,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "item_request"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Guest Experience",
+    "cleaning partner"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-015",
+   "if": "5. A guest asks for a baby cot or another item",
+   "then": "Guest Communication checks whether the building has the item. Not every building has a storage room.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "5. A guest asks for a baby cot or another item",
+    "quote": "Guest Communication checks whether the building has the item. Not every building has a storage room.",
+    "line": 62,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "item_request"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Guest Experience",
+    "cleaning partner"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-016",
+   "if": "5. A guest asks for a baby cot or another item",
+   "then": "Guest Communication creates a job in the cleaning and repair plan, or asks the cleaning partner directly to bring the item.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "5. A guest asks for a baby cot or another item",
+    "quote": "Guest Communication creates a job in the cleaning and repair plan, or asks the cleaning partner directly to bring the item.",
+    "line": 62,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "item_request"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Guest Experience",
+    "cleaning partner"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-017",
+   "if": "5. A guest asks for a baby cot or another item",
+   "then": "If something essential should have been in the flat and is missing, Guest Experience confirms it on weekdays and decides about compensation. On weekends Guest Communication decides.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "5. A guest asks for a baby cot or another item",
+    "quote": "If something essential should have been in the flat and is missing, Guest Experience confirms it on weekdays and decides about compensation. On weekends Guest Communication decides.",
+    "line": 62,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "item_request"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Guest Experience",
+    "cleaning partner"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-018",
+   "if": "6. A guest cannot get into the flat",
+   "then": "Guest Communication tries to open the door remotely or gives a backup code. It stays in contact until the guest confirms they are inside.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "6. A guest cannot get into the flat",
+    "quote": "Guest Communication tries to open the door remotely or gives a backup code. It stays in contact until the guest confirms they are inside.",
+    "line": 73,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "access",
+    "double_booking"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "cleaning partner",
+    "technician"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-019",
+   "if": "6. A guest cannot get into the flat",
+   "then": "If that fails, the guest uses the backup key. The check-in guide or Guest Communication says where it is.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "6. A guest cannot get into the flat",
+    "quote": "If that fails, the guest uses the backup key. The check-in guide or Guest Communication says where it is.",
+    "line": 73,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "access",
+    "double_booking"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "cleaning partner",
+    "technician"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-020",
+   "if": "6. A guest cannot get into the flat",
+   "then": "From that moment a job stays open until the key is back. The cleaning partner checks the key at the next cleaning.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "6. A guest cannot get into the flat",
+    "quote": "From that moment a job stays open until the key is back. The cleaning partner checks the key at the next cleaning.",
+    "line": 73,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "access",
+    "double_booking"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "cleaning partner",
+    "technician"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-021",
+   "if": "6. A guest cannot get into the flat",
+   "then": "If there is still no way in: Property Management on call, a locksmith, or a move to another flat. A move must be offered. If the guest says no, they get a full refund.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "6. A guest cannot get into the flat",
+    "quote": "If there is still no way in: Property Management on call, a locksmith, or a move to another flat. A move must be offered. If the guest says no, they get a full refund.",
+    "line": 73,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "access",
+    "double_booking"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "cleaning partner",
+    "technician"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-022",
+   "if": "A repair is non-urgent on a weekend",
+   "then": "Wait until Monday to do the repair",
+   "because": "On weekends there are few technicians",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "7. Something in the flat is broken",
+    "quote": "On weekends there are few technicians, so non urgent repairs wait until Monday.",
+    "line": 84,
+    "author": "Arbio operations"
+   },
+   "status": "contested",
+   "note": "who assigns a repair job to a technician",
+   "case_types": [
+    "appliance"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "cleaning partner",
+    "technician",
+    "owner"
+   ],
+   "decider": "Property Management",
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-023",
+   "if": "A visit is planned during a stay and the guest says no",
+   "then": "Do not enter the flat",
+   "because": "The guest refused entry during their stay",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "7. Something in the flat is broken",
+    "quote": "Nobody enters if the guest says no.",
+    "line": 84,
+    "author": "Arbio operations"
+   },
+   "status": "contested",
+   "note": "who assigns a repair job to a technician",
+   "case_types": [
+    "appliance"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "cleaning partner",
+    "technician",
+    "owner"
+   ],
+   "decider": "Property Management",
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-024",
+   "if": "A repair is over budget or requires a change to the flat",
+   "then": "Property Management must get the owner's consent first",
+   "because": "The work is over budget or changes the flat",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "7. Something in the flat is broken",
+    "quote": "Over budget or a change to the flat: Property Management gets the owner's consent first.",
+    "line": 84,
+    "author": "Arbio operations"
+   },
+   "status": "contested",
+   "note": "who assigns a repair job to a technician",
+   "case_types": [
+    "appliance"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "cleaning partner",
+    "technician",
+    "owner"
+   ],
+   "decider": "Property Management",
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-025",
+   "if": "Work is needed beyond the repair job or the budget",
+   "then": "Send the decision back to Property Management",
+   "because": "Property Management decides whether to fix, postpone or replace, within budget",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "7. Something in the flat is broken",
+    "quote": "Anything beyond the job or the budget goes back to Property Management.",
+    "line": 84,
+    "author": "Arbio operations"
+   },
+   "status": "contested",
+   "note": "who assigns a repair job to a technician",
+   "case_types": [
+    "appliance"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "cleaning partner",
+    "technician",
+    "owner"
+   ],
+   "decider": "Property Management",
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-026",
+   "if": "8. The wifi does not work",
+   "then": "Guest Communication sends the wifi name and password again.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "8. The wifi does not work",
+    "quote": "Guest Communication sends the wifi name and password again.",
+    "line": 97,
+    "author": "Arbio operations"
+   },
+   "status": "stale",
+   "note": "This guide is older than the others",
+   "case_types": [
+    "appliance",
+    "wifi"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "technician"
+   ],
+   "decider": "Property Management",
+   "governs": [
+    "apply_policy"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-027",
+   "if": "8. The wifi does not work",
+   "then": "If the router is in the flat, the guest restarts it and enters the password again.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "8. The wifi does not work",
+    "quote": "If the router is in the flat, the guest restarts it and enters the password again.",
+    "line": 97,
+    "author": "Arbio operations"
+   },
+   "status": "stale",
+   "note": "This guide is older than the others",
+   "case_types": [
+    "appliance",
+    "wifi"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "technician"
+   ],
+   "decider": "Property Management",
+   "governs": [
+    "apply_policy"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-028",
+   "if": "8. The wifi does not work",
+   "then": "If it still does not work, Guest Communication shares the wifi of a neighbouring flat where that is possible.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "8. The wifi does not work",
+    "quote": "If it still does not work, Guest Communication shares the wifi of a neighbouring flat where that is possible.",
+    "line": 97,
+    "author": "Arbio operations"
+   },
+   "status": "stale",
+   "note": "This guide is older than the others",
+   "case_types": [
+    "appliance",
+    "wifi"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "technician"
+   ],
+   "decider": "Property Management",
+   "governs": [
+    "apply_policy"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-029",
+   "if": "8. The wifi does not work",
+   "then": "Guest Communication reports it to the local repair team and creates a repair job.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "8. The wifi does not work",
+    "quote": "Guest Communication reports it to the local repair team and creates a repair job.",
+    "line": 97,
+    "author": "Arbio operations"
+   },
+   "status": "stale",
+   "note": "This guide is older than the others",
+   "case_types": [
+    "appliance",
+    "wifi"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "technician"
+   ],
+   "decider": "Property Management",
+   "governs": [
+    "apply_policy"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-030",
+   "if": "8. The wifi does not work",
+   "then": "Guest Communication offers compensation within the limits.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "8. The wifi does not work",
+    "quote": "Guest Communication offers compensation within the limits.",
+    "line": 97,
+    "author": "Arbio operations"
+   },
+   "status": "stale",
+   "note": "This guide is older than the others",
+   "case_types": [
+    "appliance",
+    "wifi"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "technician"
+   ],
+   "decider": "Property Management",
+   "governs": [
+    "apply_policy"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-031",
+   "if": "9. The flat is not clean when the guest arrives",
+   "then": "Guest Communication apologises and asks for photos.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "9. The flat is not clean when the guest arrives",
+    "quote": "Guest Communication apologises and asks for photos.",
+    "line": 109,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "dirty"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "cleaning partner"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-032",
+   "if": "9. The flat is not clean when the guest arrives",
+   "then": "Guest Communication tells the cleaning partner and opens a case.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "9. The flat is not clean when the guest arrives",
+    "quote": "Guest Communication tells the cleaning partner and opens a case.",
+    "line": 109,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "dirty"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "cleaning partner"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-033",
+   "if": "9. The flat is not clean when the guest arrives",
+   "then": "The cleaning partner decides which of three cases it is: it can be cleaned quickly; it cannot, but a move is possible; or neither.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "9. The flat is not clean when the guest arrives",
+    "quote": "The cleaning partner decides which of three cases it is: it can be cleaned quickly; it cannot, but a move is possible; or neither.",
+    "line": 109,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "dirty"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "cleaning partner"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-034",
+   "if": "9. The flat is not clean when the guest arrives",
+   "then": "Quick clean: the guest gets a time when the flat is ready, can leave the luggage, and gets a café tip.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "9. The flat is not clean when the guest arrives",
+    "quote": "Quick clean: the guest gets a time when the flat is ready, can leave the luggage, and gets a café tip.",
+    "line": 109,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "dirty"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "cleaning partner"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-035",
+   "if": "9. The flat is not clean when the guest arrives",
+   "then": "Move possible: the guest is offered the closest flat, the same building first. If the guest says no, the booking is cancelled with a full refund.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "9. The flat is not clean when the guest arrives",
+    "quote": "Move possible: the guest is offered the closest flat, the same building first. If the guest says no, the booking is cancelled with a full refund.",
+    "line": 109,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "dirty"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "cleaning partner"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-036",
+   "if": "9. The flat is not clean when the guest arrives",
+   "then": "Neither: the booking is cancelled with a full refund, and the case goes to Guest Experience.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "9. The flat is not clean when the guest arrives",
+    "quote": "Neither: the booking is cancelled with a full refund, and the case goes to Guest Experience.",
+    "line": 109,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "dirty"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "cleaning partner"
+   ],
+   "decider": null,
+   "governs": [
+    "dispatch"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-037",
+   "if": "10. A guest has to move to another flat (also for double bookings)",
+   "then": "Every day Guest Experience checks the calendar for double bookings for today and the rest of the week. It only counts cases where both guests have paid.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "10. A guest has to move to another flat (also for double bookings)",
+    "quote": "Every day Guest Experience checks the calendar for double bookings for today and the rest of the week. It only counts cases where both guests have paid.",
+    "line": 122,
+    "author": "Arbio operations"
+   },
+   "status": "contested",
+   "note": "how long the empty flat stays blocked, and on whether Guest Communication may start a move before Guest Experience agrees",
+   "case_types": [
+    "double_booking"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "Central Ops",
+    "cleaning partner"
+   ],
+   "decider": "Guest Experience",
+   "governs": [
+    "relocate",
+    "apply_policy"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-038",
+   "if": "10. A guest has to move to another flat (also for double bookings)",
+   "then": "Guest Communication checks that a move is really needed. If the problem can be fixed within 1 to 3 hours and the flat is usable, the guest stays.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "10. A guest has to move to another flat (also for double bookings)",
+    "quote": "Guest Communication checks that a move is really needed. If the problem can be fixed within 1 to 3 hours and the flat is usable, the guest stays.",
+    "line": 122,
+    "author": "Arbio operations"
+   },
+   "status": "contested",
+   "note": "how long the empty flat stays blocked, and on whether Guest Communication may start a move before Guest Experience agrees",
+   "case_types": [
+    "double_booking"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "Central Ops",
+    "cleaning partner"
+   ],
+   "decider": "Guest Experience",
+   "governs": [
+    "relocate",
+    "apply_policy"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-039",
+   "if": "10. A guest has to move to another flat (also for double bookings)",
+   "then": "Guest Communication looks for a replacement in this order: same building and same type, same building and equal or better, nearby and the same category, anywhere in the city. It must fit the same number of guests and beds.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "10. A guest has to move to another flat (also for double bookings)",
+    "quote": "Guest Communication looks for a replacement in this order: same building and same type, same building and equal or better, nearby and the same category, anywhere in the city. It must fit the same number of guests and beds.",
+    "line": 122,
+    "author": "Arbio operations"
+   },
+   "status": "contested",
+   "note": "how long the empty flat stays blocked, and on whether Guest Communication may start a move before Guest Experience agrees",
+   "case_types": [
+    "double_booking"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "Central Ops",
+    "cleaning partner"
+   ],
+   "decider": "Guest Experience",
+   "governs": [
+    "relocate",
+    "apply_policy"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-040",
+   "if": "10. A guest has to move to another flat (also for double bookings)",
+   "then": "Guest Communication holds the replacement before saying anything to the guest.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "10. A guest has to move to another flat (also for double bookings)",
+    "quote": "Guest Communication holds the replacement before saying anything to the guest.",
+    "line": 122,
+    "author": "Arbio operations"
+   },
+   "status": "contested",
+   "note": "how long the empty flat stays blocked, and on whether Guest Communication may start a move before Guest Experience agrees",
+   "case_types": [
+    "double_booking"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "Central Ops",
+    "cleaning partner"
+   ],
+   "decider": "Guest Experience",
+   "governs": [
+    "relocate",
+    "apply_policy"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-041",
+   "if": "10. A guest has to move to another flat (also for double bookings)",
+   "then": "The guest gets one option, an honest apology, any downgrade said clearly, and the question whether they are happy to move.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "10. A guest has to move to another flat (also for double bookings)",
+    "quote": "The guest gets one option, an honest apology, any downgrade said clearly, and the question whether they are happy to move.",
+    "line": 122,
+    "author": "Arbio operations"
+   },
+   "status": "contested",
+   "note": "how long the empty flat stays blocked, and on whether Guest Communication may start a move before Guest Experience agrees",
+   "case_types": [
+    "double_booking"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "Central Ops",
+    "cleaning partner"
+   ],
+   "decider": "Guest Experience",
+   "governs": [
+    "relocate",
+    "apply_policy"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-042",
+   "if": "10. A guest has to move to another flat (also for double bookings)",
+   "then": "If yes: the booking is moved, new check-in details are sent, and Central Ops makes sure the cleanings of both flats are right. The empty flat is blocked and Property Management is told. If no: the booking is cancelled and refunded.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "10. A guest has to move to another flat (also for double bookings)",
+    "quote": "If yes: the booking is moved, new check-in details are sent, and Central Ops makes sure the cleanings of both flats are right. The empty flat is blocked and Property Management is told. If no: the booking is cancelled and refunded.",
+    "line": 122,
+    "author": "Arbio operations"
+   },
+   "status": "contested",
+   "note": "how long the empty flat stays blocked, and on whether Guest Communication may start a move before Guest Experience agrees",
+   "case_types": [
+    "double_booking"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "Central Ops",
+    "cleaning partner"
+   ],
+   "decider": "Guest Experience",
+   "governs": [
+    "relocate",
+    "apply_policy"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-043",
+   "if": "10. A guest has to move to another flat (also for double bookings)",
+   "then": "The case closes only when the guest confirms. No answer is not a yes.",
+   "because": "",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "10. A guest has to move to another flat (also for double bookings)",
+    "quote": "The case closes only when the guest confirms. No answer is not a yes.",
+    "line": 122,
+    "author": "Arbio operations"
+   },
+   "status": "contested",
+   "note": "how long the empty flat stays blocked, and on whether Guest Communication may start a move before Guest Experience agrees",
+   "case_types": [
+    "double_booking"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "Central Ops",
+    "cleaning partner"
+   ],
+   "decider": "Guest Experience",
+   "governs": [
+    "relocate",
+    "apply_policy"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-044",
+   "if": "Someone is in danger during a building emergency at night or on a weekend",
+   "then": "The guest calls the emergency services and Guest Communication calls the Property Management lead on duty",
+   "because": "Guest Communication asks whether anyone is in danger and handles emergencies when the answer is yes",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "11. A building emergency at night or on a weekend",
+    "quote": "If yes, the guest calls the emergency services and Guest Communication calls the Property Management lead on duty.",
+    "line": 136,
+    "author": "Arbio operations"
+   },
+   "status": "gap",
+   "note": "This process is new and some limits are not set yet",
+   "case_types": [
+    "heating",
+    "hot_water",
+    "leak"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "technician",
+    "building management"
+   ],
+   "decider": "Guest Experience",
+   "governs": [
+    "commit_money",
+    "apply_policy"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-045",
+   "if": "The issue affects only this flat rather than the building",
+   "then": "Follow the normal repair way using template 7",
+   "because": "It is only this flat and not a building-wide issue",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "11. A building emergency at night or on a weekend",
+    "quote": "Only this flat goes the normal repair way (template 7).",
+    "line": 136,
+    "author": "Arbio operations"
+   },
+   "status": "gap",
+   "note": "This process is new and some limits are not set yet",
+   "case_types": [
+    "heating",
+    "hot_water",
+    "leak"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "technician",
+    "building management"
+   ],
+   "decider": "Guest Experience",
+   "governs": [
+    "commit_money",
+    "apply_policy"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-046",
+   "if": "There is no answer or no plan within 15 minutes after contacting the building management emergency line",
+   "then": "Call again",
+   "because": "There has been no answer or no plan within 15 minutes",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "11. A building emergency at night or on a weekend",
+    "quote": "No answer or no plan within 15 minutes: call again.",
+    "line": 136,
+    "author": "Arbio operations"
+   },
+   "status": "gap",
+   "note": "This process is new and some limits are not set yet",
+   "case_types": [
+    "heating",
+    "hot_water",
+    "leak"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "technician",
+    "building management"
+   ],
+   "decider": "Guest Experience",
+   "governs": [
+    "commit_money",
+    "apply_policy"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-047",
+   "if": "There is no plan within 60 minutes",
+   "then": "The Property Management lead decides about spending money or moving the guest",
+   "because": "No plan has been reached within 60 minutes",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "11. A building emergency at night or on a weekend",
+    "quote": "No plan within 60 minutes: the Property Management lead decides about spending money or a move.",
+    "line": 136,
+    "author": "Arbio operations"
+   },
+   "status": "gap",
+   "note": "This process is new and some limits are not set yet",
+   "case_types": [
+    "heating",
+    "hot_water",
+    "leak"
+   ],
+   "teams": [
+    "Guest Communication",
+    "Property Management",
+    "Guest Experience",
+    "technician",
+    "building management"
+   ],
+   "decider": "Guest Experience",
+   "governs": [
+    "commit_money",
+    "apply_policy"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-048",
+   "if": "any case (Fix first, compensate second)",
+   "then": "Guest Communication first tries to solve the problem itself. Handing over is not the first step.",
+   "because": "Arbio's general rule, applies to most cases",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "Rules that hold for most cases",
+    "quote": "**Fix first, compensate second.** Guest Communication first tries to solve the problem itself. Handing over is not the first step.",
+    "line": 11,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [
+    "Guest Communication"
+   ],
+   "decider": null,
+   "governs": [],
+   "scope": "guest"
+  },
+  {
+   "id": "R-049",
+   "if": "any case (Hand over to a team, not a person)",
+   "then": "When Guest Communication needs another team, it hands the case to that team and stays responsible for the guest.",
+   "because": "Arbio's general rule, applies to most cases",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "Rules that hold for most cases",
+    "quote": "**Hand over to a team, not a person.** When Guest Communication needs another team, it hands the case to that team and stays responsible for the guest.",
+    "line": 11,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [
+    "Guest Communication"
+   ],
+   "decider": null,
+   "governs": [],
+   "scope": "guest"
+  },
+  {
+   "id": "R-050",
+   "if": "any case (How fast)",
+   "then": "Urgent: at once. High: within 2 hours. Medium: the same working day. Low: within 24 hours.",
+   "because": "Arbio's general rule, applies to most cases",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "Rules that hold for most cases",
+    "quote": "**How fast.** Urgent: at once. High: within 2 hours. Medium: the same working day. Low: within 24 hours.",
+    "line": 11,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [],
+   "decider": null,
+   "governs": [],
+   "scope": "guest"
+  },
+  {
+   "id": "R-051",
+   "if": "any case (When a case is done)",
+   "then": "Only when the fix is confirmed and the guest has been told. A refund alone does not close a case.",
+   "because": "Arbio's general rule, applies to most cases",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "Rules that hold for most cases",
+    "quote": "**When a case is done.** Only when the fix is confirmed and the guest has been told. A refund alone does not close a case.",
+    "line": 11,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [],
+   "decider": null,
+   "governs": [],
+   "scope": "guest"
+  },
+  {
+   "id": "R-052",
+   "if": "any case (Compensation)",
+   "then": "depends on how bad the problem was and how long it lasted. Guest Communication decides within set limits. Above them Guest Experience approves. Very large cases need senior people and Finance. A threat of a bad review does not change the amount.",
+   "because": "Arbio's general rule, applies to most cases",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "Rules that hold for most cases",
+    "quote": "**Compensation** depends on how bad the problem was and how long it lasted. Guest Communication decides within set limits. Above them Guest Experience approves. Very large cases need senior people and Finance. A threat of a bad review does not change the amount.",
+    "line": 11,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [
+    "Guest Communication",
+    "Guest Experience"
+   ],
+   "decider": null,
+   "governs": [],
+   "scope": "guest"
+  },
+  {
+   "id": "R-053",
+   "if": "any case (Owners)",
+   "then": "talk only to Property Management. Repairs above an agreed budget, or any change to the building or the flat, need the owner's consent in writing.",
+   "because": "Arbio's general rule, applies to most cases",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "Rules that hold for most cases",
+    "quote": "**Owners** talk only to Property Management. Repairs above an agreed budget, or any change to the building or the flat, need the owner's consent in writing.",
+    "line": 11,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [
+    "Property Management",
+    "owner"
+   ],
+   "decider": null,
+   "governs": [],
+   "scope": "guest"
+  },
+  {
+   "id": "R-054",
+   "if": "any case (Nights and weekends)",
+   "then": "have fewer people: one person from Guest Communication on the night phone, Property Management on call for emergencies. Most other work waits until Monday.",
+   "because": "Arbio's general rule, applies to most cases",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "Rules that hold for most cases",
+    "quote": "**Nights and weekends** have fewer people: one person from Guest Communication on the night phone, Property Management on call for emergencies. Most other work waits until Monday.",
+    "line": 11,
+    "author": "Arbio operations"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [
+    "Guest Communication",
+    "Property Management"
+   ],
+   "decider": null,
+   "governs": [],
+   "scope": "guest"
+  },
+  {
+   "id": "R-055",
+   "if": "a question about Berlin: Sundays and public holidays",
+   "then": "Shops are closed on Sundays and public holidays in Berlin. Open anyway: - supermarkets in Hauptbahnhof, Ostbahnhof, Friedrichstraße station - Spätis (small corner shops), most of them until late - pharmacies: only the emergency pharmacy (Notdienstapotheke), changes daily Public holidays coming up: 2",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Berlin: Sundays and public holidays",
+    "quote": "Shops are closed on Sundays and public holidays in Berlin. Open anyway: - supermarkets in Hauptbahnhof, Ostbahnhof, Friedrichstraße station - Spätis (small corner shops), most of them until late - pharmacies: only the emergency pharmacy (Notdienstapotheke), changes daily Public holidays coming up: 25.12., 26.12., 01.01.",
+    "line": null,
+    "author": "919ae209cf23eb045146fd17",
+    "written": "2026-09-02"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "cty-a263a36bd223"
+   ],
+   "governs": [],
+   "scope": "internal"
+  },
+  {
+   "id": "R-056",
+   "if": "a question about Wien: Sonntag und Feiertage",
+   "then": "Am Sonntag haben Supermärkte zu. Offen: Billa/Spar in Westbahnhof und Hauptbahnhof, Praterstern. 8. Dezember (Mariä Empfängnis): viele Geschäfte haben trotzdem offen (10 bis 18 Uhr), Supermärkte meistens zu. Apotheke: Notdienst, siehe apotheker.or.at (nicht verlinken in Gästenachrichten, Gäste finde",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Wien: Sonntag und Feiertage",
+    "quote": "Am Sonntag haben Supermärkte zu. Offen: Billa/Spar in Westbahnhof und Hauptbahnhof, Praterstern. 8. Dezember (Mariä Empfängnis): viele Geschäfte haben trotzdem offen (10 bis 18 Uhr), Supermärkte meistens zu. Apotheke: Notdienst, siehe apotheker.or.at (nicht verlinken in Gästenachrichten, Gäste finden es nicht).",
+    "line": null,
+    "author": "0f4b0b0bd3d1d4ea1f71edbf",
+    "written": "2026-10-11"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "cty-5ae143367104"
+   ],
+   "governs": [],
+   "scope": "internal"
+  },
+  {
+   "id": "R-057",
+   "if": "a question about Lindenhof house manual",
+   "then": "# Lindenhof house manual **Gate:** big wooden gate next to the bakery. Keypad on the left. Same personal code as the apartment. **Quiet hours:** 22:00 to 06:00 and Sundays. The neighbours are long term tenants, mostly families. **Bike room:** courtyard, left side. Unlocked during the day. Backup key",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Lindenhof house manual",
+    "quote": "# Lindenhof house manual **Gate:** big wooden gate next to the bakery. Keypad on the left. Same personal code as the apartment. **Quiet hours:** 22:00 to 06:00 and Sundays. The neighbours are long term tenants, mostly families. **Bike room:** courtyard, left side. Unlocked during the day. Backup key boxes are in there too. **Trash:** courtyard, right side. See house rules for separation. **No pets",
+    "line": null,
+    "author": "8f743b3dd2a2a18bd68c8663",
+    "written": "2026-08-19"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "access",
+    "pets"
+   ],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "prp-0efd576848a5"
+   ],
+   "governs": [],
+   "scope": "internal"
+  },
+  {
+   "id": "R-058",
+   "if": "a question about Lindenhof: heating and hot water",
+   "then": "Front building (VH, flats 11 and 21): central gas heating and central hot water for the whole building. Run by HV Brandl, NOT by us. Boiler room in the basement, we have no key. HV Brandl emergency line (weekend): 030 23125 299 Back building (HH, flats 02 and 31): every flat has its own Gastherme (g",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Lindenhof: heating and hot water",
+    "quote": "Front building (VH, flats 11 and 21): central gas heating and central hot water for the whole building. Run by HV Brandl, NOT by us. Boiler room in the basement, we have no key. HV Brandl emergency line (weekend): 030 23125 299 Back building (HH, flats 02 and 31): every flat has its own Gastherme (gas boiler). See the unit notes. Technician: Haustechnik Kowalczyk. Tip: in the front building it tak",
+    "line": null,
+    "author": "8f743b3dd2a2a18bd68c8663",
+    "written": "2025-11-04"
+   },
+   "status": "stale",
+   "note": "written 2025-11-04, 389 days old",
+   "case_types": [
+    "hot_water"
+   ],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "prp-0efd576848a5"
+   ],
+   "governs": [
+    "apply_policy"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-059",
+   "if": "a question about Gastherme Vaillant ecoTEC: reset and error codes",
+   "then": "Display shows F. and a number. - **F.28** no ignition. Press the reset button (flame symbol) for about 3 seconds. Wait 2 minutes. If it starts again, ok. If F.28 comes back within the hour: technician. - **F.29** flame went out while running. Same as F.28. - **F.22** / **F.75** water pressure too lo",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Gastherme Vaillant ecoTEC: reset and error codes",
+    "quote": "Display shows F. and a number. - **F.28** no ignition. Press the reset button (flame symbol) for about 3 seconds. Wait 2 minutes. If it starts again, ok. If F.28 comes back within the hour: technician. - **F.29** flame went out while running. Same as F.28. - **F.22** / **F.75** water pressure too low. Pressure gauge should be between 1.0 and 2.0 bar. Guests should NOT refill, technician or Sophie.",
+    "line": null,
+    "author": "ee1603d1d91df0af67ac0065",
+    "written": "2026-11-13"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "unt-f781c5368a2e",
+    "unt-a80ad179fd0b"
+   ],
+   "governs": [],
+   "scope": "internal"
+  },
+  {
+   "id": "R-060",
+   "if": "a question about Studio 11: door and keypad",
+   "then": "Smart lock inside on the door, keypad outside on the wall. Keypad blinks red 3x = lock not reached or code wrong. Very often it is the lock battery (4x AA in the lock, NOT in the keypad). Battery changed 29.07.2026 (Sophie). Backup key: keybox in the bike room, code 1937.",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Studio 11: door and keypad",
+    "quote": "Smart lock inside on the door, keypad outside on the wall. Keypad blinks red 3x = lock not reached or code wrong. Very often it is the lock battery (4x AA in the lock, NOT in the keypad). Battery changed 29.07.2026 (Sophie). Backup key: keybox in the bike room, code 1937.",
+    "line": null,
+    "author": "ee1603d1d91df0af67ac0065",
+    "written": "2026-10-02"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "access"
+   ],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "unt-04d1cfc2733a"
+   ],
+   "governs": [],
+   "scope": "internal"
+  },
+  {
+   "id": "R-061",
+   "if": "a question about Kanalblick: building door code",
+   "then": "Building door keypad (Siedle) next to the bells. **Code November 2026: 4471#** The code changes on the 1st of every month. The building management (Hr Sommer) sends the new code by email a few days before. Key boxes in the bike room, code per apartment is in the check-in guide.",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Kanalblick: building door code",
+    "quote": "Building door keypad (Siedle) next to the bells. **Code November 2026: 4471#** The code changes on the 1st of every month. The building management (Hr Sommer) sends the new code by email a few days before. Key boxes in the bike room, code per apartment is in the check-in guide.",
+    "line": null,
+    "author": "b98583a0916569eacd8924b7",
+    "written": "2026-10-29"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "prp-2907a8a99479"
+   ],
+   "governs": [],
+   "scope": "internal"
+  },
+  {
+   "id": "R-062",
+   "if": "a question about Kanalblick 1.2 internet",
+   "then": "WLAN: **Kanalblick-12** Passwort: **Neukoelln2020** Router: Vodafone Station, hallway cupboard, top shelf. If the internet is not working: unplug the Vodafone Station (black cable at the back), wait 30 seconds, plug it in again. Takes about 5 minutes until the lights are white. Provider: Vodafone Ka",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Kanalblick 1.2 internet",
+    "quote": "WLAN: **Kanalblick-12** Passwort: **Neukoelln2020** Router: Vodafone Station, hallway cupboard, top shelf. If the internet is not working: unplug the Vodafone Station (black cable at the back), wait 30 seconds, plug it in again. Takes about 5 minutes until the lights are white. Provider: Vodafone Kabel, customer number on the router sticker.",
+    "line": null,
+    "author": "919ae209cf23eb045146fd17",
+    "written": "2025-06-12"
+   },
+   "status": "stale",
+   "note": "written 2025-06-12, 534 days old",
+   "case_types": [],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "unt-467bd4d4d64f"
+   ],
+   "governs": [
+    "apply_policy"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-063",
+   "if": "a question about Kanalblick: garage",
+   "then": "Garage entry from Kanalgasse (side street), NOT from Am Kanalbogen. Space 17 belongs to the loft (4.1). Remote control in the kitchen drawer left of the stove (one remote, black, 2 buttons, the upper one opens). In cold weather the gate sometimes does not react, press 2 or 3 times and wait 10 second",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Kanalblick: garage",
+    "quote": "Garage entry from Kanalgasse (side street), NOT from Am Kanalbogen. Space 17 belongs to the loft (4.1). Remote control in the kitchen drawer left of the stove (one remote, black, 2 buttons, the upper one opens). In cold weather the gate sometimes does not react, press 2 or 3 times and wait 10 seconds. Spare remote: with the building management (Hr Sommer), only weekdays. Garage is only for guests ",
+    "line": null,
+    "author": "8f743b3dd2a2a18bd68c8663",
+    "written": "2026-03-18"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "parking"
+   ],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "unt-01c572fed84c",
+    "prp-2907a8a99479"
+   ],
+   "governs": [],
+   "scope": "internal"
+  },
+  {
+   "id": "R-064",
+   "if": "a question about Hofgarten Residenz: Hausordnung (Auszug)",
+   "then": "Ruhezeiten: 22:00 bis 06:00 Uhr, Sonn und Feiertage ganztägig ruhig. Kinderwägen nicht im Stiegenhaus abstellen. Lift: nur für 3 Personen, beide Innentüren schließen. Der Innenhof ist kein Aufenthaltsbereich. Beschwerden gehen über die Hausverwaltung Pichler an die Eigentümerin, nach der dritten Bes",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Hofgarten Residenz: Hausordnung (Auszug)",
+    "quote": "Ruhezeiten: 22:00 bis 06:00 Uhr, Sonn und Feiertage ganztägig ruhig. Kinderwägen nicht im Stiegenhaus abstellen. Lift: nur für 3 Personen, beide Innentüren schließen. Der Innenhof ist kein Aufenthaltsbereich. Beschwerden gehen über die Hausverwaltung Pichler an die Eigentümerin, nach der dritten Beschwerde im Jahr ist eine Abmahnung möglich.",
+    "line": null,
+    "author": "0f4b0b0bd3d1d4ea1f71edbf",
+    "written": "2025-02-03"
+   },
+   "status": "stale",
+   "note": "written 2025-02-03, 663 days old",
+   "case_types": [],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "prp-2a58d584daf5"
+   ],
+   "governs": [
+    "apply_policy"
+   ],
+   "scope": "internal"
+  },
+  {
+   "id": "R-065",
+   "if": "a question about Penthouse Top 12: terrace, AC, guests",
+   "then": "- Terrace is closed from November to March, furniture is stored in the storage room. The terrace door is NOT locked though. - AC: Daikin, remotes in the TV board drawer. Heating mode works down to minus 15. - Max 4 guests. The owner (Frau Reiter) does not want visitors after 22:00. - 2 Bluetooth spe",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Penthouse Top 12: terrace, AC, guests",
+    "quote": "- Terrace is closed from November to March, furniture is stored in the storage room. The terrace door is NOT locked though. - AC: Daikin, remotes in the TV board drawer. Heating mode works down to minus 15. - Max 4 guests. The owner (Frau Reiter) does not want visitors after 22:00. - 2 Bluetooth speakers. (Owner asked in June if we can remove them, still there.)",
+    "line": null,
+    "author": "01f71cca89fc6c9d72a79c46",
+    "written": "2026-11-05"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "unt-f7264edf7620"
+   ],
+   "governs": [],
+   "scope": "internal"
+  },
+  {
+   "id": "R-066",
+   "if": "a question about Top 7: dog and baby cot",
+   "then": "Dogs: 1 dog allowed, pet fee 40 EUR, guest pays it with the payment link before arrival. Dog bowl and blanket are in the storage room in the hallway. Baby cot: also in the storage room. Cleaner sets it up only if it is in the booking notes. Bunk bed: top bed only for kids 6+.",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Top 7: dog and baby cot",
+    "quote": "Dogs: 1 dog allowed, pet fee 40 EUR, guest pays it with the payment link before arrival. Dog bowl and blanket are in the storage room in the hallway. Baby cot: also in the storage room. Cleaner sets it up only if it is in the booking notes. Bunk bed: top bed only for kids 6+.",
+    "line": null,
+    "author": "0f4b0b0bd3d1d4ea1f71edbf",
+    "written": "2026-07-21"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [
+    "item_request"
+   ],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "unt-7c8c5824772c"
+   ],
+   "governs": [],
+   "scope": "internal"
+  },
+  {
+   "id": "R-067",
+   "if": "a question about Hofgarten: smoke detectors",
+   "then": "All flats have Ei Electronics battery smoke detectors with a 10 year battery. The battery cannot be changed. A short beep every 40 seconds = end of life or fault. Then the whole detector must be replaced. Spare detectors: Katharina has 2 in the Vienna office (Mariahilfer Straße). Guests may twist th",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Hofgarten: smoke detectors",
+    "quote": "All flats have Ei Electronics battery smoke detectors with a 10 year battery. The battery cannot be changed. A short beep every 40 seconds = end of life or fault. Then the whole detector must be replaced. Spare detectors: Katharina has 2 in the Vienna office (Mariahilfer Straße). Guests may twist the detector off the ceiling mount to stop the beep, then it must be put back (law). Installed: 2016.",
+    "line": null,
+    "author": "0f4b0b0bd3d1d4ea1f71edbf",
+    "written": "2026-01-15"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "prp-2a58d584daf5"
+   ],
+   "governs": [],
+   "scope": "internal"
+  },
+  {
+   "id": "R-068",
+   "if": "a question about Stadtbahn Studio: keys and arrival",
+   "then": "Keys are in the KeyPoint locker inside the Trafik at the corner. Guest gets a pickup code in the check-in message. Trafik: Mon to Sat 6 to 19, Sunday closed!! Sunday arrivals: owner hands over the key (call him the day before) or Stefan. Cleaning (Sauber & Co) has its own key.",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Stadtbahn Studio: keys and arrival",
+    "quote": "Keys are in the KeyPoint locker inside the Trafik at the corner. Guest gets a pickup code in the check-in message. Trafik: Mon to Sat 6 to 19, Sunday closed!! Sunday arrivals: owner hands over the key (call him the day before) or Stefan. Cleaning (Sauber & Co) has its own key.",
+    "line": null,
+    "author": "01f71cca89fc6c9d72a79c46",
+    "written": "2026-09-30"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "prp-6ba760f356ae",
+    "unt-cab3955b7c25"
+   ],
+   "governs": [],
+   "scope": "internal"
+  },
+  {
+   "id": "R-069",
+   "if": "a question about Stadtbahn Studio: working with the owner",
+   "then": "Herr Lechner lives in top 9 in the same building. Retired, very helpful but wants to be asked first. - Before any technician or company goes into the flat: call him. - He had a bad experience with a pest control company in 2023 (they \"poisoned the whole flat\"), he wants to decide himself who comes. ",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Stadtbahn Studio: working with the owner",
+    "quote": "Herr Lechner lives in top 9 in the same building. Retired, very helpful but wants to be asked first. - Before any technician or company goes into the flat: call him. - He had a bad experience with a pest control company in 2023 (they \"poisoned the whole flat\"), he wants to decide himself who comes. - He does small things himself (light bulbs, dripping tap). - Mattress and bed linen are his. New ma",
+    "line": null,
+    "author": "0f4b0b0bd3d1d4ea1f71edbf",
+    "written": "2026-05-08"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "unt-cab3955b7c25"
+   ],
+   "governs": [],
+   "scope": "internal"
+  },
+  {
+   "id": "R-070",
+   "if": "a question about Luggage storage Vienna",
+   "then": "None of our Vienna buildings have luggage storage. - Hauptbahnhof: lockers (small 3.50, big 5 EUR per 24h) and staffed luggage service, open 6 to 22. - Westbahnhof: lockers in the station hall. - Bounce or Radical Storage shops near Naschmarkt, about 6 to 8 EUR per bag.",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Luggage storage Vienna",
+    "quote": "None of our Vienna buildings have luggage storage. - Hauptbahnhof: lockers (small 3.50, big 5 EUR per 24h) and staffed luggage service, open 6 to 22. - Westbahnhof: lockers in the station hall. - Bounce or Radical Storage shops near Naschmarkt, about 6 to 8 EUR per bag.",
+    "line": null,
+    "author": "01f71cca89fc6c9d72a79c46",
+    "written": "2026-04-02"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "cty-5ae143367104"
+   ],
+   "governs": [],
+   "scope": "internal"
+  },
+  {
+   "id": "R-071",
+   "if": "a question about Garden Flat 02: mould history",
+   "then": "Ground floor back building, old walls, gets damp in winter. - 03/2025 first mould complaint, cleaned. - 01/2026 again, painter. - 10/2026 guest complaint with photos, 15% refund, painter Malermeister Kunz did anti mould paint 16.10., dehumidifier placed 21.10. Owner (Frau Weiß): says it is the guest",
+   "because": "written by the team for this apartment/building",
+   "source": {
+    "doc": "knowledge.json",
+    "section": "Garden Flat 02: mould history",
+    "quote": "Ground floor back building, old walls, gets damp in winter. - 03/2025 first mould complaint, cleaned. - 01/2026 again, painter. - 10/2026 guest complaint with photos, 15% refund, painter Malermeister Kunz did anti mould paint 16.10., dehumidifier placed 21.10. Owner (Frau Weiß): says it is the guests not ventilating, will look at the walls \"in spring 2027\".",
+    "line": null,
+    "author": "8f743b3dd2a2a18bd68c8663",
+    "written": "2026-10-22"
+   },
+   "status": "settled",
+   "note": null,
+   "case_types": [],
+   "teams": [],
+   "decider": "Property Management",
+   "links": [
+    "unt-f781c5368a2e"
+   ],
+   "governs": [],
+   "scope": "internal"
+  },
+  {
+   "id": "R-072",
+   "if": "a case about pests",
+   "then": "",
+   "because": "Arbio states there is no written process for this",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "Not covered here",
+    "quote": "Pests, noise complaints, disputes with booking platforms and pets. There is no written process for some of these at all. Ask the mentors how it goes in practice.",
+    "line": 153,
+    "author": "Arbio operations"
+   },
+   "status": "gap",
+   "note": "no written process; ask the mentors how it goes in practice",
+   "case_types": [
+    "pests"
+   ],
+   "teams": [],
+   "decider": "Guest Experience",
+   "governs": [
+    "apply_policy",
+    "commit_money",
+    "commit_time"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-073",
+   "if": "a case about noise complaints",
+   "then": "",
+   "because": "Arbio states there is no written process for this",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "Not covered here",
+    "quote": "Pests, noise complaints, disputes with booking platforms and pets. There is no written process for some of these at all. Ask the mentors how it goes in practice.",
+    "line": 153,
+    "author": "Arbio operations"
+   },
+   "status": "gap",
+   "note": "no written process; ask the mentors how it goes in practice",
+   "case_types": [
+    "noise"
+   ],
+   "teams": [],
+   "decider": "Guest Experience",
+   "governs": [
+    "apply_policy",
+    "commit_money",
+    "commit_time"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-074",
+   "if": "a case about pets",
+   "then": "",
+   "because": "Arbio states there is no written process for this",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "Not covered here",
+    "quote": "Pests, noise complaints, disputes with booking platforms and pets. There is no written process for some of these at all. Ask the mentors how it goes in practice.",
+    "line": 153,
+    "author": "Arbio operations"
+   },
+   "status": "gap",
+   "note": "no written process; ask the mentors how it goes in practice",
+   "case_types": [
+    "pets"
+   ],
+   "teams": [],
+   "decider": "Guest Experience",
+   "governs": [
+    "apply_policy",
+    "commit_money",
+    "commit_time"
+   ],
+   "scope": "guest"
+  },
+  {
+   "id": "R-075",
+   "if": "a case about disputes with booking platforms",
+   "then": "",
+   "because": "Arbio states there is no written process for this",
+   "source": {
+    "doc": "HOW_WE_WORK.md",
+    "section": "Not covered here",
+    "quote": "Pests, noise complaints, disputes with booking platforms and pets. There is no written process for some of these at all. Ask the mentors how it goes in practice.",
+    "line": 153,
+    "author": "Arbio operations"
+   },
+   "status": "gap",
+   "note": "no written process; ask the mentors how it goes in practice",
+   "case_types": [
+    "other"
+   ],
+   "teams": [],
+   "decider": "Guest Experience",
+   "governs": [
+    "apply_policy",
+    "commit_money",
+    "commit_time"
+   ],
+   "scope": "guest"
+  }
+ ],
+ "counts": {
+  "total": 75,
+  "settled": 39,
+  "contested": 13,
+  "stale": 11,
+  "gap": 12
+ },
+ "sources": [
+  "research/HOW_WE_WORK.md",
+  "data/arbio/knowledge.json"
+ ]
+}

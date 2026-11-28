@@ -451,6 +451,63 @@ def context_graph(rid: str):
     return graph.build(engine, rid)
 
 
+# ---------------------------------------------------------------- Playbook Ledger + team profile cards
+from . import autonomy, ledger  # noqa: E402
+
+
+@app.get("/api/rulebook")
+def rulebook():
+    """The rulebook as the dashboard shows it: team cards (degrees of freedom) + the rule ledger."""
+    return {"teams": autonomy.cards(), "capabilities": autonomy.CAPABILITIES, "ledger": ledger.view()}
+
+
+class CardEdit(BaseModel):
+    by: str = "ops"
+    may: list[str] | None = None
+    may_not: list[str] | None = None
+    limits: dict[str, float] | None = None
+
+
+@app.patch("/api/rulebook/teams/{team}")
+def edit_card(team: str, e: CardEdit):
+    """A human changes a team's degrees of freedom; it takes effect on the next decision."""
+    res = autonomy.edit(team, e.by, e.may, e.may_not, e.limits)
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error", "bad request"))
+    engine.activity.append({"at": engine.now().isoformat(), "rid": None, "agent": "governance", "tool": "card_edited",
+                            "input": {"team": team, "by": e.by}, "result": {"ok": True}})
+    engine.version += 1
+    return res
+
+
+class Amendment(BaseModel):
+    answer: str
+    by: str = "ops"
+    case_id: str | None = None
+
+
+@app.post("/api/rulebook/rules/{rule_id}/amend")
+def amend_rule(rule_id: str, a: Amendment):
+    """A named decider settles an open question; it becomes a rule with provenance and the debt clears."""
+    res = ledger.amend(rule_id, a.answer, a.by, a.case_id)
+    if not res.get("ok"):
+        raise HTTPException(404, res.get("error", "unknown rule"))
+    engine.activity.append({"at": engine.now().isoformat(), "rid": None, "agent": "governance", "tool": "rule_amended",
+                            "input": {"rule": rule_id, "by": a.by}, "result": {"ok": True}})
+    engine.version += 1
+    return res
+
+
+@app.post("/api/rulebook/reset")
+def reset_rulebook():
+    autonomy.reset()
+    ledger.AMEND.unlink(missing_ok=True)
+    ledger.load_amendments()
+    ledger._debt.clear()
+    engine.version += 1
+    return {"ok": True}
+
+
 @app.get("/test")
 def test_page():
     return FileResponse(STATIC / "test.html")
@@ -712,6 +769,7 @@ def after_call_review(rid: str):
 
 @app.post("/api/reset")
 def reset():
+    ledger._debt.clear()
     engine.reset()
     video_calls.reset()
     return {"ok": True}

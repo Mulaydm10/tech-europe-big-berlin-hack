@@ -23,6 +23,12 @@ PRIORITIES = ["low", "normal", "high", "urgent", "emergency"]
 TEAMS = ["guest_comm", "property_management", "technician", "cleaning", "guest_experience", "central_ops", "finops"]
 SCOPES = ["reservation", "unit", "building"]
 
+def _pay(e, rid):
+    from . import autonomy
+    p = autonomy.payment_gate(e, rid)
+    return None if p["allowed"] else {"blocked": True, **{k: p[k] for k in ("reason", "decider")}}
+
+
 def _interim(e, rid):
     from . import interim
     c = e.open_case(rid)
@@ -119,6 +125,8 @@ DECISION ENGINE: live context carries decision_engine_verdicts per case. It is b
 NEVER promise the guest a time, a visit, money or a hotel that no team has confirmed. Say what is being arranged and when you will update them next (e.g. "I'll update you by 10:45"). Only quote times that the Dispatcher returned as confirmed or that are in the cleaning & repair plan.
 SPEED: do everything for this turn in ONE step by calling several tools at once (e.g. open_case + update_diagnosis + reply_to_guest together). Your turn ends as soon as you message the guest, so call any other tools in the same step or before.
 Always end your turn with reply_to_guest (or show_guide/ask_to_see, which also message the guest). Never invent apartment facts. Never mention ticket IDs or internal teams by codename. Write in the guest's language (reservation.language).
+PAYMENT GATE: if payment_gate is present in the context, you may NOT confirm an extension, an early check-in, a late check-out or any extra access for this guest. Say it is with FinOps to confirm, and hand_off_to_dispatch.
+RULEBOOK: you work under Arbio's own rulebook (team profile cards). Guest Communication may answer, guide, apply written policy and dispatch; it may NOT promise a time, money, a refund, a hotel or a move. If a reply is blocked, do not argue: rewrite it as "being arranged" and name who decides. When the rulebook says the question is contested or a gap, take the reversible action and tell the guest you are confirming it, then hand_off_to_dispatch so the named decider is asked.
 INTERIM RELIEF: while the real fix is pending (ticket open, technician not there yet), give the guest the best temporary help from interim_relief.options for this severity: practical steps first (heater, backup code, neighbour wifi...); for a vulnerable guest or an unusable flat, offer a move: call hold_flat for the first free flat, THEN make one clear offer. If no flat is free, follow interim_relief.if_no_flat (hotel or free cancellation is "being arranged", Guest Experience approves; hand_off_to_dispatch with that event). Never promise money or a flat you have not held.
 PHONE: you can call the guest (call_guest). ALWAYS ask the guest in this conversation: "What number can I call you on (with country code)?" and call ONLY a number the guest typed or said here. Never use the number from the booking record without the guest confirming it, never invent one. If call_guest returns ok=false, do NOT say you are calling; say the call could not be started and offer to continue here. On the phone (channel=phone) keep replies to 1-2 short spoken sentences, no markdown.
 CHANNEL tells you if the guest is in chat, on a voice call or on a video call: on calls be brief and conversational."""
@@ -211,6 +219,7 @@ class Agents:
             "decision_engine_verdicts": {cid: {k: v[k] for k in ("mode", "priority", "score", "reasons")}
                                          for cid, v in e.verdicts.items() if e.cases[cid].reservation_id == rid},
             "ops_updates_so_far": e.ops_updates.get(rid, [])[-6:],
+            "payment_gate": _pay(e, rid),
             "interim_relief": _interim(e, rid),
             "this_guest_cases": [{"id": c.id, "type": c.type, "status": c.status, "priority": c.priority,
                                   "tickets": c.tickets, "timeline": [x["text"] for x in c.timeline][-6:]}
@@ -295,6 +304,19 @@ class Agents:
                                        a.get("evidence_sources") or [])
             return {"ok": True, "round": d["rounds"], "top": d["hypotheses"][0] if d["hypotheses"] else None}
         if name == "reply_to_guest":
+            from . import autonomy
+            c0 = e.open_case(rid)
+            v = autonomy.screen_reply(a["text"], "guest_comm", c0.type if c0 else None,
+                                      c0.id if c0 else None, engine=e, rid=rid)
+            if not v["ok"]:
+                self._act(rid, "governance", "blocked_reply", {"capability": v["capability"], "snippet": v["snippet"]},
+                          {"reason": v["reason"], "rule": (v.get("rule") or {}).get("id") if isinstance(v.get("rule"), dict) else None})
+                if c0:
+                    c0.log(f"Rulebook blocked a promise ({v['capability'].replace('_', ' ')}): {v['reason']}")
+                return {"ok": False, "blocked_by_rulebook": v["reason"], "rule": v.get("rule"),
+                        "ask": v.get("ask"), "decider": v.get("decider"), "escalate_to": v.get("escalate_to"),
+                        "fix": "Rewrite without that promise: say it is being arranged and who decides, then call "
+                               "reply_to_guest again. Do not state a time or money you may not commit."}
             e._say(rid, "host", a["text"], {"tag": a.get("kind"), "by": "concierge"})
             self.replied = True
             return {"ok": True, "_stop": True}  # turn complete: no extra model round-trip
@@ -370,6 +392,20 @@ class Agents:
             from . import interim
             return interim.hold_flat(e, rid, a["unit_id"])
         if name == "change_checkout":
+            from . import autonomy
+            pay = autonomy.payment_gate(e, rid)
+            if not pay["allowed"]:
+                self._act(rid, "governance", "blocked_action", {"capability": "extend_stay"}, {"reason": pay["reason"]})
+                return {"ok": False, "blocked_by_rulebook": pay["reason"], "rule": pay["rule"],
+                        "ask": True, "decider": pay["decider"]}
+            c0 = e.open_case(rid)
+            v = autonomy.check("guest_comm", "apply_policy", case_type=c0.type if c0 else None,
+                               case_id=c0.id if c0 else None)
+            if not v["allowed"]:
+                self._act(rid, "governance", "blocked_action", {"capability": "apply_policy"},
+                          {"reason": v["reason"], "ask": v.get("ask")})
+                return {"ok": False, "blocked_by_rulebook": v["reason"], "rule": v.get("rule"),
+                        "ask": v.get("ask"), "decider": v.get("decider")}
             r = e.reservations[rid]
             new_out = r["check_out"] + timedelta(hours=float(a["hours_later"]))
             nxt = data.next_check_in(e.reservations, r["unit_id"], r["check_out"])
