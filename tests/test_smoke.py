@@ -3,6 +3,8 @@ import os
 
 os.environ.pop("GEMINI_API_KEY", None)
 os.environ.pop("GOOGLE_API_KEY", None)
+os.environ.pop("GRADIUM_API_KEY", None)
+os.environ.pop("TAVILY_API_KEY", None)
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -86,3 +88,9 @@ def test_copilot_has_next_move():
     cid = next(iter(engine.cases))
     cp = c.get(f"/api/cases/{cid}/copilot").json()
     assert cp["next_step"] and cp["suggested_reply"] and "Door" in cp["facts"]
+
+
+def test_voice_endpoints_fall_back_without_gradium(monkeypatch):
+    monkeypatch.delenv("GRADIUM_API_KEY", raising=False)
+    assert c.post("/api/tts", json={"text": "hi"}).status_code == 503
+    assert c.post("/api/stt", content=b"x" * 3000).status_code == 503

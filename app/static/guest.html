@@ -132,45 +132,91 @@ function render(){
   chat.scrollTop=chat.scrollHeight;
 }
 
-// ---------------- calls (browser speech + camera) ----------------
+// ---------------- calls: Gradium voice (server), browser speech as fallback ----------------
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let actx=null, proc=null, chunks=[], speechMs=0, silenceMs=0, player=null;
+const lang=()=>S.reservations[rid].language||"en";
 function setState(t){ document.getElementById("callState").textContent=t; }
 async function startCall(kind){
   mode=kind; post("/api/channel",{reservation_id:rid,channel:kind});
   document.getElementById("call").classList.remove("hidden");
   const cam=document.getElementById("cam");
   try{
-    stream=await navigator.mediaDevices.getUserMedia({audio:true,video:kind==="video"?{facingMode:"environment"}:false});
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:kind==="video"?{facingMode:"environment"}:false});
     if(kind==="video"){ cam.srcObject=stream; cam.classList.remove("hidden"); document.getElementById("avatar").classList.add("hidden"); }
     document.getElementById("camBtn").classList.toggle("hidden",kind!=="video");
-  }catch(e){ setState(window.isSecureContext?"Camera/mic blocked: allow access":"Calls need https or localhost"); }
-  if(!SR){ setState("Voice needs Chrome (speech recognition). Type in chat instead."); return; }
-  rec=new SR(); rec.lang=(S.reservations[rid].language==="de")?"de-DE":"en-US"; rec.interimResults=true; rec.continuous=false;
+  }catch(e){ setState(window.isSecureContext?"Camera/mic blocked: allow access":"Calls need https or localhost"); return; }
+  document.getElementById("sub").textContent=S.voice?"Voice by Gradium":"Browser voice";
+  if(S.voice) startCapture(); else startBrowserSR();
+  speak(kind==="video"?"Hi, this is Arbio. I can see your camera now. What's going on?":"Hi, this is Arbio. How can I help?");
+}
+
+// Gradium path: capture mic PCM, simple energy VAD, send each utterance as WAV
+function startCapture(){
+  actx=new (window.AudioContext||window.webkitAudioContext)();
+  const src=actx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
+  proc=actx.createScriptProcessor(4096,1,1); src.connect(proc); proc.connect(actx.destination);
+  const frameMs=4096/actx.sampleRate*1000;
+  proc.onaudioprocess=e=>{
+    e.outputBuffer.getChannelData(0).fill(0);
+    if(!mode||muted||speaking||busy) { chunks=[]; speechMs=0; silenceMs=0; return; }
+    const d=e.inputBuffer.getChannelData(0); let sum=0; for(let i=0;i<d.length;i+=4) sum+=d[i]*d[i];
+    const rms=Math.sqrt(sum/(d.length/4));
+    if(rms>0.02){ speechMs+=frameMs; silenceMs=0; chunks.push(new Float32Array(d)); setState("Listening…"); }
+    else if(speechMs>0){ silenceMs+=frameMs; chunks.push(new Float32Array(d));
+      if(silenceMs>850){ const pcm=chunks; const enough=speechMs>350; chunks=[]; speechMs=0; silenceMs=0; if(enough) utterance(pcm,actx.sampleRate); } }
+  };
+  setState("Listening…");
+}
+function wav(chs,rate){ const n=chs.reduce((a,c)=>a+c.length,0), b=new ArrayBuffer(44+n*2), v=new DataView(b);
+  const w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
+  let o=44; for(const c of chs) for(let i=0;i<c.length;i++,o+=2){ const x=Math.max(-1,Math.min(1,c[i])); v.setInt16(o,x<0?x*0x8000:x*0x7fff,true); }
+  return new Blob([b],{type:"audio/wav"}); }
+async function utterance(pcm,rate){
+  setState("Transcribing…");
+  try{ const r=await fetch(`/api/stt?lang=${lang()}`,{method:"POST",body:wav(pcm,rate)});
+    if(!r.ok) throw 0; const {text}=await r.json(); document.getElementById("heard").textContent="“"+text+"”"; await onUtterance(text);
+  }catch(_){ setState("Didn't catch that, try again"); }
+}
+
+// browser fallback
+function startBrowserSR(){
+  if(!SR){ setState("Voice needs Chrome. Type in chat instead."); return; }
+  rec=new SR(); rec.lang=lang()==="de"?"de-DE":"en-US"; rec.interimResults=true; rec.continuous=false;
   rec.onresult=e=>{ const res=e.results[e.results.length-1]; document.getElementById("heard").textContent="“"+res[0].transcript+"”";
     if(res.isFinal){ const t=res[0].transcript.trim(); if(t) onUtterance(t); } };
   rec.onend=()=>{ if(mode && !speaking && !busy && !muted) listen(); };
-  speak(kind==="video"?"Hi, this is Arbio. I can see your camera now. What's going on?":"Hi, this is Arbio. How can I help?");
 }
-function listen(){ if(!rec||!mode||muted) return; try{ rec.start(); setState("Listening…"); }catch(_){} }
+function listen(){ if(!mode||muted) return; if(rec){ try{ rec.start(); }catch(_){} } setState("Listening…"); }
+
 async function onUtterance(t){ setState("Thinking…"); let img=null; if(mode==="video") img=grab(); await sendText(t,img); }
 function grab(){ const v=document.getElementById("cam"); if(!v.videoWidth) return null; const c=document.getElementById("frame");
   const w=640, h=Math.round(v.videoHeight*w/v.videoWidth); c.width=w; c.height=h; c.getContext("2d").drawImage(v,0,0,w,h);
   return c.toDataURL("image/jpeg",0.7).split(",")[1]; }
 async function sendFrame(t){ if(mode!=="video") return; document.getElementById("snap").classList.add("hidden"); setState("Looking…"); await sendText(t,grab()); }
-function speak(text){
+
+async function speak(text){
   document.getElementById("lastSaid").textContent=text; if(!mode) return;
   speaking=true; try{rec&&rec.abort();}catch(_){}
-  const u=new SpeechSynthesisUtterance(text); u.lang=(S.reservations[rid].language==="de")?"de-DE":"en-GB"; u.rate=1.05;
-  const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith(u.lang.slice(0,2))&&/Google|Natural|Samantha|Daniel/.test(v.name)); if(v) u.voice=v;
   document.getElementById("wave").style.opacity=1; setState("Speaking…");
-  u.onend=()=>{ speaking=false; document.getElementById("wave").style.opacity=0; listen(); };
+  const done=()=>{ speaking=false; document.getElementById("wave").style.opacity=0; listen(); };
+  if(S.voice){
+    try{ const r=await fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,lang:lang()})});
+      if(!r.ok) throw 0; const url=URL.createObjectURL(await r.blob());
+      if(player) player.pause(); player=new Audio(url); player.onended=()=>{URL.revokeObjectURL(url);done();}; await player.play(); return;
+    }catch(_){ /* fall through to browser voice */ }
+  }
+  const u=new SpeechSynthesisUtterance(text); u.lang=lang()==="de"?"de-DE":"en-GB"; u.rate=1.05; u.onend=done;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
-function toggleMute(){ muted=!muted; document.getElementById("muteBtn").textContent=muted?"Unmute":"Mute"; if(muted){try{rec.abort()}catch(_){} setState("Muted");} else listen(); }
-function endCall(){ mode=null; speechSynthesis.cancel(); try{rec&&rec.abort()}catch(_){} rec=null;
+function toggleMute(){ muted=!muted; document.getElementById("muteBtn").textContent=muted?"Unmute":"Mute"; if(muted){try{rec&&rec.abort()}catch(_){} setState("Muted");} else listen(); }
+function endCall(){ mode=null; speechSynthesis.cancel(); if(player) player.pause(); try{rec&&rec.abort()}catch(_){} rec=null;
+  if(proc){proc.disconnect(); proc=null;} if(actx){actx.close(); actx=null;}
   if(stream) stream.getTracks().forEach(t=>t.stop()); stream=null;
   const cam=document.getElementById("cam"); cam.srcObject=null; cam.classList.add("hidden"); document.getElementById("avatar").classList.remove("hidden");
-  document.getElementById("call").classList.add("hidden"); post("/api/channel",{reservation_id:rid,channel:"chat"}); }
+  document.getElementById("call").classList.add("hidden"); post("/api/channel",{reservation_id:rid,channel:"chat"}); render(); }
 
 load(); setInterval(()=>{ if(!busy) load(); }, 2500);
 </script>

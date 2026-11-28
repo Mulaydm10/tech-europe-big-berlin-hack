@@ -3,7 +3,15 @@ name = "fixflow"
 version = "0.1.0"
 description = "AI ticketing that takes a guest problem from first message to fixed (Arbio track, Big Berlin Hack)"
 requires-python = ">=3.11"
-dependencies = ["fastapi>=0.115", "uvicorn>=0.30", "pyyaml>=6", "google-genai>=1.30", "tavily-python>=0.5", "httpx>=0.27"]
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pyyaml>=6",
+    "google-genai>=1.30",
+    "tavily-python>=0.5",
+    "httpx>=0.27",
+    "gradium>=0.6.5",
+]
 
 [dependency-groups]
 dev = ["pytest>=8"]

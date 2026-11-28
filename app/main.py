@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from . import voice
 from .engine import Engine
 
 app = FastAPI(title="FixFlow")
@@ -46,12 +47,40 @@ def health():
     return {"ok": True}
 
 
+class Speak(BaseModel):
+    text: str
+    lang: str = "en"
+
+
+@app.post("/api/tts")
+async def tts(s: Speak):
+    """Concierge voice via Gradium. 503 tells the browser to use its own speech engine."""
+    audio = await voice.tts(s.text, s.lang)
+    if audio is None:
+        raise HTTPException(503, "voice unavailable")
+    return Response(audio, media_type="audio/wav")
+
+
+@app.post("/api/stt")
+async def stt(request: Request, lang: str = "en"):
+    """Guest speech (16-bit mono wav from the browser) to text via Gradium."""
+    body = await request.body()
+    if len(body) > 8_000_000:
+        raise HTTPException(413, "audio too large")
+    text = await voice.stt(body, lang)
+    if text is None:
+        raise HTTPException(503, "speech recognition unavailable")
+    return {"text": text}
+
+
 @app.get("/api/state")
 def state(v: int | None = None):
     """Clients pass the last version they saw; unchanged state costs one tiny response."""
     if v is not None and v == engine.version:
         return {"unchanged": True, "version": v}
-    return engine.snapshot()
+    snap = engine.snapshot()
+    snap["voice"] = voice.enabled()
+    return snap
 
 
 @app.post("/api/message")
