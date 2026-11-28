@@ -117,7 +117,16 @@ def call_start(request: CallRequest):
 
 @app.post("/api/call/join")
 def call_join(request: CallRequest):
-    return _call_credentials(video_calls.join, request.reservation_id)
+    result = _call_credentials(video_calls.join, request.reservation_id)
+    if isinstance(result, dict):  # a colleague takes over the live call: the AI steps back
+        rid = request.reservation_id
+        engine.activity.append({"at": engine.now().isoformat(), "rid": rid, "agent": "human", "tool": "joined_call",
+                                "input": {"by": "Guest Communication"}, "result": {}})
+        c = engine.open_case(rid)
+        if c:
+            c.log("A colleague joined the guest's live call; AI concierge paused")
+        engine.version += 1
+    return result
 
 
 @app.post("/api/call/end")

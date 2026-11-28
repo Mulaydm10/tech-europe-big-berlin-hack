@@ -23,7 +23,7 @@
   version. Dhruv was asked in PR #3 to decide how to handle the duplicate IDs before merge.
 
 ## Next intended step
-1. Renumber the duplicate experiment ID in `experiments/experiment_log.md` (EXP-0011 was used twice).
+1. DONE: Ali's Vonage experiment renumbered to `EXP-0015` (EXP-0011 was taken by the conflict detector).
 2. Confirm official rules and submission method (`Q-0004`, `Q-0005`, `Q-0007`); make the repo public before submission (secret scan first).
 3. Align `README.md`, `DEMO.md`, `CLAUDE.md` with the current prototype; record the 2-minute video.
 

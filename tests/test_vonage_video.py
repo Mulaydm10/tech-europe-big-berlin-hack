@@ -82,3 +82,14 @@ def test_vonage_sdk_signs_distinct_publisher_tokens_without_network(monkeypatch,
     assert guest.json()["sessionId"] == ops.json()["sessionId"] == "test-session"
     assert guest.json()["token"] != ops.json()["token"]
     assert len(guest.json()["token"].split(".")) == 3
+
+
+def test_ops_join_logs_handoff(monkeypatch):
+    monkeypatch.setenv("VONAGE_APPLICATION_ID", "test-app")
+    fake = SimpleNamespace(create_session=lambda options: SimpleNamespace(session_id="s"),
+                           generate_client_token=lambda options: b"t")
+    monkeypatch.setattr(video_calls, "_client", lambda: SimpleNamespace(video=fake))
+    client.post("/api/call/start", json={"reservation_id": "R-5001"})
+    client.post("/api/call/join", json={"reservation_id": "R-5001"})
+    acts = client.get("/api/state").json()["activity"]
+    assert acts[-1]["agent"] == "human" and acts[-1]["tool"] == "joined_call"

@@ -158,7 +158,7 @@ function leaveCall(){
   document.getElementById("callPanel").classList.add("hidden");
 }
 async function joinCall(reservationId){
-  if(!window.OT){ alert("Vonage Video SDK is unavailable"); return; }
+  if(!window.OT){ const p=document.getElementById("callPanel"); p.classList.remove("hidden"); document.getElementById("callStatus").textContent="Vonage Video SDK is unavailable"; return; }
   leaveCall();
   const panel=document.getElementById("callPanel"); panel.classList.remove("hidden");
   document.getElementById("callTitle").textContent=`Call with ${S.reservations[reservationId].guest_name}`;

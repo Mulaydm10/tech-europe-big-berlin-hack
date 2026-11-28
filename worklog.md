@@ -35,3 +35,8 @@ Format: `## YYYY-MM-DD HH:MM CET - author - short title` then bullets with IDs.
 - Preview server started at `http://localhost:8768/static/stay.html?r=R-5001`. Live model replies require `GEMINI_API_KEY`; the tested preview used the existing deterministic fallback.
 - Released the widget claim. Next: review/merge branch and configure the live model plus reservation binding for the actual host page.
 - Opened draft PR #4: `https://github.com/Mulaydm10/tech-europe-big-berlin-hack/pull/4`.
+
+## 2026-11-28 15:55 CET - Claude - merged PR #3 (Vonage) and PR #4 (report widget)
+- Merged both of Ali's PRs into `main` after review; resolved a `STATE.md` conflict; 27 tests green.
+- Renumbered Ali's Vonage experiment `EXP-0011` -> `EXP-0015` in the experiment log (ID was already used by the conflict detector commit). Earlier worklog entries keep the old ID; this entry is the mapping.
+- Integration: when an ops colleague joins a Vonage call, the AI concierge pauses on the guest side and the handoff is logged as an agent action (live map + case timeline); the AI resumes if the colleague leaves.
