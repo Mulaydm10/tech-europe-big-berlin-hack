@@ -1,0 +1,11 @@
+* text=auto eol=lf
+
+# append-only files: keep both sides on concurrent appends
+worklog.md merge=union
+experiments/experiment_log.md merge=union
+research/prior_art.md merge=union
+research/open_questions.md merge=union
+
+*.png binary
+*.jpg binary
+*.pdf binary

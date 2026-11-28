@@ -1,0 +1,37 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+.claude/settings.local.json
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# dependencies, caches, build output (generic hygiene, not a stack choice)
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+dist/
+build/
+target/
+.cache/
+coverage/
+*.log
+
+# large media and model weights
+*.mp4
+*.mov
+*.webm
+*.zip
+*.gguf
+*.safetensors
+*.ckpt
