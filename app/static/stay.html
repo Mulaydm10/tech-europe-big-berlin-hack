@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dein Aufenthalt · Arbio</title>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#183029;background:#f6f8f4}*{box-sizing:border-box}body{margin:0}a{color:inherit;text-decoration:none}
+    .nav{height:78px;background:#fff;border-bottom:1px solid #e5eae4;display:flex;align-items:center;justify-content:space-between;padding:0 max(5vw,24px)}.brand{font-family:Georgia,serif;font-size:31px;font-weight:700;letter-spacing:-.07em;color:#155b48}.navlinks{display:flex;gap:32px;font-size:13px;font-weight:600;color:#53675b}.navlinks a:first-child{color:#155b48}
+    .hero{background:linear-gradient(115deg,#174d3c,#28684e 68%,#43835b);color:white;padding:67px max(5vw,24px) 76px;position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:520px;height:520px;border:1px solid #ffffff24;border-radius:50%;right:-120px;top:-170px;box-shadow:0 0 0 90px #ffffff08,0 0 0 180px #ffffff07}.hero-inner{max-width:1150px;margin:auto;position:relative;z-index:1}.kicker{text-transform:uppercase;letter-spacing:.17em;color:#c3e4cf;font-size:11px;font-weight:750}.hero h1{font-family:Georgia,serif;font-size:clamp(38px,5vw,60px);font-weight:400;letter-spacing:-.04em;margin:14px 0 12px}.hero p{max-width:520px;color:#e0ede3;line-height:1.65;font-size:15px;margin:0}
+    main{max-width:1150px;margin:-36px auto 80px;padding:0 24px;position:relative;z-index:2}.card{background:#fff;border:1px solid #e7ede6;border-radius:18px;box-shadow:0 8px 30px #12382a0a}.stay{display:grid;grid-template-columns:1.45fr 1fr;overflow:hidden}.stay-info{padding:34px}.label{color:#6f8978;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}.stay h2{font-family:Georgia,serif;font-size:30px;letter-spacing:-.025em;margin:10px 0 8px}.stay p{color:#677b6f;font-size:13px;line-height:1.6;margin:0}.photo{min-height:260px;background:linear-gradient(145deg,#decdb3,#c9ad8c 40%,#6f8f7b);position:relative;overflow:hidden}.photo:before{content:"";position:absolute;left:13%;right:13%;bottom:0;height:70%;background:linear-gradient(#eee7d9,#c8b8a3);clip-path:polygon(0 17%,61% 17%,61% 0,100% 0,100% 100%,0 100%)}.photo:after{content:"";position:absolute;left:24%;bottom:0;width:31%;height:42%;background:#547564;box-shadow:130px -68px 0 -28px #5c7a70,0 0 0 8px #f3ebdc}
+    .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;border-top:1px solid #e9eee9;margin-top:25px;padding-top:22px}.facts strong{display:block;font-size:13px;margin-top:8px}.below{display:grid;grid-template-columns:1.2fr .8fr;gap:22px;margin-top:24px}.section{padding:29px 31px}.section h3{font-family:Georgia,serif;font-size:23px;font-weight:400;margin:0 0 14px}.section p{font-size:13px;color:#66796c;line-height:1.7;margin:0 0 19px}.list{display:grid;gap:12px}.list div{display:flex;gap:12px;align-items:center;font-size:13px;font-weight:600}.icon{width:34px;height:34px;display:grid;place-items:center;background:#e8f3eb;border-radius:10px;color:#217453}.helpbox{background:#e9f3eb;border-radius:13px;padding:17px}.helpbox strong{font-size:14px}.helpbox p{font-size:12px;margin:5px 0 12px}.helpbox button{background:#155b48;border:0;border-radius:9px;color:white;padding:10px 13px;font-weight:700;cursor:pointer}.note{text-align:center;font-size:11px;color:#889a8b;margin:28px 0}
+    @media(max-width:760px){.nav{height:65px}.navlinks{gap:14px;font-size:11px}.hero{padding:45px 24px 70px}.stay,.below{grid-template-columns:1fr}.photo{grid-row:1;min-height:190px}.stay-info{padding:25px}.facts{gap:8px}.section{padding:24px}}
+  </style>
+</head>
+<body>
+  <nav class="nav"><a class="brand" href="#">arbio.</a><div class="navlinks"><a href="#aufenthalt">Mein Aufenthalt</a><a href="#infos">Informationen</a><a href="#hilfe">Hilfe</a></div></nav>
+  <header class="hero"><div class="hero-inner"><div class="kicker">Willkommen bei Arbio</div><h1>Fühl dich wie zu Hause.</h1><p>Alles Wichtige für deinen Aufenthalt an einem Ort. Wenn etwas nicht stimmt, erreichst du uns über „Problem melden“ rechts unten.</p></div></header>
+  <main id="aufenthalt"><section class="stay card"><div class="stay-info"><div class="label">Deine Unterkunft</div><h2 id="unit">Dein Apartment</h2><p id="greeting">Schön, dass du da bist. Wir wünschen dir einen angenehmen Aufenthalt.</p><div class="facts"><div><div class="label">Anreise</div><strong id="arrival">–</strong></div><div><div class="label">Abreise</div><strong id="departure">–</strong></div><div><div class="label">Buchung</div><strong id="booking">–</strong></div></div></div><div class="photo" aria-label="Illustration der Unterkunft" role="img"></div></section>
+    <div class="below"><section class="section card" id="infos"><div class="label">Gut zu wissen</div><h3>Alles für einen entspannten Aufenthalt</h3><p>Hier findest du die wichtigsten Informationen zu deiner Unterkunft. Unser digitaler Concierge hilft dir bei Fragen und Problemen direkt weiter.</p><div class="list"><div><span class="icon">⌂</span> Informationen zur Unterkunft</div><div><span class="icon">⌁</span> WLAN und Ausstattung</div><div><span class="icon">✳</span> Schnelle Hilfe rund um die Uhr</div></div></section><section class="section card" id="hilfe"><div class="label">Wir sind für dich da</div><h3>Etwas stimmt nicht?</h3><p>Ob WLAN, Heizung oder Zugang: Melde das Problem direkt hier. Der Concierge prüft dein Anliegen und leitet es bei Bedarf an das Team weiter.</p><div class="helpbox"><strong>Sofort Hilfe erhalten</strong><p>Beschreibe kurz, was passiert ist.</p><button type="button" onclick="window.FixFlowWidget?.open()">Problem melden →</button></div></section></div><div class="note">Vorschauseite für das FixFlow Meldungs-Widget · Synthetische Buchungsdaten</div></main>
+  <script src="/static/report-widget.js" defer></script>
+  <script>
+    fetch('/api/state').then(r=>r.json()).then(state=>{
+      const params=new URLSearchParams(location.search), id=params.get('r');
+      const all=Object.values(state.reservations||{}), now=Date.now();
+      const reservation=(id&&state.reservations[id])||all.find(r=>Date.parse(r.check_in)<=now&&now<Date.parse(r.check_out))||all[0];
+      if(!reservation)return;
+      document.getElementById('unit').textContent=reservation.unit_name||'Dein Apartment';
+      document.getElementById('greeting').textContent=`Hallo ${reservation.guest_name?.split(' ')[0]||''}, schön, dass du da bist. Wir wünschen dir einen angenehmen Aufenthalt.`;
+      const fmt=value=>new Date(value).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'});
+      document.getElementById('arrival').textContent=fmt(reservation.check_in);
+      document.getElementById('departure').textContent=fmt(reservation.check_out);
+      document.getElementById('booking').textContent=reservation.id;
+      window.FixFlowWidget?.setReservation(reservation.id);
+    }).catch(()=>{});
+  </script>
+</body>
+</html>
