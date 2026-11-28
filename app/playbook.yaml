@@ -168,6 +168,14 @@ cases:
     tickets:
       - {team: guest_comm, scope: reservation, title: "Parking request for {guest_name}", sla_hours: 6}
     guest_update: "I'm checking the parking calendar and will get back to you today."
+  double_booking:
+    label: Double booking
+    keywords: [someone is living here, other people's things, someone else is in, already occupied]
+    severity: urgent
+    self_serve: []
+    tickets:
+      - {team: central_ops, scope: unit, title: "Double booking in {unit_name}: hold replacement", sla_hours: 2}
+    guest_update: "I'm very sorry, there is a problem with the apartment. I'm arranging a solution right now and will update you within 30 minutes."
   other:
     label: Other request
     keywords: []

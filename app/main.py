@@ -82,6 +82,8 @@ def state(v: int | None = None):
         return {"unchanged": True, "version": v}
     snap = engine.snapshot()
     snap["voice"] = voice.enabled()
+    from . import llm
+    snap["model"] = llm.active_model()
     return snap
 
 
