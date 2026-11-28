@@ -117,7 +117,8 @@ def assess(engine, case, latest_text: str, now: datetime, wait: float | None = N
             score += pts
             reasons.append(f"{why} (+{pts})")
 
-    add(sig["safety"], 40, "safety risk")
+    add(sig["safety"] and case.type not in ("dirty", "parking", "item_request", "pets", "extension", "noise", "other"),
+        40, "safety risk")
     add(sig["vulnerable"], 10, "vulnerable guest in the unit")
     add(sig["angry"], 10, "guest is upset")
     add(sig["chasing"], 15, "guest is chasing")
@@ -140,7 +141,12 @@ def assess(engine, case, latest_text: str, now: datetime, wait: float | None = N
     # gate 2: should it act alone?
     should_automate = not (sig["safety"] or sig["asked_for_human"] or sig["money"] or sig["chasing"])
 
-    if sig["safety"]:
+    danger_types = {"leak", "access", "mould", "heating", "hot_water", "pests", "checkout", "early_checkin"}
+    real_danger = sig["safety"] and (case.type in danger_types or pb["severity"] == "emergency") and (
+        case.type not in ("checkout", "early_checkin") or re.search(r"smoke|rauchmelder|fire|gas", guest_texts, re.I))
+    if case.type in ("heating", "hot_water") and sig["safety"] and not sig["vulnerable"]:
+        real_danger = False  # cold without a vulnerable person is urgent, not an emergency
+    if real_danger:
         mode = "emergency"
         reasons.append("hard trigger: safety -> dispatch now, safety instructions first")
     elif sig["asked_for_human"] or sig["money"]:

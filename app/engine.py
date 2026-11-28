@@ -250,6 +250,24 @@ class Engine:
             self._enforce(rid, "")
         return self.messages[rid][start:]
 
+    def _ensure_relief(self, rid: str, c, v) -> None:
+        """Serious case with a pending fix and no temporary help offered yet: make the Concierge offer it now."""
+        from . import interim
+        if c.status != "escalated" or c.__dict__.get("_relief_nudged") or not self.agent.enabled():
+            return
+        p = interim.plan(self, c)
+        serious = v.mode in ("emergency", "escalate") and (p["vulnerable"] or c.priority in ("urgent", "emergency")
+                                                           or c.type in ("mould", "pests", "leak", "access"))
+        if not serious or not p["options"]:
+            return
+        c.__dict__["_relief_nudged"] = True
+        c.log("Interim relief: prompting the Concierge to offer temporary help")
+        import threading
+        threading.Thread(target=self.agent.concierge, args=(rid,), daemon=True,
+                         kwargs={"ops_update": "INTERIM RELIEF NEEDED NOW: the fix is pending and this case is serious. "
+                                               "Offer the best temporary help from interim_relief for this severity "
+                                               "(hold_flat first if a free flat is listed; otherwise follow if_no_flat)."}).start()
+
     def _assess(self, rid: str, text: str) -> None:
         c = self.open_case(rid)
         if c:
@@ -265,6 +283,7 @@ class Engine:
                 continue
             v = decision.assess(self, c, text, now(), wait=10.0)  # OpenJev's answers are ready by now
             self.verdicts[c.id] = v.as_dict()
+            self._ensure_relief(rid, c, v)
             if v.mode == "emergency" and not c.tickets:
                 c.log("Decision engine override: emergency without a dispatch -> playbook tickets")
                 self._escalate(c)

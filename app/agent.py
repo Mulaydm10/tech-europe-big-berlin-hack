@@ -319,6 +319,17 @@ class Agents:
         if name == "open_case":
             from . import decider
             ctype = a["case_type"] if a["case_type"] in e.playbook["cases"] else "other"
+            _jd = decider.latest(rid, wait=10.0)
+            _t = _jd["case"] if _jd and _jd["case_conf"] >= decider.CONF and _jd["case"] in e.playbook["cases"] else ctype
+            for oc in e.cases.values():  # one open case per problem: reuse, or re-type a vague "other" case
+                if oc.reservation_id == rid and oc.status != "resolved":
+                    if oc.type == _t:
+                        oc.log(f"Same problem reported again: {a['summary'][:120]}")
+                        return {"ok": True, "case_id": oc.id, "reused": True}
+                    if oc.type == "other" and _t != "other":
+                        oc.log(f"Re-typed other -> {_t}: {a['summary'][:120]}")
+                        oc.type = _t
+                        return {"ok": True, "case_id": oc.id, "retyped": _t}
             jd = decider.latest(rid, wait=10.0)
             if jd and jd["case_conf"] >= decider.CONF and jd["case"] in e.playbook["cases"]:
                 if jd["case"] != ctype:

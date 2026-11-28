@@ -28,9 +28,9 @@ def setup_function():
 
 
 def test_openjev_signal_overrides_regex():
-    c.post("/api/message", json={"reservation_id": "R-5003", "text": "the wifi is down"})
-    seed("R-5003", fake(safety=0.97))  # OpenJev says safety risk although no regex keyword matches
-    v = decision.assess(engine, engine.cases["C-001"], "the wifi is down", engine.now(), wait=0.1)
+    c.post("/api/message", json={"reservation_id": "R-5003", "text": "I cant get in, the door code doesnt work"})
+    seed("R-5003", fake(case="access", safety=0.97))  # OpenJev: safety risk (e.g. night, alone) without a regex keyword
+    v = decision.assess(engine, engine.cases["C-001"], "I cant get in, the door code doesnt work", engine.now(), wait=0.1)
     assert v.mode == "emergency" and v.signals["decided_by"]["safety"] == "openjev"
 
 
@@ -54,3 +54,10 @@ def test_unsure_openjev_leaves_dispatch_to_gemini():
     c.post("/api/message", json={"reservation_id": "R-5003", "text": "the wifi is down"})
     seed("R-5003", fake(conf=0.3))
     assert engine.agent.fast_dispatch("R-5003", engine.cases["C-001"], {"urgency": "high"}) is None
+
+
+def test_wifi_with_safety_flag_is_not_an_emergency():
+    c.post("/api/message", json={"reservation_id": "R-5003", "text": "the wifi is down"})
+    seed("R-5003", fake(safety=0.97))
+    v = decision.assess(engine, engine.cases["C-001"], "the wifi is down", engine.now(), wait=0.1)
+    assert v.mode != "emergency"
