@@ -1,102 +1,172 @@
-"""Optional LLM layer. FixFlow must work without it (the rule engine decides); the LLM only
-helps understand free text the keywords miss and makes replies sound human."""
+"""Model layer: Google Gemini (partner tech) for every AI decision, plus Tavily web search.
+
+Everything here degrades gracefully: no key or an API error returns None and the caller falls back,
+so the demo never goes silent.
+"""
 from __future__ import annotations
 
 import json
 import os
+from dataclasses import dataclass, field
 
 _client = None
 
 
+def model() -> str:
+    return os.environ.get("FIXFLOW_MODEL", "gemini-2.5-flash")
+
+
 def enabled() -> bool:
-    return bool(os.environ.get("ANTHROPIC_API_KEY"))
+    return bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
 
 
 def _get():
     global _client
     if _client is None:
-        import anthropic
-        _client = anthropic.Anthropic()
+        from google import genai
+        _client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
     return _client
 
 
-def _ask(system: str, user: str, max_tokens: int = 300) -> str | None:
+# ---------------------------------------------------------------- tool-calling chat
+@dataclass
+class Call:
+    id: str
+    name: str
+    args: dict
+
+
+@dataclass
+class Turn:
+    text: str
+    calls: list[Call]
+    raw: object = None  # provider content to append back to the history
+
+
+@dataclass
+class ToolChat:
+    """A provider-neutral tool-calling conversation. Agents only use this interface."""
+    system: str
+    tools: list[dict]           # [{"name","description","input_schema"}]
+    history: list = field(default_factory=list)
+
+    def add_user(self, text: str, image_jpeg: bytes | None = None) -> None:
+        from google.genai import types
+        parts = [types.Part.from_text(text=text)]
+        if image_jpeg:
+            parts.append(types.Part.from_bytes(data=image_jpeg, mime_type="image/jpeg"))
+        self.history.append(types.Content(role="user", parts=parts))
+
+    def add_model_text(self, text: str) -> None:
+        from google.genai import types
+        self.history.append(types.Content(role="model", parts=[types.Part.from_text(text=text)]))
+
+    def step(self) -> Turn:
+        from google.genai import types
+        decls = [types.FunctionDeclaration(name=t["name"], description=t["description"],
+                                           parameters_json_schema=t["input_schema"]) for t in self.tools]
+        resp = _get().models.generate_content(
+            model=model(), contents=self.history,
+            config=types.GenerateContentConfig(
+                system_instruction=self.system, temperature=0.3,
+                tools=[types.Tool(function_declarations=decls)],
+                automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True)))
+        content = resp.candidates[0].content
+        self.history.append(content)
+        calls, text = [], []
+        for i, p in enumerate(content.parts or []):
+            if getattr(p, "function_call", None):
+                fc = p.function_call
+                calls.append(Call(id=fc.id or f"call{i}", name=fc.name, args=dict(fc.args or {})))
+            elif getattr(p, "text", None):
+                text.append(p.text)
+        return Turn(text="".join(text), calls=calls, raw=content)
+
+    def add_results(self, results: list[tuple[Call, dict]]) -> None:
+        from google.genai import types
+        self.history.append(types.Content(role="user", parts=[
+            types.Part.from_function_response(name=c.name, response={"result": r}) for c, r in results]))
+
+
+# ---------------------------------------------------------------- one-shot helpers
+def _ask(system: str, user: str, max_tokens: int = 300, image_jpeg: bytes | None = None) -> str | None:
     if not enabled():
         return None
     try:
-        msg = _get().messages.create(
-            model=os.environ.get("FIXFLOW_MODEL", "claude-sonnet-5-5"),
-            max_tokens=max_tokens,
-            system=system,
-            messages=[{"role": "user", "content": user}],
-        )
-        return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text").strip()
-    except Exception:  # network, quota, bad key: fall back to rules
+        from google.genai import types
+        parts = [types.Part.from_text(text=user)]
+        if image_jpeg:
+            parts.append(types.Part.from_bytes(data=image_jpeg, mime_type="image/jpeg"))
+        resp = _get().models.generate_content(
+            model=model(), contents=[types.Content(role="user", parts=parts)],
+            config=types.GenerateContentConfig(system_instruction=system, max_output_tokens=max_tokens, temperature=0.3))
+        return (resp.text or "").strip() or None
+    except Exception:  # noqa: BLE001  network, quota, bad key: fall back
+        return None
+
+
+def _json(out: str | None) -> dict | None:
+    if not out:
+        return None
+    try:
+        return json.loads(out[out.find("{"): out.rfind("}") + 1])
+    except ValueError:
         return None
 
 
 def classify(text: str, case_types: dict[str, str]) -> str | None:
-    """Map a guest message to one case-type key, or None."""
     options = "\n".join(f"- {k}: {v}" for k, v in case_types.items())
-    out = _ask(
-        "You route guest messages for a short-stay apartment operator. Reply with JSON only: "
-        '{"case": "<key or none>"}.',
-        f"Case types:\n{options}\n\nGuest message: {text!r}",
-        60,
-    )
-    if not out:
-        return None
-    try:
-        key = json.loads(out[out.find("{"): out.rfind("}") + 1]).get("case")
-    except (ValueError, AttributeError):
-        return None
+    v = _json(_ask('You route guest messages for a short-stay apartment operator. JSON only: {"case": "<key or none>"}.',
+                   f"Case types:\n{options}\n\nGuest message: {text!r}", 60))
+    key = v.get("case") if v else None
     return key if key in case_types else None
 
 
 def reply_intent(text: str) -> str | None:
-    """'fixed', 'not_fixed' or 'other' for a guest reply to a troubleshooting step."""
-    out = _ask(
-        "A guest was asked to try a fix. Classify their reply. JSON only: "
-        '{"intent": "fixed" | "not_fixed" | "other"}.',
-        text, 40,
-    )
-    if not out:
-        return None
-    try:
-        v = json.loads(out[out.find("{"): out.rfind("}") + 1]).get("intent")
-    except (ValueError, AttributeError):
-        return None
-    return v if v in {"fixed", "not_fixed", "other"} else None
+    v = _json(_ask('A guest was asked to try a fix. JSON only: {"intent": "fixed" | "not_fixed" | "other"}.', text, 40))
+    key = v.get("intent") if v else None
+    return key if key in {"fixed", "not_fixed", "other"} else None
 
 
 def polish(draft: str, guest_name: str, language: str) -> str:
-    """Make a drafted reply warm and natural, in the guest's language. Facts must not change."""
-    out = _ask(
-        "Rewrite this message from an apartment host to a guest. Keep every fact, code, time and "
-        "promise exactly. Warm, short, no more than the draft says. Keep **bold** markers. "
-        f"Write in language code '{language}'. Output only the message.",
-        f"Guest first name: {guest_name}\nDraft: {draft}",
-    )
+    out = _ask("Rewrite this message from an apartment host to a guest. Keep every fact, code, time and promise "
+               "exactly. Warm, short, no more than the draft says. Keep **bold** markers. "
+               f"Write in language code '{language}'. Output only the message.",
+               f"Guest first name: {guest_name}\nDraft: {draft}")
     return out or draft
 
 
+def vision(prompt: str, image_jpeg: bytes) -> str | None:
+    return _ask("You inspect camera frames for an apartment operations team. Be brief and literal.", prompt, 200, image_jpeg)
+
+
 def copilot(context_json: str) -> dict | None:
-    """Live assist for the human agent who took over: summary, next move, reply, risk flags."""
-    out = _ask(
-        "You are a copilot for a guest-communication agent at a short-stay apartment operator. "
-        "From the live case context, return JSON only: {\"summary\": one sentence, \"next_step\": "
-        "the single most useful action for the human now, \"suggested_reply\": a message they can send "
-        "the guest as-is (guest's language, concrete times, no internal IDs), \"flags\": [short risk "
-        "warnings, e.g. next guest arriving, guest checking out, repeat issue, safety]}.",
-        context_json, 500,
-    )
-    if not out:
-        return None
-    try:
-        v = json.loads(out[out.find("{"): out.rfind("}") + 1])
-    except ValueError:
-        return None
-    if not all(k in v for k in ("summary", "next_step", "suggested_reply")):
+    v = _json(_ask(
+        "You are a copilot for a guest-communication agent at a short-stay apartment operator. From the live case "
+        'context return JSON only: {"summary": one sentence, "next_step": the single most useful action for the human '
+        'now, "suggested_reply": a message they can send the guest as-is (guest language, concrete times, no internal '
+        'IDs), "flags": [short risk warnings]}.', context_json, 500))
+    if not v or not all(k in v for k in ("summary", "next_step", "suggested_reply")):
         return None
     v["flags"] = [str(f) for f in v.get("flags", [])][:4]
     return v
+
+
+# ---------------------------------------------------------------- Tavily
+def search_enabled() -> bool:
+    return bool(os.environ.get("TAVILY_API_KEY"))
+
+
+def web_search(query: str, max_results: int = 5) -> dict:
+    """Tavily search, trimmed to what an agent needs to compare fixes."""
+    if not search_enabled():
+        return {"error": "web search unavailable (no TAVILY_API_KEY); use the playbook"}
+    try:
+        from tavily import TavilyClient
+        r = TavilyClient(api_key=os.environ["TAVILY_API_KEY"]).search(
+            query=query, max_results=max_results, include_answer=True, search_depth="basic")
+    except Exception as ex:  # noqa: BLE001
+        return {"error": f"search failed: {str(ex)[:120]}"}
+    return {"answer": r.get("answer"),
+            "results": [{"title": x.get("title"), "url": x.get("url"), "snippet": (x.get("content") or "")[:400]}
+                        for x in r.get("results", [])[:max_results]]}

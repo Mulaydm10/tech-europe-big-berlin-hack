@@ -1,7 +1,8 @@
 """Smoke tests for the demo paths. Run without ANTHROPIC_API_KEY: the rule engine must carry them."""
 import os
 
-os.environ.pop("ANTHROPIC_API_KEY", None)
+os.environ.pop("GEMINI_API_KEY", None)
+os.environ.pop("GOOGLE_API_KEY", None)
 
 from fastapi.testclient import TestClient  # noqa: E402
 

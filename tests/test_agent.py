@@ -1,7 +1,4 @@
 """The AI agent loop, driven by a scripted fake model (no network, no key)."""
-import os
-from types import SimpleNamespace as NS
-
 from fastapi.testclient import TestClient
 
 from app import llm
@@ -11,25 +8,31 @@ c = TestClient(app)
 
 
 def block_tool(i, name, inp):
-    return NS(type="tool_use", id=f"tu{i}", name=name, input=inp)
+    return llm.Call(id=f"tu{i}", name=name, args=inp)
 
 
-class FakeClient:
+class FakeChats:
+    """Stands in for Gemini: every ToolChat.step() pops the next scripted turn (shared across agents)."""
     def __init__(self, script):
         self.script = list(script)
-        self.messages = self
         self.seen = []
+        outer = self
 
-    def create(self, **kw):
-        self.seen.append(kw)
-        blocks = self.script.pop(0) if self.script else []
-        return NS(content=blocks, stop_reason="tool_use" if blocks else "end_turn")
+        class Chat(llm.ToolChat):
+            def add_user(self, text, image_jpeg=None): self.history.append(("user", text))
+            def add_model_text(self, text): self.history.append(("model", text))
+            def add_results(self, results): self.history.append(("tool", results))
+            def step(self):
+                outer.seen.append(self.system)
+                calls = outer.script.pop(0) if outer.script else []
+                return llm.Turn(text="", calls=calls)
+        self.Chat = Chat
 
 
 def run(monkeypatch, script, text, rid="R-5003"):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
-    fake = FakeClient(script)
-    monkeypatch.setattr(llm, "_get", lambda: fake)
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    fake = FakeChats(script)
+    monkeypatch.setattr(llm, "ToolChat", fake.Chat)
     monkeypatch.setattr(llm, "_ask", lambda *a, **k: None)  # copilot/polish fall back
     c.post("/api/reset")
     r = c.post("/api/message", json={"reservation_id": rid, "text": text})
@@ -56,7 +59,7 @@ def test_agent_opens_case_tickets_and_replies(monkeypatch):
     assert s["messages"]["R-5003"][-1]["by"] == "concierge"
     assert {a["agent"] for a in s["activity"]} == {"concierge", "dispatcher"}
     assert s["cases"]["C-001"]["status"] == "escalated"
-    sys_text = " ".join(b["text"] for b in fake.seen[0]["system"])
+    sys_text = fake.seen[0]
     assert "Amir Haddad" in sys_text and "PLAYBOOK" in sys_text  # live context + knowledge reach the model
 
 
@@ -82,14 +85,20 @@ def test_checkout_policy_enforced(monkeypatch):
 
 
 def test_model_failure_falls_back_to_rules(monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
 
-    class Boom:
-        messages = property(lambda self: (_ for _ in ()).throw(RuntimeError("down")))
-    monkeypatch.setattr(llm, "_get", lambda: NS(messages=NS(create=lambda **k: (_ for _ in ()).throw(RuntimeError("down")))))
+    class Down(llm.ToolChat):
+        def add_user(self, *a, **k): pass
+        def add_model_text(self, *a): pass
+        def step(self): raise RuntimeError("down")
+    monkeypatch.setattr(llm, "ToolChat", Down)
     monkeypatch.setattr(llm, "_ask", lambda *a, **k: None)
     c.post("/api/reset")
     c.post("/api/message", json={"reservation_id": "R-5001", "text": "the wifi isn't working"})
     s = c.get("/api/state").json()
     assert "sunny-river-42" in s["messages"]["R-5001"][-1]["text"]
-    os.environ.pop("ANTHROPIC_API_KEY", None)
+
+
+def test_web_search_without_key_is_graceful(monkeypatch):
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    assert "error" in llm.web_search("Fritzbox 7590 wifi light blinking")

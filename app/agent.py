@@ -11,8 +11,8 @@ The agents decide; the engine's tool implementations enforce the guardrails. Wit
 """
 from __future__ import annotations
 
+import base64
 import json
-import os
 from datetime import timedelta
 
 import yaml
@@ -22,10 +22,6 @@ from . import data, llm
 PRIORITIES = ["low", "normal", "high", "urgent", "emergency"]
 TEAMS = ["maintenance", "cleaning", "field", "guest_comms", "revenue"]
 SCOPES = ["reservation", "unit", "building"]
-
-def _model() -> str:
-    return os.environ.get("FIXFLOW_MODEL", "claude-sonnet-5-5")
-
 
 def _iso(v):
     return v.strftime("%a %d %b %H:%M") if hasattr(v, "strftime") else v
@@ -37,7 +33,12 @@ def _t(name, desc, props, req):
             "input_schema": {"type": "object", "properties": props, "required": req}}
 
 S = {"type": "string"}
-CONCIERGE_TOOLS = [
+SEARCH_TOOL = _t("web_search", "Search the web (Tavily) for real troubleshooting knowledge: device manuals, error codes, "
+    "known fixes for a router/boiler/lock model, local services. Use it in the diagnosis loop: search, compare several "
+    "candidate fixes, pick the safest one a guest can do. Cite nothing to the guest, just give the steps.",
+    {"query": S}, ["query"])
+
+CONCIERGE_TOOLS = [SEARCH_TOOL,
     _t("reply_to_guest", "Say something to the guest (shown in chat, spoken aloud on a call). Short, warm, concrete. "
        "On a call keep it to 1-2 spoken sentences. Use **bold** for codes/passwords/times in chat.",
        {"text": S, "kind": {"type": "string", "enum": ["self_serve", "safety", "info", "escalated", "update"]}},
@@ -63,7 +64,7 @@ CONCIERGE_TOOLS = [
        ["case_id", "summary", "tried", "urgency"]),
 ]
 
-DISPATCH_TOOLS = [
+DISPATCH_TOOLS = [SEARCH_TOOL,
     _t("create_ticket", "Open a ticket for an operations team. If an open ticket for the same problem and place exists the "
        "system links to it instead. Deadline is moved earlier automatically if the next guest arrives first.",
        {"case_id": S, "team": {"type": "string", "enum": TEAMS}, "scope": {"type": "string", "enum": SCOPES},
@@ -81,6 +82,7 @@ DISPATCH_TOOLS = [
 CONCIERGE_SYSTEM = """You are the FixFlow Concierge, the guest-facing AI agent for Arbio (hundreds of furnished short-stay apartments across Europe).
 The guest is in the apartment and something is wrong. Solve as much as you can yourself, with no human involved:
 - Diagnose with one short question at a time. Use the unit's real details (codes, passwords, where things are).
+- Diagnosis loop: when the playbook is not enough (unknown device, error code, unusual symptom), use web_search with the device model and symptom, compare the candidate fixes, and give the guest the safest one step by step. Search again with what you learned if it did not work.
 - If a guide video fits, send it with show_guide, then ask if it worked.
 - If seeing it would settle the diagnosis (error code, lights, leak, damage), use ask_to_see. Camera observations from the Vision agent arrive as [CAMERA] lines.
 - Apply policies yourself where allowed (e.g. late checkout via change_checkout).
@@ -117,25 +119,22 @@ class Agents:
                                 "tool": tool, "input": inp, "result": result})
         self.e.version += 1
 
-    def _loop(self, rid, agent, system, tools, messages, impl, max_steps=8) -> None:
-        client = llm._get()
+    def _loop(self, rid, agent, chat: llm.ToolChat, impl, max_steps=8) -> None:
         for _ in range(max_steps):
-            resp = client.messages.create(model=_model(), max_tokens=1200, system=system, tools=tools, messages=messages)
-            messages.append({"role": "assistant", "content": resp.content})
-            calls = [b for b in resp.content if b.type == "tool_use"]
-            if not calls:
+            turn = chat.step()
+            if not turn.calls:
                 return
             results, stop = [], False
-            for call in calls:
+            for call in turn.calls:
                 try:
-                    out = impl(rid, call.name, dict(call.input))
+                    out = impl(rid, call.name, dict(call.args))
                 except Exception as ex:  # noqa: BLE001  guardrail errors go back to the model
                     out = {"error": str(ex)[:200]}
-                self._act(rid, agent, call.name, call.input, out)
+                self._act(rid, agent, call.name, call.args, out)
                 stop = stop or (isinstance(out, dict) and out.get("_stop"))
-                results.append({"type": "tool_result", "tool_use_id": call.id, "content": json.dumps(out, default=str)})
-            messages.append({"role": "user", "content": results})
-            if stop or resp.stop_reason != "tool_use":
+                results.append((call, out))
+            chat.add_results(results)
+            if stop:
                 return
 
     # ---------------------------------------------------------------- context
@@ -159,34 +158,33 @@ class Agents:
                                    "priority": t.priority, "due": _iso(t.due), "cases": t.linked_cases} for t in related],
         }, default=str, ensure_ascii=False)
 
-    def _knowledge(self) -> dict:
-        return {"type": "text", "cache_control": {"type": "ephemeral"},
-                "text": "PLAYBOOK + GUIDE LIBRARY (team knowledge):\n" + yaml.safe_dump(self.e.playbook_for_agent(), sort_keys=False)}
+    def _system(self, prompt: str, rid: str) -> str:
+        return (prompt + "\n\nPLAYBOOK + GUIDE LIBRARY (team knowledge):\n"
+                + yaml.safe_dump(self.e.playbook_for_agent(), sort_keys=False)
+                + "\nLIVE CONTEXT:\n" + self.context(rid))
 
-    def _transcript(self, rid: str) -> list[dict]:
-        msgs = []
+    def _seed(self, chat: llm.ToolChat, rid: str) -> None:
+        """Replay the recent conversation: guest = user turns, our messages = model turns."""
+        turns: list[list] = []
         for m in self.e.messages[rid][-18:]:
-            role = "user" if m["from"] == "guest" else "assistant"
+            role = "user" if m["from"] == "guest" else "model"
             text = m["text"] if role == "user" else f"[sent to guest] {m['text']}"
-            if msgs and msgs[-1]["role"] == role:
-                msgs[-1]["content"] += "\n" + text
+            if turns and turns[-1][0] == role:
+                turns[-1][1] += "\n" + text
             else:
-                msgs.append({"role": role, "content": text})
-        while msgs and msgs[0]["role"] != "user":
-            msgs.pop(0)
-        return msgs
+                turns.append([role, text])
+        while turns and turns[0][0] != "user":
+            turns.pop(0)
+        for role, text in turns:
+            chat.add_user(text) if role == "user" else chat.add_model_text(text)
 
     # ---------------------------------------------------------------- vision
     def look(self, rid: str, image_b64: str) -> str | None:
         case = self.e.open_case(rid)
         problem = self.e.playbook["cases"][case.type]["label"] if case else "not yet known"
-        try:
-            resp = llm._get().messages.create(model=_model(), max_tokens=200, messages=[{"role": "user", "content": [
-                {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": image_b64}},
-                {"type": "text", "text": VISION_PROMPT.format(problem=problem)}]}])
-            seen = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text").strip()
-        except Exception as ex:  # noqa: BLE001
-            self._act(rid, "vision", "look", {"problem": problem}, {"error": str(ex)[:160]})
+        seen = llm.vision(VISION_PROMPT.format(problem=problem), base64.b64decode(image_b64))
+        if not seen:
+            self._act(rid, "vision", "look", {"problem": problem}, {"error": "vision model unavailable"})
             return None
         self._act(rid, "vision", "look", {"problem": problem}, {"saw": seen})
         if case:
@@ -196,16 +194,18 @@ class Agents:
     # ---------------------------------------------------------------- concierge
     def concierge(self, rid: str) -> bool:
         self.replied = False
-        system = [{"type": "text", "text": CONCIERGE_SYSTEM}, self._knowledge(),
-                  {"type": "text", "text": "LIVE CONTEXT:\n" + self.context(rid)}]
+        chat = llm.ToolChat(self._system(CONCIERGE_SYSTEM, rid), CONCIERGE_TOOLS)
+        self._seed(chat, rid)
         try:
-            self._loop(rid, "concierge", system, CONCIERGE_TOOLS, self._transcript(rid), self._concierge_tool)
+            self._loop(rid, "concierge", chat, self._concierge_tool)
         except Exception as ex:  # noqa: BLE001
             self._act(rid, "concierge", "error", {}, {"error": str(ex)[:200]})
         return self.replied
 
     def _concierge_tool(self, rid: str, name: str, a: dict) -> dict:
         e = self.e
+        if name == "web_search":
+            return llm.web_search(a["query"])
         if name == "reply_to_guest":
             e._say(rid, "host", a["text"], {"tag": a.get("kind"), "by": "concierge"})
             self.replied = True
@@ -268,16 +268,17 @@ class Agents:
     def dispatch(self, rid: str, case, handoff: dict) -> dict:
         self.guest_summary = None
         brief = json.dumps({"case_id": case.id, "case_type": case.type, **handoff}, ensure_ascii=False)
-        system = [{"type": "text", "text": DISPATCH_SYSTEM}, self._knowledge(),
-                  {"type": "text", "text": "LIVE CONTEXT:\n" + self.context(rid)}]
-        self._loop(rid, "dispatcher", system, DISPATCH_TOOLS,
-                   [{"role": "user", "content": "HAND-OFF FROM CONCIERGE:\n" + brief}], self._dispatch_tool)
+        chat = llm.ToolChat(self._system(DISPATCH_SYSTEM, rid), DISPATCH_TOOLS)
+        chat.add_user("HAND-OFF FROM CONCIERGE:\n" + brief)
+        self._loop(rid, "dispatcher", chat, self._dispatch_tool)
         tickets = [{"id": t, "team": self.e.tickets[t].team, "due": _iso(self.e.tickets[t].due)} for t in case.tickets
                    if self.e.tickets[t].status != "done"]
         return {"ok": True, "arranged": self.guest_summary or "The team has been informed.", "open_tickets": tickets}
 
     def _dispatch_tool(self, rid: str, name: str, a: dict) -> dict:
         e = self.e
+        if name == "web_search":
+            return llm.web_search(a["query"])
         if name == "create_ticket":
             c = e.cases.get(a["case_id"])
             if not c:
