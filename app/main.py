@@ -122,6 +122,9 @@ async def phone_event(token: str, request: Request):
         engine.activity.append({"at": engine.now().isoformat(), "rid": call["rid"], "agent": "phone", "tool": "call_" + ev["status"],
                                 "input": {"to": "+" + call["to"][:3] + "…" + call["to"][-2:]}, "result": {}})
         engine.channel[call["rid"]] = "phone" if ev["status"] == "answered" else "chat"
+        if ev["status"] != "answered":
+            from . import logistics as _lg
+            _lg.live_guest_calls.pop(call["rid"], None)
         engine.version += 1
     return {"ok": True}
 
@@ -214,6 +217,33 @@ def register_call(rid: str, c: CallRegister):
     return {"ok": True}
 
 
+class CallEvent(BaseModel):
+    kind: str            # started | ended | haru_said | gradium_said
+    text: str | None = None
+    channel: str = "phone"
+
+
+@app.post("/api/calls/{rid}/event")
+def call_event(rid: str, ev: CallEvent):
+    """Everything that happens on a live call reaches the dashboard (no agents are triggered by this)."""
+    if rid not in engine.reservations:
+        raise HTTPException(404, "unknown reservation")
+    if ev.kind == "started":
+        engine.channel[rid] = ev.channel
+    elif ev.kind == "ended":
+        logistics.live_guest_calls.pop(rid, None)
+        engine.channel[rid] = "chat"
+    elif ev.kind in ("haru_said", "gradium_said") and (ev.text or "").strip():
+        who = "Mia (Haru voice)" if ev.kind == "haru_said" else "Agents (Gradium voice)"
+        engine._say(rid, "host", ev.text.strip()[:1000], {"tag": "voice", "by": who, "channel": ev.channel})
+    else:
+        raise HTTPException(400, "bad event")
+    engine.activity.append({"at": engine.now().isoformat(), "rid": rid, "agent": "call", "tool": ev.kind,
+                            "input": {"text": (ev.text or "")[:200], "channel": ev.channel}, "result": {}})
+    engine.version += 1
+    return {"ok": True}
+
+
 @app.post("/api/tickets/{tid}/call-owner")
 def call_owner(tid: str):
     """AI calls the ticket's owner, briefs them and offers to merge them into the guest's live call."""
@@ -287,6 +317,9 @@ def video_page(token: str):
 def video_start(token: str):
     rid = _invite_rid(token)
     engine.channel[rid] = "video"
+    engine.activity.append({"at": engine.now().isoformat(), "rid": rid, "agent": "call", "tool": "started",
+                            "input": {"channel": "video (SMS link)"}, "result": {}})
+    engine.version += 1
     return _call_credentials(video_calls.start, rid)
 
 
@@ -330,6 +363,9 @@ def video_end(token: str):
     rid = _invite_rid(token)
     video_calls.end(rid)
     engine.channel[rid] = "chat"
+    engine.activity.append({"at": engine.now().isoformat(), "rid": rid, "agent": "call", "tool": "ended",
+                            "input": {"channel": "video"}, "result": {}})
+    engine.version += 1
     return {"ok": True}
 
 
@@ -406,7 +442,8 @@ def state(v: int | None = None):
         return {"unchanged": True, "version": v}
     snap = engine.snapshot()
     snap["voice"] = voice.enabled()
-    snap["live_calls"] = video_calls.active()
+    from . import logistics as _lg
+    snap["live_calls"] = sorted(set(video_calls.active()) | set(_lg.live_guest_calls))
     from . import llm
     snap["model"] = llm.active_model()
     return snap

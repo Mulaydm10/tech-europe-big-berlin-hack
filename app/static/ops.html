@@ -133,7 +133,7 @@ const PRIO={emergency:"bg-red-600 text-white",urgent:"bg-red-100 text-red-700",h
 const PR=["low","normal","high","urgent","emergency"];
 const STATUS={open:["Open","bg-slate-100 text-slate-700"],in_progress:["In progress","bg-blue-100 text-blue-700"],done:["Done","bg-emerald-100 text-emerald-700"]};
 const SCOPE={reservation:"This stay",unit:"Apartment",building:"Building"};
-const AG={logistics:["Logistics","📞","bg-red-500"],phone:["Phone line","☎","bg-sky-500"],concierge:["Concierge","💬","bg-emerald-500"],vision:["Vision","👁","bg-indigo-500"],dispatcher:["Dispatcher","🧭","bg-amber-500"],watcher:["Watcher","⏱","bg-rose-500"],world:["Outside world","🌐","bg-slate-500"]};
+const AG={call:["Call","☎","bg-sky-500"],logistics:["Logistics","📞","bg-red-500"],phone:["Phone line","☎","bg-sky-500"],concierge:["Concierge","💬","bg-emerald-500"],vision:["Vision","👁","bg-indigo-500"],dispatcher:["Dispatcher","🧭","bg-amber-500"],watcher:["Watcher","⏱","bg-rose-500"],world:["Outside world","🌐","bg-slate-500"]};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const tm=i=>new Date(i).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
 const dt=i=>new Date(i).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"});
