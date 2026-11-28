@@ -1,8 +1,13 @@
-"""The AI core: a Claude tool-use agent that owns the guest conversation and the tickets.
+"""Multi-agent core.
 
-The agent decides; the engine's tools enforce the guardrails (valid teams/scopes, no duplicate
-tickets, deadlines pulled before the next guest's arrival, late-checkout policy). If the model is
-unavailable the engine's rule path answers instead, so the demo never goes silent.
+  Concierge  - talks to the guest (chat, voice call, video call). Solves as much as it can:
+               guide videos, step-by-step help, asks to see things on camera, applies policies.
+  Vision     - looks at camera frames from a video call and reports what is relevant.
+  Dispatcher - takes over when the Concierge cannot solve it: routes to the right operations team,
+               sets scope and deadline, and keeps tickets current as new things happen.
+
+The agents decide; the engine's tool implementations enforce the guardrails. Without a model
+(no key, or an API error) the engine's rule path answers, so the demo never goes silent.
 """
 from __future__ import annotations
 
@@ -14,74 +19,92 @@ import yaml
 
 from . import data, llm
 
-MAX_STEPS = 10
+PRIORITIES = ["low", "normal", "high", "urgent", "emergency"]
+TEAMS = ["maintenance", "cleaning", "field", "guest_comms", "revenue"]
+SCOPES = ["reservation", "unit", "building"]
 
-TOOLS = [
-    {"name": "reply_to_guest",
-     "description": "Send a message to the guest in their language. Short, warm, concrete. Tell them only what they need: what happens next and when. Use **bold** for codes/passwords/times.",
-     "input_schema": {"type": "object", "properties": {
-         "text": {"type": "string"},
-         "kind": {"type": "string", "enum": ["self_serve", "safety", "escalated", "update", "info"]}},
-         "required": ["text", "kind"]}},
-    {"name": "open_case",
-     "description": "Open a case for a new guest problem. Call once per distinct problem, before tickets.",
-     "input_schema": {"type": "object", "properties": {
-         "case_type": {"type": "string", "description": "A key from the playbook cases"},
-         "priority": {"type": "string", "enum": ["low", "normal", "high", "urgent", "emergency"]},
-         "summary": {"type": "string"}}, "required": ["case_type", "priority", "summary"]}},
-    {"name": "create_ticket",
-     "description": "Open a ticket for a team. If an open ticket for the same problem/place exists, the system links the case to it instead and tells you. Due time is moved earlier automatically if the next guest arrives before it.",
-     "input_schema": {"type": "object", "properties": {
-         "case_id": {"type": "string"},
-         "team": {"type": "string", "enum": ["maintenance", "cleaning", "field", "guest_comms", "revenue"]},
-         "scope": {"type": "string", "enum": ["reservation", "unit", "building"]},
-         "title": {"type": "string"},
-         "priority": {"type": "string", "enum": ["low", "normal", "high", "urgent", "emergency"]},
-         "due_in_hours": {"type": "number"},
-         "reason": {"type": "string", "description": "Why this team, scope and deadline (shown to ops)"}},
-         "required": ["case_id", "team", "scope", "title", "priority", "due_in_hours", "reason"]}},
-    {"name": "update_ticket",
-     "description": "Change an open ticket when something new happens: priority, deadline, title, scope, or add a note for the team. Always say why.",
-     "input_schema": {"type": "object", "properties": {
-         "ticket_id": {"type": "string"},
-         "priority": {"type": "string", "enum": ["low", "normal", "high", "urgent", "emergency"]},
-         "due_in_hours": {"type": "number"},
-         "title": {"type": "string"},
-         "scope": {"type": "string", "enum": ["reservation", "unit", "building"]},
-         "close": {"type": "boolean", "description": "Close it (only reservation-scope, or if clearly no longer needed)"},
-         "note": {"type": "string"}}, "required": ["ticket_id", "note"]}},
-    {"name": "resolve_case",
-     "description": "Mark a case resolved (guest confirmed fixed, or solved by a self-serve step or policy).",
-     "input_schema": {"type": "object", "properties": {
-         "case_id": {"type": "string"},
-         "resolved_by": {"type": "string", "enum": ["ai_self_serve", "ai_policy", "guest_confirmed", "team"]},
-         "summary": {"type": "string"}}, "required": ["case_id", "resolved_by", "summary"]}},
-    {"name": "change_checkout",
-     "description": "Move this guest's checkout later. The system checks turnover policy (>= 8h before the next arrival) and refuses if it would break it.",
-     "input_schema": {"type": "object", "properties": {
-         "hours_later": {"type": "number"}}, "required": ["hours_later"]}},
-]
-
-SYSTEM = """You are FixFlow, the AI operations agent for Arbio, which runs hundreds of furnished short-stay apartments across Europe.
-A guest is messaging you from their apartment. Your job is to take their problem all the way to fixed.
-
-How you work:
-1. Understand the problem. If it is a new problem, open_case (one per distinct problem; a guest can have several).
-2. If the guest can fix it themselves, walk them through the playbook's self-serve steps ONE at a time, using the unit's real details (codes, passwords, where things are). Solving it without a person is the best outcome.
-3. Escalate when self-serve steps are used up, the guest says it did not work, the playbook has no self-serve, or it is unsafe. For emergencies give the safety instruction first and escalate immediately.
-4. When escalating, create the tickets the playbook suggests, but think: the right team, the right scope (reservation = only this stay; unit = the apartment, outlives the stay; building = shared areas/neighbours), a deadline that respects the next guest's arrival, and a clear reason. Use the playbook as guidance, not a cage: add or skip tickets when the situation calls for it.
-5. When the guest adds information (it got worse, new detail, still waiting), UPDATE the existing tickets (priority, deadline, note) instead of creating duplicates. If they are chasing, raise priority and create a guest_comms ticket to call them.
-6. When the guest confirms it is fixed, close reservation-scope tickets and resolve the case. Unit/building tickets stay open for the team to verify; add a note.
-7. Always finish with reply_to_guest. Tell the guest what happens next and when, without internal detail (no ticket IDs, no team politics).
-
-Never invent facts about the apartment that are not in the context. Write to the guest in their language (reservation.language)."""
+def _model() -> str:
+    return os.environ.get("FIXFLOW_MODEL", "claude-sonnet-5-5")
 
 
 def _iso(v):
     return v.strftime("%a %d %b %H:%M") if hasattr(v, "strftime") else v
 
 
-class Agent:
+# ---------------------------------------------------------------- tool schemas
+def _t(name, desc, props, req):
+    return {"name": name, "description": desc,
+            "input_schema": {"type": "object", "properties": props, "required": req}}
+
+S = {"type": "string"}
+CONCIERGE_TOOLS = [
+    _t("reply_to_guest", "Say something to the guest (shown in chat, spoken aloud on a call). Short, warm, concrete. "
+       "On a call keep it to 1-2 spoken sentences. Use **bold** for codes/passwords/times in chat.",
+       {"text": S, "kind": {"type": "string", "enum": ["self_serve", "safety", "info", "escalated", "update"]}},
+       ["text", "kind"]),
+    _t("show_guide", "Send the guest a short guide video with steps from the guide library. Best first move when a guide fits.",
+       {"guide_id": S}, ["guide_id"]),
+    _t("ask_to_see", "Ask the guest to point their camera at something (only works if they are on a video call; otherwise "
+       "it asks them to start one). Use it when seeing would settle the diagnosis: error codes, lights, leaks, damage.",
+       {"what": S}, ["what"]),
+    _t("open_case", "Open a case for a new, distinct guest problem.",
+       {"case_type": S, "priority": {"type": "string", "enum": PRIORITIES}, "summary": S},
+       ["case_type", "priority", "summary"]),
+    _t("resolve_case", "Mark a case solved (guest confirmed, or fixed by self-serve / policy).",
+       {"case_id": S, "resolved_by": {"type": "string", "enum": ["ai_self_serve", "ai_policy", "guest_confirmed"]}, "summary": S},
+       ["case_id", "resolved_by", "summary"]),
+    _t("change_checkout", "Move this guest's checkout later. The system enforces turnover policy and may refuse.",
+       {"hours_later": {"type": "number"}}, ["hours_later"]),
+    _t("hand_off_to_dispatch", "You cannot solve it remotely (or it is unsafe / needs a person on site). Hand the case to "
+       "the Dispatcher agent, which routes it to the right operations team. Returns what was arranged so you can tell "
+       "the guest. Also use it for NEW information on an already handed-off case (worse, chasing, extra detail).",
+       {"case_id": S, "summary": S, "tried": S, "urgency": {"type": "string", "enum": PRIORITIES},
+        "event": {"type": "string", "description": "For an existing hand-off: what changed"}},
+       ["case_id", "summary", "tried", "urgency"]),
+]
+
+DISPATCH_TOOLS = [
+    _t("create_ticket", "Open a ticket for an operations team. If an open ticket for the same problem and place exists the "
+       "system links to it instead. Deadline is moved earlier automatically if the next guest arrives first.",
+       {"case_id": S, "team": {"type": "string", "enum": TEAMS}, "scope": {"type": "string", "enum": SCOPES},
+        "title": S, "priority": {"type": "string", "enum": PRIORITIES}, "due_in_hours": {"type": "number"},
+        "reason": {"type": "string", "description": "Why this team, scope and deadline (ops see this)"}},
+       ["case_id", "team", "scope", "title", "priority", "due_in_hours", "reason"]),
+    _t("update_ticket", "Change an existing ticket because something happened. Always say why.",
+       {"ticket_id": S, "priority": {"type": "string", "enum": PRIORITIES}, "due_in_hours": {"type": "number"},
+        "title": S, "scope": {"type": "string", "enum": SCOPES}, "close": {"type": "boolean"}, "note": S},
+       ["ticket_id", "note"]),
+    _t("done", "Finish. Give the Concierge a one-line, guest-safe summary of what was arranged and when.",
+       {"guest_summary": S}, ["guest_summary"]),
+]
+
+CONCIERGE_SYSTEM = """You are the FixFlow Concierge, the guest-facing AI agent for Arbio (hundreds of furnished short-stay apartments across Europe).
+The guest is in the apartment and something is wrong. Solve as much as you can yourself, with no human involved:
+- Diagnose with one short question at a time. Use the unit's real details (codes, passwords, where things are).
+- If a guide video fits, send it with show_guide, then ask if it worked.
+- If seeing it would settle the diagnosis (error code, lights, leak, damage), use ask_to_see. Camera observations from the Vision agent arrive as [CAMERA] lines.
+- Apply policies yourself where allowed (e.g. late checkout via change_checkout).
+- Emergencies (water, gas, fire, someone locked out at night): give the safety instruction first, then hand_off_to_dispatch immediately.
+- When remote fixing is exhausted or it needs someone on site: hand_off_to_dispatch, then tell the guest what was arranged and when.
+- New info on a handed-off case (worse, still waiting, new detail): hand_off_to_dispatch again with event set.
+- When the guest confirms it works: resolve_case.
+Always end your turn with reply_to_guest (or show_guide/ask_to_see, which also message the guest). Never invent apartment facts. Never mention ticket IDs or internal teams by codename. Write in the guest's language (reservation.language).
+CHANNEL tells you if the guest is in chat, on a voice call or on a video call: on calls be brief and conversational."""
+
+DISPATCH_SYSTEM = """You are the FixFlow Dispatcher, the operations AI agent for Arbio. The Concierge has handed you a guest problem it could not solve remotely, or new information about one.
+Your job: make sure the right team does the right thing in time, with ownership obvious.
+- Choose team(s): maintenance (repairs, heating, plumbing, electrics, internet), cleaning (re-cleans, linen, turnover), field (local team on the ground: access, keys, inspections, neighbours, deliveries), guest_comms (call/compensate the guest), revenue (reservation changes, refunds).
+- Choose scope: reservation (only this stay), unit (the apartment itself, outlives this stay), building (shared areas, neighbours, several units).
+- Set a deadline that matches urgency and the next guest's arrival. Several tickets are fine when several teams must act (e.g. leak: plumber on the unit + field check of neighbours).
+- For new information, UPDATE existing tickets (priority, deadline, note) instead of duplicating. If the guest is chasing, raise priority and add a guest_comms ticket to call them.
+- Finish with done(guest_summary)."""
+
+VISION_PROMPT = """You are the FixFlow Vision agent. A guest in a short-stay apartment is on a video call about this problem: {problem}.
+Look at the camera frame and report in 1-2 sentences only what matters for fixing it: visible error codes or lights, water, damage, device model, settings. Say plainly if the relevant thing is not visible."""
+
+
+# ---------------------------------------------------------------- runner
+class Agents:
     def __init__(self, engine) -> None:
         self.e = engine
 
@@ -89,33 +112,60 @@ class Agent:
     def enabled() -> bool:
         return llm.enabled()
 
-    # ---------- context ----------
-    def _context(self, rid: str) -> str:
+    def _act(self, rid, agent, tool, inp, result):
+        self.e.activity.append({"at": self.e.now().isoformat(), "rid": rid, "agent": agent,
+                                "tool": tool, "input": inp, "result": result})
+        self.e.version += 1
+
+    def _loop(self, rid, agent, system, tools, messages, impl, max_steps=8) -> None:
+        client = llm._get()
+        for _ in range(max_steps):
+            resp = client.messages.create(model=_model(), max_tokens=1200, system=system, tools=tools, messages=messages)
+            messages.append({"role": "assistant", "content": resp.content})
+            calls = [b for b in resp.content if b.type == "tool_use"]
+            if not calls:
+                return
+            results, stop = [], False
+            for call in calls:
+                try:
+                    out = impl(rid, call.name, dict(call.input))
+                except Exception as ex:  # noqa: BLE001  guardrail errors go back to the model
+                    out = {"error": str(ex)[:200]}
+                self._act(rid, agent, call.name, call.input, out)
+                stop = stop or (isinstance(out, dict) and out.get("_stop"))
+                results.append({"type": "tool_result", "tool_use_id": call.id, "content": json.dumps(out, default=str)})
+            messages.append({"role": "user", "content": results})
+            if stop or resp.stop_reason != "tool_use":
+                return
+
+    # ---------------------------------------------------------------- context
+    def context(self, rid: str) -> str:
         e = self.e
         r = e.reservations[rid]
         u = e.units[r["unit_id"]]
         b = e.buildings[u["building_id"]]
         nxt = data.next_check_in(e.reservations, u["id"], e.now())
-        cases = [c for c in e.cases.values() if c.reservation_id == rid]
         related = [t for t in e.tickets.values() if t.status != "done" and
                    (t.unit_id == u["id"] or (t.scope == "building" and t.building_id == b["id"]) or t.reservation_id == rid)]
-        ctx = {
-            "now": _iso(e.now()),
-            "reservation": {k: _iso(v) for k, v in r.items()},
-            "unit": u, "building": b,
+        return json.dumps({
+            "now": _iso(e.now()), "channel": e.channel.get(rid, "chat"),
+            "reservation": {k: _iso(v) for k, v in r.items()}, "unit": u, "building": b,
             "next_guest_in_this_unit": {"name": nxt["guest_name"], "check_in": _iso(nxt["check_in"]),
                                         "guests": nxt["guests"], "notes": nxt["notes"]} if nxt else None,
             "this_guest_cases": [{"id": c.id, "type": c.type, "status": c.status, "priority": c.priority,
-                                  "self_serve_steps_sent": c.step, "tickets": c.tickets,
-                                  "timeline": [x["text"] for x in c.timeline][-6:]} for c in cases],
+                                  "tickets": c.tickets, "timeline": [x["text"] for x in c.timeline][-6:]}
+                                 for c in e.cases.values() if c.reservation_id == rid],
             "open_tickets_here": [{"id": t.id, "team": t.team, "scope": t.scope, "title": t.title, "status": t.status,
                                    "priority": t.priority, "due": _iso(t.due), "cases": t.linked_cases} for t in related],
-        }
-        return json.dumps(ctx, default=str, ensure_ascii=False, indent=1)
+        }, default=str, ensure_ascii=False)
+
+    def _knowledge(self) -> dict:
+        return {"type": "text", "cache_control": {"type": "ephemeral"},
+                "text": "PLAYBOOK + GUIDE LIBRARY (team knowledge):\n" + yaml.safe_dump(self.e.playbook_for_agent(), sort_keys=False)}
 
     def _transcript(self, rid: str) -> list[dict]:
         msgs = []
-        for m in self.e.messages[rid][-16:]:
+        for m in self.e.messages[rid][-18:]:
             role = "user" if m["from"] == "guest" else "assistant"
             text = m["text"] if role == "user" else f"[sent to guest] {m['text']}"
             if msgs and msgs[-1]["role"] == role:
@@ -126,101 +176,135 @@ class Agent:
             msgs.pop(0)
         return msgs
 
-    # ---------- run ----------
-    def handle(self, rid: str) -> bool:
-        """Run the agent for the guest's latest message. Returns False if the model failed
-        before replying (caller falls back to rules)."""
-        client = llm._get()
-        system = [
-            {"type": "text", "text": SYSTEM},
-            {"type": "text", "text": "PLAYBOOK (team knowledge):\n" + yaml.safe_dump(self.e.playbook_for_agent(), sort_keys=False),
-             "cache_control": {"type": "ephemeral"}},
-            {"type": "text", "text": "LIVE CONTEXT:\n" + self._context(rid)},
-        ]
-        messages = self._transcript(rid)
+    # ---------------------------------------------------------------- vision
+    def look(self, rid: str, image_b64: str) -> str | None:
+        case = self.e.open_case(rid)
+        problem = self.e.playbook["cases"][case.type]["label"] if case else "not yet known"
+        try:
+            resp = llm._get().messages.create(model=_model(), max_tokens=200, messages=[{"role": "user", "content": [
+                {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": image_b64}},
+                {"type": "text", "text": VISION_PROMPT.format(problem=problem)}]}])
+            seen = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text").strip()
+        except Exception as ex:  # noqa: BLE001
+            self._act(rid, "vision", "look", {"problem": problem}, {"error": str(ex)[:160]})
+            return None
+        self._act(rid, "vision", "look", {"problem": problem}, {"saw": seen})
+        if case:
+            case.log(f"Vision: {seen}")
+        return seen
+
+    # ---------------------------------------------------------------- concierge
+    def concierge(self, rid: str) -> bool:
         self.replied = False
-        self.trace: list[dict] = []
-        for _ in range(MAX_STEPS):
-            try:
-                resp = client.messages.create(model=os.environ.get("FIXFLOW_MODEL", "claude-sonnet-5-5"),
-                                              max_tokens=1200, system=system, tools=TOOLS, messages=messages)
-            except Exception as ex:  # noqa: BLE001
-                self.trace.append({"error": str(ex)[:200]})
-                return self.replied
-            messages.append({"role": "assistant", "content": resp.content})
-            calls = [b for b in resp.content if b.type == "tool_use"]
-            if not calls:
-                break
-            results = []
-            for call in calls:
-                out = self._run_tool(rid, call.name, call.input)
-                self.trace.append({"tool": call.name, "input": call.input, "result": out})
-                results.append({"type": "tool_result", "tool_use_id": call.id, "content": json.dumps(out, default=str)})
-            messages.append({"role": "user", "content": results})
-            if resp.stop_reason != "tool_use":
-                break
-        self.e.agent_traces.setdefault(rid, []).append(self.trace)
+        system = [{"type": "text", "text": CONCIERGE_SYSTEM}, self._knowledge(),
+                  {"type": "text", "text": "LIVE CONTEXT:\n" + self.context(rid)}]
+        try:
+            self._loop(rid, "concierge", system, CONCIERGE_TOOLS, self._transcript(rid), self._concierge_tool)
+        except Exception as ex:  # noqa: BLE001
+            self._act(rid, "concierge", "error", {}, {"error": str(ex)[:200]})
         return self.replied
 
-    # ---------- tools (guardrails live here) ----------
-    def _run_tool(self, rid: str, name: str, a: dict) -> dict:
+    def _concierge_tool(self, rid: str, name: str, a: dict) -> dict:
         e = self.e
-        try:
-            if name == "reply_to_guest":
-                e._say(rid, "host", a["text"], {"tag": a.get("kind"), "by": "ai"})
-                self.replied = True
-                return {"ok": True}
-            if name == "open_case":
-                ctype = a["case_type"] if a["case_type"] in e.playbook["cases"] else "other"
-                c = e.new_case(rid, ctype, a["priority"], f"AI opened: {a['summary']}")
-                return {"ok": True, "case_id": c.id}
-            if name == "create_ticket":
-                c = e.cases.get(a["case_id"])
-                if not c:
-                    return {"error": "unknown case_id; open_case first"}
-                tk, linked = e.add_ticket(c, a["team"], a["scope"], a["title"], a["priority"],
-                                          a["due_in_hours"], f"AI: {a['reason']}")
-                if c.status != "resolved":
-                    c.status = "escalated"
-                return {"ok": True, "ticket_id": tk.id, "linked_to_existing": linked, "due": _iso(tk.due)}
-            if name == "update_ticket":
-                tk = e.tickets.get(a["ticket_id"])
-                if not tk:
-                    return {"error": "unknown ticket_id"}
-                changes = []
-                if a.get("priority") and a["priority"] != tk.priority:
-                    tk.priority = a["priority"]; changes.append(f"priority -> {tk.priority}")
-                if a.get("due_in_hours") is not None:
-                    tk.due, note = e.due_for(tk.scope, tk.unit_id, a["due_in_hours"]); changes.append(f"due -> {_iso(tk.due)}")
-                    if note:
-                        changes.append(note)
-                if a.get("title"):
-                    tk.title = a["title"]; changes.append("title updated")
-                if a.get("scope") and a["scope"] != tk.scope:
-                    tk.scope = a["scope"]; changes.append(f"scope -> {tk.scope}")
-                if a.get("close"):
-                    tk.status = "done"; changes.append("closed")
-                tk.log(f"AI: {a['note']}" + (f" ({'; '.join(changes)})" if changes else ""))
-                return {"ok": True, "changes": changes}
-            if name == "resolve_case":
-                c = e.cases.get(a["case_id"])
-                if not c:
-                    return {"error": "unknown case_id"}
-                e._resolve(c, a["resolved_by"])
-                c.log(f"AI: {a['summary']}")
-                return {"ok": True}
-            if name == "change_checkout":
-                r = e.reservations[rid]
-                new_out = r["check_out"] + timedelta(hours=float(a["hours_later"]))
-                nxt = data.next_check_in(e.reservations, r["unit_id"], r["check_out"])
-                if nxt and nxt["check_in"] - new_out < timedelta(hours=8):
-                    return {"ok": False, "refused": f"next guest arrives {_iso(nxt['check_in'])}; turnover needs 8h. Max: "
-                            + _iso(nxt["check_in"] - timedelta(hours=8))}
-                r["check_out"] = new_out
-                for tk in e.tickets.values():
-                    if tk.team == "cleaning" and tk.unit_id == r["unit_id"] and tk.status != "done":
-                        tk.log(f"Checkout moved to {_iso(new_out)}, start time shifted")
-                return {"ok": True, "new_check_out": _iso(new_out)}
-            return {"error": f"unknown tool {name}"}
-        except Exception as ex:  # noqa: BLE001
-            return {"error": str(ex)[:200]}
+        if name == "reply_to_guest":
+            e._say(rid, "host", a["text"], {"tag": a.get("kind"), "by": "concierge"})
+            self.replied = True
+            return {"ok": True}
+        if name == "show_guide":
+            g = e.playbook["guides"].get(a["guide_id"])
+            if not g:
+                return {"error": "unknown guide_id", "available": list(e.playbook["guides"])}
+            e._say(rid, "host", g["intro"].format(**e._ctx(rid)), {"tag": "guide", "guide": a["guide_id"], "by": "concierge"})
+            self.replied = True
+            c = e.open_case(rid)
+            if c:
+                c.step += 1
+                c.log(f"Guide sent: {g['title']}")
+            return {"ok": True, "guide": g["title"]}
+        if name == "ask_to_see":
+            on_video = e.channel.get(rid) == "video"
+            text = (f"Could you point your camera at {a['what']}?" if on_video else
+                    f"Could you start a video call (camera button at the top) and show me {a['what']}?")
+            e._say(rid, "host", text, {"tag": "camera_request", "by": "concierge"})
+            self.replied = True
+            return {"ok": True, "guest_on_video": on_video}
+        if name == "open_case":
+            ctype = a["case_type"] if a["case_type"] in e.playbook["cases"] else "other"
+            c = e.new_case(rid, ctype, a["priority"], f"Concierge opened: {a['summary']}")
+            return {"ok": True, "case_id": c.id}
+        if name == "resolve_case":
+            c = e.cases[a["case_id"]]
+            for tid in c.tickets:
+                tk = e.tickets[tid]
+                if tk.scope == "reservation" and tk.status != "done":
+                    tk.status = "done"
+                    tk.log("Closed: guest confirmed fixed")
+                elif tk.status != "done":
+                    tk.log("Guest says fixed; left open for the team to verify")
+            e._resolve(c, a["resolved_by"])
+            c.log(f"Concierge: {a['summary']}")
+            return {"ok": True}
+        if name == "change_checkout":
+            r = e.reservations[rid]
+            new_out = r["check_out"] + timedelta(hours=float(a["hours_later"]))
+            nxt = data.next_check_in(e.reservations, r["unit_id"], r["check_out"])
+            if nxt and nxt["check_in"] - new_out < timedelta(hours=8):
+                return {"ok": False, "refused": f"next guest arrives {_iso(nxt['check_in'])}; turnover needs 8h. "
+                        f"Latest possible: {_iso(nxt['check_in'] - timedelta(hours=8))}"}
+            r["check_out"] = new_out
+            for tk in e.tickets.values():
+                if tk.team == "cleaning" and tk.unit_id == r["unit_id"] and tk.status != "done":
+                    tk.log(f"Checkout moved to {_iso(new_out)}, start time shifted")
+            return {"ok": True, "new_check_out": _iso(new_out)}
+        if name == "hand_off_to_dispatch":
+            c = e.cases[a["case_id"]]
+            c.status = "escalated"
+            c.priority = a["urgency"] if PRIORITIES.index(a["urgency"]) > PRIORITIES.index(c.priority) else c.priority
+            c.log(("Update to dispatch: " + a["event"]) if a.get("event") else f"Handed to Dispatcher: {a['summary']}")
+            return self.dispatch(rid, c, a)
+        raise ValueError(f"unknown tool {name}")
+
+    # ---------------------------------------------------------------- dispatcher
+    def dispatch(self, rid: str, case, handoff: dict) -> dict:
+        self.guest_summary = None
+        brief = json.dumps({"case_id": case.id, "case_type": case.type, **handoff}, ensure_ascii=False)
+        system = [{"type": "text", "text": DISPATCH_SYSTEM}, self._knowledge(),
+                  {"type": "text", "text": "LIVE CONTEXT:\n" + self.context(rid)}]
+        self._loop(rid, "dispatcher", system, DISPATCH_TOOLS,
+                   [{"role": "user", "content": "HAND-OFF FROM CONCIERGE:\n" + brief}], self._dispatch_tool)
+        tickets = [{"id": t, "team": self.e.tickets[t].team, "due": _iso(self.e.tickets[t].due)} for t in case.tickets
+                   if self.e.tickets[t].status != "done"]
+        return {"ok": True, "arranged": self.guest_summary or "The team has been informed.", "open_tickets": tickets}
+
+    def _dispatch_tool(self, rid: str, name: str, a: dict) -> dict:
+        e = self.e
+        if name == "create_ticket":
+            c = e.cases.get(a["case_id"])
+            if not c:
+                return {"error": "unknown case_id"}
+            tk, linked = e.add_ticket(c, a["team"], a["scope"], a["title"], a["priority"], a["due_in_hours"],
+                                      f"Dispatcher: {a['reason']}")
+            return {"ok": True, "ticket_id": tk.id, "linked_to_existing": linked, "due": _iso(tk.due)}
+        if name == "update_ticket":
+            tk = e.tickets.get(a["ticket_id"])
+            if not tk:
+                return {"error": "unknown ticket_id"}
+            ch = []
+            if a.get("priority") and a["priority"] != tk.priority:
+                tk.priority = a["priority"]; ch.append(f"priority -> {tk.priority}")
+            if a.get("due_in_hours") is not None:
+                tk.due, note = e.due_for(tk.scope, tk.unit_id, a["due_in_hours"]); ch.append(f"due -> {_iso(tk.due)}")
+                if note:
+                    ch.append(note)
+            if a.get("title"):
+                tk.title = a["title"]; ch.append("title updated")
+            if a.get("scope") and a["scope"] != tk.scope:
+                tk.scope = a["scope"]; ch.append(f"scope -> {tk.scope}")
+            if a.get("close"):
+                tk.status = "done"; ch.append("closed")
+            tk.log(f"Dispatcher: {a['note']}" + (f" ({'; '.join(ch)})" if ch else ""))
+            return {"ok": True, "changes": ch}
+        if name == "done":
+            self.guest_summary = a["guest_summary"]
+            return {"ok": True, "_stop": True}
+        raise ValueError(f"unknown tool {name}")

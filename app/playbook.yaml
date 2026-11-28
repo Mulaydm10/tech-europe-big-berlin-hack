@@ -5,14 +5,15 @@
 # Placeholders like {wifi_password} are filled from the unit / reservation record.
 
 teams:
-  maintenance: {label: Maintenance, color: amber}
-  cleaning: {label: Cleaning, color: sky}
-  field: {label: Local Field Team, color: violet}
-  guest_comms: {label: Guest Communication, color: emerald}
-  revenue: {label: Reservations, color: rose}
+  maintenance: {label: Maintenance, color: amber, members: [Marco (plumber), Lena (electrician), Yusuf (handyman)]}
+  cleaning: {label: Cleaning, color: sky, members: [Ana, Piotr]}
+  field: {label: Local Field Team, color: violet, members: [Tom (Berlin), Sara (Munich)]}
+  guest_comms: {label: Guest Communication, color: emerald, members: [Julia, Ben]}
+  revenue: {label: Reservations, color: rose, members: [Clara]}
 
 cases:
   wifi:
+    guide: router_restart
     label: Wi-Fi not working
     keywords: [wifi, wi-fi, internet, wlan, router, connection, network]
     severity: normal
@@ -24,6 +25,7 @@ cases:
     guest_update: "I've asked our maintenance team to fix the internet in {unit_name}. They'll be in touch within {sla_hours} hours. I'm sorry for the trouble."
 
   heating:
+    guide: thermostat_boiler
     label: Heating not working
     keywords: [heating, heater, cold, radiator, freezing, thermostat, heizung]
     severity: high
@@ -35,6 +37,7 @@ cases:
     guest_update: "A technician is booked to fix the heating within {sla_hours} hours. Extra blankets are in the bedroom wardrobe in the meantime."
 
   hot_water:
+    guide: boiler_reset
     label: No hot water
     keywords: [hot water, shower cold, warm water, boiler, no water]
     severity: high
@@ -45,6 +48,7 @@ cases:
     guest_update: "A technician is on the way for the hot water, within {sla_hours} hours."
 
   access:
+    guide: smart_lock
     label: Cannot get in
     keywords: [locked out, can't get in, cannot get in, door code, key, door won't open, lock, access]
     severity: urgent
@@ -76,6 +80,7 @@ cases:
     guest_update: "I'm really sorry. A cleaner is booked to come within {sla_hours} hours. Fresh towels and sheets are included."
 
   appliance:
+    guide: breaker_box
     label: Appliance broken
     keywords: [washing machine, dishwasher, oven, fridge, coffee machine, tv, microwave, broken, not working]
     severity: normal
@@ -112,3 +117,38 @@ cases:
     tickets:
       - {team: guest_comms, scope: reservation, title: "Follow up with {guest_name}", sla_hours: 2}
     guest_update: "Thanks, a colleague from our guest team will get back to you within {sla_hours} hours."
+
+# Guide library: short videos the Concierge sends before anyone is dispatched.
+# Drop a matching mp4 into app/static/guides/<id>.mp4 (film it on a phone); without one the page
+# plays the animated step-by-step version.
+guides:
+  router_restart:
+    title: Restart the Wi-Fi router
+    for: wifi
+    video: router_restart.mp4
+    intro: "Here's a 30-second video. The router is the {router_location}. Network **{wifi_ssid}**, password **{wifi_password}**."
+    steps: ["Find the router", "Unplug the power cable", "Wait 30 seconds", "Plug it back in", "Wait 2 minutes for the lights to turn white", "Reconnect to the Wi-Fi"]
+  thermostat_boiler:
+    title: Get the heating back on
+    for: heating
+    video: thermostat_boiler.mp4
+    intro: "This short video shows how to check the heating. Yours: {heating}."
+    steps: ["Set the thermostat to 22°C", "Check it says heating / flame icon", "Open the boiler cupboard", "Check the pressure gauge is between 1 and 2 bar", "Press reset if a red light is on"]
+  boiler_reset:
+    title: Reset the boiler for hot water
+    for: hot_water
+    video: boiler_reset.mp4
+    intro: "Here's how to reset the boiler ({boiler}). It takes a minute."
+    steps: ["Open the boiler cupboard", "Look for a red light or error code", "Hold reset for 5 seconds", "Wait 1 minute", "Run the hot tap for 30 seconds"]
+  smart_lock:
+    title: Open the smart lock
+    for: access
+    video: smart_lock.mp4
+    intro: "Watch this quick video. Your door: {door}, code **{door_code}**."
+    steps: ["Touch the keypad to wake it", "Enter the code slowly", "Press the check / lock button", "Wait for the green light", "Push the door, don't pull"]
+  breaker_box:
+    title: Reset a tripped fuse
+    for: appliance
+    video: breaker_box.mp4
+    intro: "Here's how to check the fuse box ({breaker_box})."
+    steps: ["Open the breaker box", "Find the switch pointing down", "Push it fully down, then up", "Try the appliance again"]

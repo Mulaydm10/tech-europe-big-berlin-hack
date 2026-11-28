@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FixFlow Ops</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  body{font-family:Inter,system-ui,sans-serif}
+  .fade{animation:fade .25s ease}@keyframes fade{from{opacity:0}to{opacity:1}}
+  .flash{animation:flash 1.6s ease}@keyframes flash{0%{background:#d1fae5}100%{background:transparent}}
+  ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px}
+  .nav-on{background:#0f172a;color:#fff}
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex overflow-hidden">
+
+<!-- Sidebar -->
+<aside class="w-56 shrink-0 bg-white border-r border-slate-200 flex flex-col">
+  <div class="px-4 py-4 flex items-center gap-2 border-b border-slate-100">
+    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white grid place-items-center font-bold">F</div>
+    <div><div class="font-semibold leading-tight">FixFlow</div><div class="text-[11px] text-slate-500">Operations</div></div>
+  </div>
+  <nav class="p-2 space-y-0.5 text-sm" id="nav"></nav>
+  <div class="px-4 pt-4 text-[11px] uppercase tracking-wide font-semibold text-slate-400">Teams</div>
+  <div class="p-2 space-y-0.5 text-sm" id="teams"></div>
+  <div class="mt-auto p-3 border-t border-slate-100 space-y-2">
+    <a href="/guest" target="_blank" class="block text-center text-xs px-3 py-2 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100">Open guest view ↗</a>
+    <button onclick="resetDemo()" class="w-full text-xs px-3 py-2 rounded-md border border-slate-200 hover:bg-slate-50">Reset demo</button>
+    <div id="ai" class="text-[11px] text-center"></div>
+  </div>
+</aside>
+
+<div class="flex-1 flex flex-col min-w-0">
+  <!-- KPIs -->
+  <div class="px-6 pt-5 pb-4 bg-white border-b border-slate-200">
+    <div class="flex items-center">
+      <h1 id="title" class="text-xl font-semibold">Tickets</h1>
+      <div class="ml-auto flex items-center gap-2 text-xs text-slate-500"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>Live</div>
+    </div>
+    <div id="kpis" class="grid grid-cols-2 md:grid-cols-6 gap-3 mt-4"></div>
+  </div>
+
+  <div class="flex-1 flex min-h-0">
+    <main id="view" class="flex-1 overflow-auto p-6 min-w-0"></main>
+    <aside id="drawer" class="hidden w-[420px] shrink-0 border-l border-slate-200 bg-white overflow-y-auto"></aside>
+  </div>
+</div>
+
+<script>
+let S=null, V=null, view="tickets", team="", q="", fStatus="active", sel=null, prevTickets={};
+const C={amber:["bg-amber-100","text-amber-800","bg-amber-500"],sky:["bg-sky-100","text-sky-800","bg-sky-500"],violet:["bg-violet-100","text-violet-800","bg-violet-500"],
+  emerald:["bg-emerald-100","text-emerald-800","bg-emerald-500"],rose:["bg-rose-100","text-rose-800","bg-rose-500"]};
+const PRIO={emergency:"bg-red-600 text-white",urgent:"bg-red-100 text-red-700",high:"bg-orange-100 text-orange-700",normal:"bg-slate-100 text-slate-600",low:"bg-slate-100 text-slate-400"};
+const PR=["low","normal","high","urgent","emergency"];
+const STATUS={open:["Open","bg-slate-100 text-slate-700"],in_progress:["In progress","bg-blue-100 text-blue-700"],done:["Done","bg-emerald-100 text-emerald-700"]};
+const SCOPE={reservation:"This stay",unit:"Apartment",building:"Building"};
+const AG={concierge:["Concierge","💬","bg-emerald-500"],vision:["Vision","👁","bg-indigo-500"],dispatcher:["Dispatcher","🧭","bg-amber-500"]};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const tm=i=>new Date(i).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+const dt=i=>new Date(i).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"});
+function sla(t){ if(t.status==="done") return `<span class="text-emerald-600">${t.closed&&new Date(t.closed)<=new Date(t.due)?"✓ on time":"closed late"}</span>`;
+  const m=Math.round((new Date(t.due)-Date.now())/60000), a=Math.abs(m), s=a>=1440?Math.round(a/1440)+"d":a>=60?Math.floor(a/60)+"h "+(a%60)+"m":a+"m";
+  return m<0?`<span class="text-red-600 font-semibold">${s} overdue</span>`:m<60?`<span class="text-orange-600 font-semibold">${s} left</span>`:`<span class="text-slate-500">${s} left</span>`; }
+const teamPill=k=>{const t=S.teams[k],c=C[t.color];return `<span class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full ${c[0]} ${c[1]}"><span class="w-1.5 h-1.5 rounded-full ${c[2]}"></span>${esc(t.label)}</span>`};
+
+async function load(){ const r=await (await fetch("/api/state"+(V!==null?"?v="+V:""))).json(); if(r.unchanged) return; S=r; V=r.version; render(); }
+async function api(u,m,b){ await fetch(u,{method:m,headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})}); V=null; await load(); }
+const patch=(id,b)=>api(`/api/tickets/${id}`,"PATCH",b);
+async function resetDemo(){ sel=null; await api("/api/reset","POST"); }
+function go(v){ view=v; render(); }
+function pick(id){ sel=id; render(); }
+
+function render(){
+  if(!S) return;
+  const st=S.stats, tk=Object.values(S.tickets);
+  document.getElementById("ai").innerHTML=S.llm?'<span class="text-emerald-600">● AI agents online</span>':'<span class="text-slate-400">● Rule fallback (no AI key)</span>';
+  const views=[["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions]];
+  document.getElementById("nav").innerHTML=views.map(([k,l,n])=>`<button onclick="go('${k}')" class="w-full flex items-center px-3 py-2 rounded-md ${view===k?"nav-on":"hover:bg-slate-100"}">${l}<span class="ml-auto text-xs ${view===k?"text-slate-300":"text-slate-400"}">${n||""}</span></button>`).join("");
+  document.getElementById("teams").innerHTML=`<button onclick="team='';render()" class="w-full flex px-3 py-1.5 rounded-md ${!team?"bg-slate-100 font-medium":"hover:bg-slate-50"}">All teams<span class="ml-auto text-xs text-slate-400">${st.open_tickets}</span></button>`+
+    Object.entries(S.teams).map(([k,t])=>`<button onclick="team='${k}';render()" class="w-full flex items-center gap-2 px-3 py-1.5 rounded-md ${team===k?"bg-slate-100 font-medium":"hover:bg-slate-50"}"><span class="w-2 h-2 rounded-full ${C[t.color][2]}"></span>${esc(t.label)}<span class="ml-auto text-xs text-slate-400">${st.by_team[k]||""}</span></button>`).join("");
+  const K=[["Guest cases",st.cases,""],["Solved by AI",st.resolved_without_human,st.auto_rate!=null?st.auto_rate+"% of resolved":"no resolutions yet"],
+    ["Open tickets",st.open_tickets,""],["Overdue",st.overdue,"",st.overdue?"text-red-600":""],["SLA met",st.sla_met!=null?st.sla_met+"%":"–","of closed tickets"],["AI actions",st.agent_actions,"tool calls by agents"]];
+  document.getElementById("kpis").innerHTML=K.map(([l,v,s,c])=>`<div class="rounded-xl border border-slate-200 px-4 py-3"><div class="text-[11px] uppercase tracking-wide text-slate-400 font-semibold">${l}</div><div class="text-2xl font-semibold mt-0.5 ${c||""}">${v}</div><div class="text-[11px] text-slate-400 h-4">${s}</div></div>`).join("");
+  document.getElementById("title").textContent=views.find(x=>x[0]===view)[1]+(team?" · "+S.teams[team].label:"");
+  const el=document.getElementById("view");
+  el.innerHTML=view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
+  if(view==="tickets"){ const i=document.getElementById("q"); i.value=q; }
+  drawer();
+  prevTickets=Object.fromEntries(tk.map(t=>[t.id,t.history.length]));
+}
+
+function filtered(tk){ return tk.filter(t=>(!team||t.team===team)&&(fStatus==="all"||(fStatus==="active"?t.status!=="done":t.status===fStatus))
+  &&(!q||(t.id+" "+t.title+" "+(t.assignee||"")+" "+S.teams[t.team].label).toLowerCase().includes(q.toLowerCase())))
+  .sort((a,b)=>(a.status==="done")-(b.status==="done")||PR.indexOf(b.priority)-PR.indexOf(a.priority)||new Date(a.due)-new Date(b.due)); }
+
+function ticketTable(tk){
+  const rows=filtered(tk);
+  return `<div class="flex items-center gap-2 mb-3">
+    <input id="q" oninput="q=this.value;clearTimeout(window._q);window._q=setTimeout(render,120)" placeholder="Search tickets, people, teams…" class="w-72 border border-slate-300 rounded-md px-3 py-1.5 text-sm">
+    ${["active","open","in_progress","done","all"].map(s=>`<button onclick="fStatus='${s}';render()" class="text-xs px-3 py-1.5 rounded-md ${fStatus===s?"bg-slate-900 text-white":"bg-white border border-slate-200 hover:bg-slate-50"}">${s==="active"?"Active":s==="all"?"All":STATUS[s][0]}</button>`).join("")}
+    <div class="ml-auto text-xs text-slate-400">${rows.length} ticket${rows.length===1?"":"s"}</div></div>
+  <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+  <table class="w-full text-sm"><thead class="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-400"><tr>
+    <th class="text-left px-4 py-2.5 font-semibold">Ticket</th><th class="text-left px-2 font-semibold">Team · Owner</th><th class="text-left px-2 font-semibold">Scope</th>
+    <th class="text-left px-2 font-semibold">Priority</th><th class="text-left px-2 font-semibold">SLA</th><th class="text-left px-2 font-semibold">Status</th></tr></thead>
+  <tbody>${rows.length?rows.map(t=>{const changed=prevTickets[t.id]!==undefined&&prevTickets[t.id]!==t.history.length;const isNew=prevTickets[t.id]===undefined&&Object.keys(prevTickets).length;
+    return `<tr onclick="pick('${t.id}')" class="border-t border-slate-100 cursor-pointer hover:bg-slate-50 ${sel===t.id?"bg-emerald-50/60":""} ${changed||isNew?"flash":""}">
+    <td class="px-4 py-3"><div class="font-medium leading-snug">${esc(t.title)}</div><div class="text-[11px] text-slate-400">${t.id} · ${esc(S.reservations[S.cases[t.case_id].reservation_id].unit_name)}${t.linked_cases.length>1?` · <span class="text-violet-600">${t.linked_cases.length} cases linked</span>`:""}</div></td>
+    <td class="px-2">${teamPill(t.team)}<div class="text-[11px] text-slate-500 mt-0.5">${esc(t.assignee||"unassigned")}</div></td>
+    <td class="px-2 text-xs text-slate-600">${SCOPE[t.scope]}</td>
+    <td class="px-2"><span class="text-[11px] px-2 py-0.5 rounded-full ${PRIO[t.priority]}">${t.priority}</span></td>
+    <td class="px-2 text-xs" data-sla="${t.id}">${sla(t)}</td>
+    <td class="px-2"><span class="text-[11px] px-2 py-0.5 rounded-full ${STATUS[t.status][1]}">${STATUS[t.status][0]}</span></td></tr>`}).join("")
+    :`<tr><td colspan="6" class="px-4 py-12 text-center text-slate-400 text-sm">No tickets here. When the AI can't solve a guest problem, the Dispatcher opens tickets and they appear here.</td></tr>`}</tbody></table></div>`;
+}
+
+function board(tk){
+  const rows=filtered(tk.length?tk:[]).concat(fStatus==="active"?tk.filter(t=>t.status==="done"&&(!team||t.team===team)):[]);
+  return `<div class="grid grid-cols-3 gap-4 min-h-full">${["open","in_progress","done"].map(s=>{const col=rows.filter(t=>t.status===s);
+    return `<div class="bg-slate-100/70 rounded-xl p-3"><div class="flex items-center mb-3 text-sm font-semibold">${STATUS[s][0]}<span class="ml-2 text-xs text-slate-400">${col.length}</span></div>
+    <div class="space-y-2">${col.map(t=>`<div onclick="pick('${t.id}')" class="bg-white rounded-lg border ${t.priority==="emergency"?"border-red-400":"border-slate-200"} p-3 shadow-sm cursor-pointer hover:shadow fade">
+      <div class="flex items-center gap-1.5 mb-1.5">${teamPill(t.team)}<span class="text-[11px] px-2 py-0.5 rounded-full ${PRIO[t.priority]}">${t.priority}</span><span class="ml-auto text-[10px] text-slate-400">${t.id}</span></div>
+      <div class="text-sm font-medium leading-snug">${esc(t.title)}</div>
+      <div class="flex items-center mt-2 text-[11px]"><span class="text-slate-500">${esc(t.assignee||"")}</span><span class="ml-auto" data-sla="${t.id}">${sla(t)}</span></div>
+      ${s!=="done"?`<button onclick="event.stopPropagation();patch('${t.id}',{status:'${s==="open"?"in_progress":"done"}'})" class="mt-2 w-full text-xs py-1.5 rounded-md ${s==="open"?"bg-slate-900 text-white":"bg-emerald-600 text-white"}">${s==="open"?"Start work":"Mark done"}</button>`:""}
+    </div>`).join("")}</div></div>`}).join("")}</div>`;
+}
+
+function conversations(){
+  const cases=Object.values(S.cases).reverse();
+  if(!cases.length) return `<div class="text-sm text-slate-400">No guest conversations yet.</div>`;
+  return `<div class="grid md:grid-cols-2 gap-4">${cases.map(c=>{const r=S.reservations[c.reservation_id];const m=(S.messages[c.reservation_id]||[]).slice(-4);const ch=S.channel[c.reservation_id];
+    return `<div class="bg-white rounded-xl border border-slate-200 p-4"><div class="flex items-center gap-2"><div class="font-semibold text-sm">${esc(r.guest_name)}</div><div class="text-xs text-slate-400">${esc(r.unit_name)}</div>
+      ${ch&&ch!=="chat"?`<span class="text-[11px] px-2 py-0.5 rounded-full bg-red-100 text-red-700">● live ${ch} call</span>`:""}
+      <span class="ml-auto text-[11px] px-2 py-0.5 rounded-full ${c.status==="resolved"?"bg-emerald-100 text-emerald-700":c.status==="escalated"?"bg-amber-100 text-amber-700":"bg-sky-100 text-sky-700"}">${c.status==="self_serve"?"AI solving":c.status}</span></div>
+      <div class="text-xs text-slate-500 mt-0.5">${c.id} · ${esc(c.label)} · <span class="${PRIO[c.priority]} px-1.5 rounded">${c.priority}</span></div>
+      <div class="mt-3 space-y-1.5">${m.map(x=>`<div class="text-xs ${x.from==="guest"?"text-slate-800":"text-emerald-700"}"><span class="text-slate-400">${tm(x.at)}</span> <b>${x.from==="guest"?"Guest":"AI"}</b> ${esc(x.text.replace(/\*\*/g,"").replace(/\n?\[CAMERA\]/,"  👁 "))}</div>`).join("")}</div>
+      ${c.tickets.length?`<div class="mt-3 flex flex-wrap gap-1">${c.tickets.map(t=>`<button onclick="pick('${t}')" class="text-[11px] px-2 py-0.5 rounded border border-slate-200 hover:bg-slate-50">${t} · ${STATUS[S.tickets[t].status][0]}</button>`).join("")}</div>`:""}
+    </div>`}).join("")}</div>`;
+}
+
+function agents(){
+  const a=S.activity.slice().reverse();
+  const cards=Object.entries(AG).map(([k,[n,i,c]])=>{const cnt=S.activity.filter(x=>x.agent===k).length;
+    return `<div class="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-3"><div class="w-10 h-10 rounded-full ${c} text-white grid place-items-center">${i}</div><div><div class="font-semibold text-sm">${n}</div><div class="text-xs text-slate-500">${cnt} actions</div></div></div>`}).join("");
+  return `<div class="grid grid-cols-3 gap-4 mb-5">${cards}</div>
+  <div class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">${a.length?a.map(x=>{const g=AG[x.agent]||[x.agent,"•","bg-slate-400"];
+    const inp=Object.entries(x.input||{}).filter(([k])=>!["text"].includes(k)).map(([k,v])=>`<span class="text-slate-400">${k}</span> ${esc(String(v).slice(0,90))}`).join(" · ");
+    const res=x.result?.error?`<span class="text-red-600">error: ${esc(x.result.error)}</span>`:x.result?.refused?`<span class="text-red-600">refused: ${esc(x.result.refused)}</span>`:x.result?.saw?`<span class="text-indigo-700">saw: ${esc(x.result.saw)}</span>`:x.result?.linked_to_existing?`<span class="text-violet-600">linked to existing ${x.result.ticket_id}</span>`:x.result?.ticket_id?`<span class="text-emerald-700">→ ${x.result.ticket_id}</span>`:"";
+    return `<div class="px-4 py-2.5 flex gap-3 text-xs"><span class="text-slate-400 w-10 shrink-0">${tm(x.at)}</span><span class="w-6 h-6 shrink-0 rounded-full ${g[2]} text-white grid place-items-center text-[11px]">${g[1]}</span>
+      <div class="min-w-0"><div><b>${g[0]}</b> <span class="font-mono text-slate-600">${esc(x.tool)}</span> <span class="text-slate-400">· ${esc(S.reservations[x.rid]?.guest_name||"")}</span></div>
+      <div class="text-slate-600 truncate">${x.input?.text?esc(x.input.text):inp}</div>${res?`<div>${res}</div>`:""}</div></div>`}).join("")
+    :`<div class="px-4 py-12 text-center text-sm text-slate-400">${S.llm?"No agent activity yet.":"AI agents are off (no API key). The rule engine is handling guests."}</div>`}</div>`;
+}
+
+function drawer(){
+  const d=document.getElementById("drawer"); const t=sel&&S.tickets[sel];
+  if(!t){ d.classList.add("hidden"); return; } d.classList.remove("hidden");
+  const c=S.cases[t.case_id], r=S.reservations[c.reservation_id];
+  d.innerHTML=`<div class="p-5 fade">
+    <div class="flex items-center gap-2"><span class="text-xs text-slate-400">${t.id}</span>${teamPill(t.team)}<button onclick="sel=null;render()" class="ml-auto text-slate-400 hover:text-slate-700 text-lg leading-none">×</button></div>
+    <h2 class="text-lg font-semibold mt-2 leading-snug">${esc(t.title)}</h2>
+    <div class="text-sm mt-1" data-sla="${t.id}">${sla(t)}</div>
+    <div class="grid grid-cols-2 gap-3 mt-4 text-xs">
+      <label class="block"><span class="text-slate-400">Owner</span><select onchange="patch('${t.id}',{assignee:this.value})" class="mt-1 w-full border border-slate-300 rounded-md px-2 py-1.5">${S.teams[t.team].members.map(m=>`<option ${m===t.assignee?"selected":""}>${esc(m)}</option>`).join("")}</select></label>
+      <label class="block"><span class="text-slate-400">Priority</span><select onchange="patch('${t.id}',{priority:this.value})" class="mt-1 w-full border border-slate-300 rounded-md px-2 py-1.5">${PR.map(p=>`<option ${p===t.priority?"selected":""}>${p}</option>`).join("")}</select></label>
+      <div><span class="text-slate-400">Scope</span><div class="mt-1 font-medium">${SCOPE[t.scope]}</div></div>
+      <div><span class="text-slate-400">Due</span><div class="mt-1 font-medium">${dt(t.due)}</div></div>
+    </div>
+    <div class="flex gap-2 mt-4">${["open","in_progress","done"].map(s=>`<button onclick="patch('${t.id}',{status:'${s}'})" class="flex-1 text-xs py-2 rounded-md ${t.status===s?"bg-slate-900 text-white":"border border-slate-200 hover:bg-slate-50"}">${STATUS[s][0]}</button>`).join("")}</div>
+    <form class="flex gap-2 mt-3" onsubmit="event.preventDefault();const v=this.n.value.trim();if(v)patch('${t.id}',{note:v})"><input name="n" placeholder="Add a note for the team…" class="flex-1 border border-slate-300 rounded-md px-2 py-1.5 text-xs"><button class="text-xs px-3 rounded-md bg-slate-100 hover:bg-slate-200">Add</button></form>
+    <div class="mt-5 rounded-lg bg-slate-50 border border-slate-200 p-3">
+      <div class="text-[11px] uppercase tracking-wide font-semibold text-slate-400">Guest & case</div>
+      <div class="text-sm font-medium mt-1">${esc(r.guest_name)} · ${esc(r.unit_name)}</div>
+      <div class="text-xs text-slate-500">${c.id} · ${esc(c.label)} · check-out ${dt(r.check_out)}</div>
+      ${t.linked_cases.length>1?`<div class="text-xs text-violet-700 mt-1">Also reported in ${t.linked_cases.filter(x=>x!==t.case_id).map(x=>`${x} (${esc(S.reservations[S.cases[x].reservation_id].guest_name)})`).join(", ")}</div>`:""}
+      <div id="cp" class="mt-3 text-xs text-slate-400">Loading copilot…</div>
+    </div>
+    <div class="mt-5 text-[11px] uppercase tracking-wide font-semibold text-slate-400 mb-2">History</div>
+    <ol class="relative border-l-2 border-slate-200 ml-1 space-y-2.5">${t.history.slice().reverse().map(h=>`<li class="pl-3 text-xs relative"><span class="absolute -left-[5px] top-1 w-2 h-2 rounded-full ${h.kind==="guest"?"bg-sky-500":h.kind==="team"?"bg-slate-700":"bg-emerald-500"}"></span>
+      <div class="text-slate-400">${tm(h.at)} · ${h.kind==="auto"?"system / AI":h.kind}</div><div>${esc(h.text)}</div></li>`).join("")}</ol>
+  </div>`;
+  fetch(`/api/cases/${t.case_id}/copilot`).then(r=>r.json()).then(cp=>{const e=document.getElementById("cp"); if(!e) return;
+    e.innerHTML=`<div class="text-[11px] uppercase tracking-wide font-semibold text-emerald-700">Copilot ${cp.ai?"· AI":""}</div>
+      <div class="text-slate-700 mt-1">${esc(cp.summary)}</div>
+      ${cp.flags.map(f=>`<div class="mt-1.5 text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">⚠ ${esc(f)}</div>`).join("")}
+      <div class="mt-2 text-slate-700"><b>Next:</b> ${esc(cp.next_step)}</div>
+      <div class="mt-2 bg-white border border-emerald-200 rounded p-2 text-slate-700">${esc(cp.suggested_reply)}</div>`;});
+}
+
+setInterval(()=>document.querySelectorAll("[data-sla]").forEach(e=>{const t=S&&S.tickets[e.dataset.sla]; if(t) e.innerHTML=sla(t);}),30000);
+load(); setInterval(load,2000);
+</script>
+</body>
+</html>

@@ -11,7 +11,7 @@ from pathlib import Path
 import yaml
 
 from . import data, llm
-from .agent import Agent
+from .agent import Agents
 
 PLAYBOOK = yaml.safe_load((Path(__file__).parent / "playbook.yaml").read_text())
 SEVERITY_RANK = {"low": 0, "normal": 1, "high": 2, "urgent": 3, "emergency": 4}
@@ -38,6 +38,9 @@ class Ticket:
     priority: str
     due: datetime
     status: str = "open"  # open | in_progress | done
+    assignee: str | None = None
+    created: datetime = field(default_factory=now)
+    closed: datetime | None = None
     linked_cases: list[str] = field(default_factory=list)
     history: list[dict] = field(default_factory=list)
 
@@ -67,12 +70,13 @@ class Engine:
     now = staticmethod(now)
 
     def __init__(self) -> None:
-        self.agent = Agent(self)
+        self.agent = Agents(self)
         self.reset()
 
     def playbook_for_agent(self) -> dict:
         return {"teams": {k: v["label"] for k, v in PLAYBOOK["teams"].items()},
-                "cases": {k: {kk: vv for kk, vv in v.items() if kk != "keywords"} for k, v in PLAYBOOK["cases"].items()}}
+                "cases": {k: {kk: vv for kk, vv in v.items() if kk != "keywords"} for k, v in PLAYBOOK["cases"].items()},
+                "guides": {k: {"title": g["title"], "for": g["for"], "steps": g["steps"]} for k, g in PLAYBOOK["guides"].items()}}
 
     # ---------- state ----------
     def reset(self) -> None:
@@ -80,7 +84,9 @@ class Engine:
         self.cases: dict[str, Case] = {}
         self.tickets: dict[str, Ticket] = {}
         self.messages: dict[str, list[dict]] = {r: [] for r in self.reservations}
-        self.agent_traces: dict[str, list] = {}
+        self.activity: list[dict] = []
+        self.version = 0
+        self.channel: dict[str, str] = {}
         self.copilot_cache: dict[str, tuple] = {}
         self._case_ids = itertools.count(1)
         self._ticket_ids = itertools.count(1)
@@ -100,6 +106,7 @@ class Engine:
     def _say(self, rid: str, who: str, text: str, meta: dict | None = None) -> dict:
         m = {"at": now().isoformat(), "from": who, "text": text, **(meta or {})}
         self.messages[rid].append(m)
+        self.version += 1
         return m
 
     def _host(self, rid: str, draft: str, meta: dict | None = None) -> dict:
@@ -133,11 +140,18 @@ class Engine:
         return llm.reply_intent(text) or "other"
 
     # ---------- main entry ----------
-    def guest_message(self, rid: str, text: str) -> list[dict]:
-        self._say(rid, "guest", text)
+    def guest_message(self, rid: str, text: str, image_b64: str | None = None, channel: str | None = None) -> list[dict]:
+        if channel:
+            self.channel[rid] = channel
+        self._say(rid, "guest", text, {"channel": self.channel.get(rid, "chat"), "image": bool(image_b64)})
         start = len(self.messages[rid])
-        if self.agent.enabled() and self.agent.handle(rid):
-            return self.messages[rid][start:]
+        if self.agent.enabled():
+            if image_b64:
+                seen = self.agent.look(rid, image_b64)
+                if seen:
+                    self.messages[rid][start - 1]["text"] += f"\n[CAMERA] {seen}"
+            if self.agent.concierge(rid):
+                return self.messages[rid][start:]
         self._rule_path(rid, text)
         return self.messages[rid][start:]
 
@@ -204,12 +218,41 @@ class Engine:
                     unit_id=unit["id"], building_id=unit["building_id"],
                     reservation_id=case.reservation_id if scope == "reservation" else None,
                     priority=priority, due=due, linked_cases=[case.id])
-        tk.log(f"Created from {case.id}, owner: {PLAYBOOK['teams'][team]['label']}. {reason}")
+        tk.assignee = self._least_loaded(team, unit["building_id"])
+        tk.log(f"Created from {case.id}, owner: {PLAYBOOK['teams'][team]['label']} -> {tk.assignee}. {reason}")
         if note:
             tk.log(note)
         self.tickets[tk.id] = tk
         case.tickets.append(tk.id)
         return tk, False
+
+    def _least_loaded(self, team: str, building_id: str) -> str:
+        """Route to the team member with the fewest open tickets (local field staff by city first)."""
+        members = PLAYBOOK["teams"][team]["members"]
+        city = self.buildings[building_id]["city"]
+        local = [m for m in members if city in m] or members
+        load = {m: sum(t.assignee == m and t.status != "done" for t in self.tickets.values()) for m in local}
+        return min(local, key=lambda m: (load[m], local.index(m)))
+
+    def update_ticket(self, tid: str, *, status: str | None = None, priority: str | None = None,
+                      assignee: str | None = None, note: str | None = None, by: str = "ops") -> Ticket:
+        tk = self.tickets[tid]
+        if priority and priority != tk.priority:
+            if priority not in SEVERITY_RANK:
+                raise ValueError("bad priority")
+            tk.log(f"Priority {tk.priority} -> {priority} ({by})", "team")
+            tk.priority = priority
+        if assignee and assignee != tk.assignee:
+            if assignee not in PLAYBOOK["teams"][tk.team]["members"]:
+                raise ValueError("assignee not in team")
+            tk.log(f"Reassigned {tk.assignee} -> {assignee} ({by})", "team")
+            tk.assignee = assignee
+        if note:
+            tk.log(f"Note ({by}): {note}", "team")
+        if status and status != tk.status:
+            self.set_ticket_status(tid, status, by)
+        self.version += 1
+        return tk
 
     def _start_case(self, rid: str, ctype: str) -> Case:
         spec = PLAYBOOK["cases"][ctype]
@@ -221,7 +264,8 @@ class Engine:
         if spec.get("guest_safety"):
             self._host(rid, spec["guest_safety"].format(**ctx), {"tag": "safety"})
         if spec["self_serve"]:
-            self._host(rid, spec["self_serve"][0].format(**ctx), {"tag": "self_serve"})
+            g = spec.get("guide")
+            self._host(rid, spec["self_serve"][0].format(**ctx), {"tag": "guide" if g else "self_serve", "guide": g})
             case.log("Self-serve step 1 sent")
         else:
             self._escalate(case)
@@ -330,7 +374,9 @@ class Engine:
     def set_ticket_status(self, tid: str, status: str, by: str = "team") -> Ticket:
         tk = self.tickets[tid]
         tk.status = status
+        tk.closed = now() if status == "done" else None
         tk.log(f"Status -> {status.replace('_', ' ')} ({by})", "team")
+        self.version += 1
         team = PLAYBOOK["teams"][tk.team]["label"]
         for cid in tk.linked_cases:
             c = self.cases[cid]
@@ -383,7 +429,7 @@ class Engine:
             hit = self.copilot_cache.get(case_id)
             if hit and hit[0] == key:
                 return hit[1]
-            ai = llm.copilot(self.agent._context(c.reservation_id) + "\nFOCUS CASE: " + case_id +
+            ai = llm.copilot(self.agent.context(c.reservation_id) + "\nFOCUS CASE: " + case_id +
                              "\nCONVERSATION:\n" + "\n".join(f"{m['from']}: {m['text']}" for m in self.messages[c.reservation_id][-12:]))
             if ai:
                 ai.update(case=case_id, facts=facts, ai=True, flags=flags + [f for f in ai["flags"] if f not in flags])
@@ -402,9 +448,12 @@ class Engine:
         def iso(v):
             return v.isoformat() if isinstance(v, datetime) else v
         return {
+            "version": self.version,
             "now": now().isoformat(),
             "llm": llm.enabled(),
-            "agent_traces": self.agent_traces,
+            "activity": self.activity[-80:],
+            "channel": self.channel,
+            "guides": {k: {"title": g["title"], "steps": g["steps"], "video": g.get("video")} for k, g in PLAYBOOK["guides"].items()},
             "teams": PLAYBOOK["teams"],
             "reservations": {k: {kk: iso(vv) for kk, vv in r.items()} | {"unit_name": self.units[r["unit_id"]]["name"]}
                              for k, r in self.reservations.items()},
@@ -417,6 +466,15 @@ class Engine:
 
     def stats(self) -> dict:
         res = [c for c in self.cases.values() if c.status == "resolved"]
-        auto = [c for c in res if c.resolved_by and ("self-serve" in c.resolved_by or "FixFlow" in c.resolved_by)]
-        return {"cases": len(self.cases), "resolved": len(res), "resolved_without_human": len(auto),
-                "open_tickets": sum(t.status != "done" for t in self.tickets.values())}
+        auto = [c for c in res if c.resolved_by and any(k in c.resolved_by for k in ("self-serve", "FixFlow", "ai_"))]
+        open_t = [t for t in self.tickets.values() if t.status != "done"]
+        done_t = [t for t in self.tickets.values() if t.status == "done" and t.closed]
+        return {
+            "cases": len(self.cases), "resolved": len(res), "resolved_without_human": len(auto),
+            "auto_rate": round(100 * len(auto) / len(res)) if res else None,
+            "open_tickets": len(open_t),
+            "overdue": sum(t.due < now() for t in open_t),
+            "sla_met": round(100 * sum(t.closed <= t.due for t in done_t) / len(done_t)) if done_t else None,
+            "by_team": {k: sum(t.team == k for t in open_t) for k in PLAYBOOK["teams"]},
+            "agent_actions": len(self.activity),
+        }
