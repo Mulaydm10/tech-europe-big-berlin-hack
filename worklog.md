@@ -12,3 +12,6 @@ Format: `## YYYY-MM-DD HH:MM CET - author - short title` then bullets with IDs.
 - Opened `ADR-0002` (stack) and `ADR-0003` (track), both Proposed.
 - Opened `Q-0001` to `Q-0007` in `research/open_questions.md`.
 - No stack chosen, so no code and no test baseline.
+
+## 2026-11-28 14:15 CET
+- ADR-0003 accepted: team takes the **Arbio** track. Q-0002 resolved. Next: pick the Arbio idea (ideas/candidates.md).

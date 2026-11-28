@@ -19,7 +19,7 @@
 - Nothing recorded as blocked. Build work cannot sensibly start until `Q-0001` to `Q-0003` close.
 
 ## Next intended step
-1. Choose the track (`Q-0002`, `ADR-0003`).
+1. DONE: track = Arbio (`ADR-0003`). Now pick the Arbio idea (`ideas/candidates.md`).
 2. Pick the idea (`Q-0001`, `ideas/candidates.md`).
 3. Get the rules, partner-technology list and rubric from organisers (`Q-0004`, `Q-0005`).
 

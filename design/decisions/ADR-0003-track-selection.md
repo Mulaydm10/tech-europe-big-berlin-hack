@@ -1,8 +1,8 @@
 # ADR-0003: Track selection (single-track focus)
 
-- Status: Proposed
+- Status: Accepted
 - Date and time (CET): 2026-11-28 13:46
-- Decider: TODO(Dhruv)
+- Decider: Dhruv
 - Answers: Q-0002
 - Evidence: none yet
 
@@ -22,7 +22,7 @@ in [`COMPETITION.md`](../../COMPETITION.md#tracks). Side challenges are listed t
 | Expected competition in the track | TODO(Dhruv) | TODO(Dhruv) |
 
 ## Decision
-TODO(Dhruv)
+Arbio track (2026-11-28, team decision). Comparison scores not filled; decided by the team directly.
 
 ## Consequences
-TODO(Dhruv)
+Almedia dropped. Idea selection in ideas/ now scoped to Arbio: guest-problem agent / copilot / auto-ticketing. UX is judged heavily, so DEMO.md and frontend polish get priority.
