@@ -112,6 +112,7 @@ class Engine:
         if self.arbio:  # Arbio's real conversation history, up to the snapshot
             for rid in self.focus:
                 self.messages[rid] = world.conversation_history(rid)
+            self._conflicts = set()
             loops.scan_conflicts(self)
             return
         for rid, r in self.reservations.items():
