@@ -224,11 +224,13 @@ def interesting_reservations(t: datetime) -> list[str]:
 
 
 # ---------------------------------------------------------------- agent context
-def context_for(rid: str, t: datetime) -> dict:
+def context_for(rid: str, t: datetime, unit_id: str | None = None) -> dict:
     """Everything Arbio knows that matters for this guest's case, layered unit -> building -> property -> city."""
     R = {r["resourceId"]: r for r in raw()["reservations"]}
-    r = R[rid]
     U = {u["resourceId"]: u for u in raw()["units"]}
+    r = R.get(rid) or {"resourceId": rid, "unitResourceId": unit_id or next(iter(U)), "lifecycleState": "during_stay",
+                       "paymentState": "paid", "totalPaid": 0, "totalPrice": 0, "cancellationPolicy": "n/a",
+                       "pricing": {"extras": []}}  # live test guest: unit records only
     u = U[r["unitResourceId"]]
     P = _layers()
     bld = P.get(u["parent"]) or {}

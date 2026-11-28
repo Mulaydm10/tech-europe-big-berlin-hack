@@ -91,7 +91,7 @@ def route_plan(engine, case) -> list[dict]:
     contacts = []
     if getattr(engine, "arbio", False):
         from . import world
-        ctx = world.context_for(case.reservation_id, engine.now())
+        ctx = world.context_for(case.reservation_id, engine.now(), engine.reservations[case.reservation_id]["unit_id"])
         contacts = [{"type": c.get("type"), "name": (c.get("firstName", "") + " " + c.get("lastName", "")).strip(),
                      "phone": c.get("phone"), "email": c.get("email")} for c in ctx.get("property_contacts", [])]
     case.routing = {"steps": steps, "contacts": contacts}

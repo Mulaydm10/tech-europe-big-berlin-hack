@@ -191,7 +191,7 @@ class Agents:
         extra = {}
         if getattr(e, "arbio", False):
             from . import world
-            extra["arbio_records"] = world.context_for(rid, e.now())
+            extra["arbio_records"] = world.context_for(rid, e.now(), e.reservations[rid]["unit_id"])
         return json.dumps({
             **extra,
             "now": _iso(e.now()) + (" (" + e.now().strftime("%A") + ")"), "channel": e.channel.get(rid, "chat"),
