@@ -242,10 +242,10 @@ def context_for(rid: str, t: datetime) -> dict:
                   "written": k["latestRevision"]["createdAt"][:10], "ai_eligible": k["aiEligible"]}
                  for k in raw()["knowledge"] if k["status"] == "published" and any(l["resourceId"] in chain for l in k["links"])]
     jobs = [{"job": j["jobId"], "name": j["name"], "department": j["department"], "status": j["status"],
-             "scheduled": f"{j['scheduledDate']} {j.get('scheduledTime') or ''}".strip(), "assignees": j["assignees"],
+             "scheduled": f"{j.get('scheduledDate') or 'unscheduled'} {j.get('scheduledTime') or ''}".strip(), "assignees": j["assignees"],
              "notes": (j.get("notes") or "")[:300]}
             for j in raw()["cleaning_and_repairs"] if j["unitResourceId"] == u["resourceId"]
-            and abs((datetime.fromisoformat(j["scheduledDate"]) - t).days) <= 7]
+            and (not j.get("scheduledDate") or abs((datetime.fromisoformat(j["scheduledDate"]) - t).days) <= 7)]
     name = u["profile"]["name"]
     keys = {w for w in re.findall(r"[A-Z][a-z]+", name) if len(w) > 4}
     mails = [{"at": e["receivedAt"][:16], "from": e["from"]["name"], "subject": e["subject"], "body": e["body"][:800]}
