@@ -254,7 +254,7 @@ class Agents:
     # ---------------------------------------------------------------- concierge
     def concierge(self, rid: str, ops_update: str | None = None) -> bool:
         self.replied = False
-        chat = llm.ToolChat(self._system(CONCIERGE_SYSTEM, rid), CONCIERGE_TOOLS)
+        chat = llm.ToolChat(self._system(CONCIERGE_SYSTEM, rid), CONCIERGE_TOOLS, tier="fast")
         self._seed(chat, rid)
         if ops_update:
             chat.add_user("[OPS UPDATE - not from the guest, the guest has not seen this] " + ops_update +
@@ -362,7 +362,7 @@ class Agents:
     def dispatch(self, rid: str, case, handoff: dict) -> dict:
         self.guest_summary = None
         brief = json.dumps({"case_id": case.id, "case_type": case.type, **handoff}, ensure_ascii=False)
-        chat = llm.ToolChat(self._system(DISPATCH_SYSTEM, rid), DISPATCH_TOOLS)
+        chat = llm.ToolChat(self._system(DISPATCH_SYSTEM, rid), DISPATCH_TOOLS, tier="smart")
         chat.add_user("HAND-OFF FROM CONCIERGE:\n" + brief)
         self._loop(rid, "dispatcher", chat, self._dispatch_tool)
         tickets = [{"id": t, "team": self.e.tickets[t].team, "due": _iso(self.e.tickets[t].due)} for t in case.tickets

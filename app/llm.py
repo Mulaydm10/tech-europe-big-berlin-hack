@@ -12,23 +12,29 @@ from dataclasses import dataclass, field
 _client = None
 
 
-# Best first. Quota (429) rejections come back in ~0.1 s, so trying the strong models first costs nothing and
-# upgrades automatically when quota/billing allows. Models that tend to time out (504) are left out of the chain.
-FALLBACKS = ["gemini-4-argon", "gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash",
-             "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
-_sticky: str | None = None  # last model that answered
-_sticky_until = 0.0         # retry the stronger models after this
+# Two tiers. FAST answers the guest (chat, phone, vision, copilot, helpers): low latency matters most.
+# SMART does the Dispatcher's routing / ticket decisions: quality matters most. Each tier falls back down its
+# chain; quota (429) rejections come back in ~0.1 s so trying better models first costs nothing.
+TIERS = {
+    "fast": ["gemini-4-hydrogen", "gemini-4-neon", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+    "smart": ["gemini-4-argon", "gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash"],
+}
+FALLBACKS = TIERS["smart"]
+_sticky: dict[str, tuple[str, float]] = {}  # tier -> (model that answered, reuse until)
+_last: str | None = None
 
 
-def model() -> str:
-    return os.environ.get("FIXFLOW_MODEL", "gemini-4-argon")
+def model(tier: str = "smart") -> str:
+    env = os.environ.get("FIXFLOW_MODEL_" + tier.upper()) or (os.environ.get("FIXFLOW_MODEL") if tier == "smart" else None)
+    return env or TIERS[tier][0]
 
 
-def _chain() -> list[str]:
+def _chain(tier: str = "smart") -> list[str]:
     import time
     seen, out = set(), []
-    first = [_sticky] if _sticky and time.time() < _sticky_until else []
-    for m in [*first, model(), *FALLBACKS]:
+    st = _sticky.get(tier)
+    first = [st[0]] if st and time.time() < st[1] else []
+    for m in [*first, model(tier), *TIERS[tier]]:
         if m and m not in seen:
             seen.add(m)
             out.append(m)
@@ -36,19 +42,19 @@ def _chain() -> list[str]:
 
 
 def active_model() -> str | None:
-    return _sticky
+    return _last
 
 
-def generate(contents, config):
-    """generate_content across a model chain: a busy (429/503/504) or slow model never blocks the demo."""
-    global _sticky
+def generate(contents, config, tier: str = "smart"):
+    """generate_content across the tier's model chain: a busy or slow model never blocks the demo."""
+    import time
+    global _last
     last = None
-    for m in _chain():
+    for m in _chain(tier):
         try:
             resp = _get().models.generate_content(model=m, contents=contents, config=config)
-            global _sticky_until
-            import time
-            _sticky, _sticky_until = m, time.time() + 90  # reuse for 90 s, then try the strong models again
+            _sticky[tier] = (m, time.time() + 90)
+            _last = m
             return resp
         except Exception as ex:  # noqa: BLE001
             last = ex
@@ -93,6 +99,7 @@ class ToolChat:
     system: str
     tools: list[dict]           # [{"name","description","input_schema"}]
     history: list = field(default_factory=list)
+    tier: str = "smart"
 
     def add_user(self, text: str, image_jpeg: bytes | None = None) -> None:
         from google.genai import types
@@ -114,7 +121,8 @@ class ToolChat:
             types.GenerateContentConfig(
                 system_instruction=self.system, temperature=0.3,
                 tools=[types.Tool(function_declarations=decls)],
-                automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True)))
+                automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True)),
+            tier=self.tier)
         content = resp.candidates[0].content
         self.history.append(content)
         calls, text = [], []
@@ -142,7 +150,8 @@ def _ask(system: str, user: str, max_tokens: int = 300, image_jpeg: bytes | None
         if image_jpeg:
             parts.append(types.Part.from_bytes(data=image_jpeg, mime_type="image/jpeg"))
         resp = generate([types.Content(role="user", parts=parts)],
-                        types.GenerateContentConfig(system_instruction=system, max_output_tokens=max_tokens, temperature=0.3))
+                        types.GenerateContentConfig(system_instruction=system, max_output_tokens=max_tokens, temperature=0.3),
+                        tier="fast")
         return (resp.text or "").strip() or None
     except Exception:  # noqa: BLE001  network, quota, bad key: fall back
         return None

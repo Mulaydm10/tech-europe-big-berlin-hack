@@ -20,6 +20,17 @@ PUBLIC = os.environ.get("FIXFLOW_PUBLIC_URL", "https://dhruvs-mac-mini.tailaf7eb
 LANG = {"en": "en-GB", "de": "de-DE", "it": "it-IT", "fr": "fr-FR", "es": "es-ES", "pl": "pl-PL", "nl": "nl-NL"}
 
 calls: dict[str, dict] = {}      # call token -> {rid, uuid, to, started}
+_phrase_cache: dict[tuple[str, str], str] = {}  # (lang, text) -> audio id, kept across calls (instant playback)
+
+
+def _silence_wav(seconds: float = 4.0, rate: int = 16000) -> bytes:
+    import struct
+    n = int(seconds * rate)
+    return (b"RIFF" + struct.pack("<I", 36 + n * 2) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16)
+            + b"data" + struct.pack("<I", n * 2) + b"\x00\x00" * n)
+
+
+audio_hold = _silence_wav()
 audio: dict[str, bytes] = {}     # audio id -> wav (Gradium)
 texts: dict[str, str] = {}       # audio id -> text (fallback to Vonage TTS)
 
@@ -51,14 +62,19 @@ def normalize(number: str) -> str | None:
     return digits if 8 <= len(digits) <= 15 else None
 
 
-async def say(text: str, lang: str) -> list[dict]:
-    """NCCO actions that speak `text`: Gradium audio when available, Vonage TTS otherwise."""
+async def say(text: str, lang: str, cache: bool = False) -> list[dict]:
+    """NCCO actions that speak `text`: Gradium audio when available, Vonage TTS otherwise.
+    cache=True keeps the audio for reuse (fixed phrases play instantly)."""
     from . import voice
     clean = text.replace("**", "")
+    if cache and (lang, clean) in _phrase_cache:
+        return [{"action": "stream", "streamUrl": [f"{PUBLIC}/api/phone/audio/{_phrase_cache[(lang, clean)]}.wav"]}]
     wav = await voice.tts(clean, lang) if voice.enabled() else None
     if wav:
         aid = secrets.token_urlsafe(10)
         audio[aid] = wav
+        if cache:
+            _phrase_cache[(lang, clean)] = aid
         return [{"action": "stream", "streamUrl": [f"{PUBLIC}/api/phone/audio/{aid}.wav"]}]
     return [{"action": "talk", "text": clean[:1500], "language": LANG.get(lang, "en-GB")}]
 
@@ -87,3 +103,28 @@ async def start(rid: str, to: str, greeting: str, lang: str) -> dict:
     d = r.json()
     calls[token] = {"rid": rid, "uuid": d.get("uuid"), "to": number, "started": time.time(), "status": d.get("status")}
     return {"ok": True, "call": d.get("uuid"), "status": d.get("status"), "to": "+" + number[:3] + "…" + number[-2:]}
+
+
+FILLER = {"en": "One moment, let me check that for you.", "de": "Einen Moment, ich schaue kurz nach.",
+          "it": "Un momento, controllo subito.", "fr": "Un instant, je vérifie.", "es": "Un momento, lo compruebo."}
+
+
+async def warm(langs=("en", "de")) -> None:
+    """Pre-generate fixed phrases with Gradium so calls never wait for them."""
+    for lang in langs:
+        for t in (FILLER.get(lang, FILLER["en"]), "Hi, this is Arbio guest support. How can I help you today?",
+                  "Sorry, I didn't catch that. Could you say it again?"):
+            await say(t, lang, cache=True)
+
+
+async def hold_ncco(lang: str) -> list[dict]:
+    """Returned to Vonage within ~100 ms: a filler sentence, then quiet hold until we transfer the answer in."""
+    return [*(await say(FILLER.get(lang, FILLER["en"]), lang, cache=True)),
+            {"action": "stream", "streamUrl": [f"{PUBLIC}/api/phone/audio/hold.wav"], "loop": 0}]
+
+
+def transfer(uuid: str, ncco: list[dict]) -> int:
+    """Replace what the live call is doing with a new NCCO (the AI's answer + listen again)."""
+    r = httpx.put(f"https://api.nexmo.com/v1/calls/{uuid}", timeout=15, headers={"Authorization": "Bearer " + _jwt()},
+                  json={"action": "transfer", "destination": {"type": "ncco", "ncco": ncco}})
+    return r.status_code

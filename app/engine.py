@@ -176,6 +176,13 @@ class Engine:
 
     # ---------- main entry ----------
     def guest_message(self, rid: str, text: str, image_b64: str | None = None, channel: str | None = None) -> list[dict]:
+        """One AI turn per guest at a time (calls, retries and chat can overlap)."""
+        import threading
+        lock = self.__dict__.setdefault("_locks", {}).setdefault(rid, threading.Lock())
+        with lock:
+            return self._guest_message(rid, text, image_b64, channel)
+
+    def _guest_message(self, rid: str, text: str, image_b64: str | None = None, channel: str | None = None) -> list[dict]:
         if channel:
             self.channel[rid] = channel
         self._say(rid, "guest", text, {"channel": self.channel.get(rid, "chat"), "image": bool(image_b64)})

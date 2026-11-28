@@ -70,9 +70,21 @@ def health():
 from . import phone  # noqa: E402
 
 
+@app.on_event("startup")
+async def _warm_phone():
+    import asyncio
+
+    async def go():
+        try:
+            await phone.warm()
+        except Exception:  # noqa: BLE001  never block startup on voice
+            pass
+    asyncio.get_running_loop().create_task(go())  # background: startup is not delayed
+
+
 @app.get("/api/phone/audio/{aid}.wav")
 def phone_audio(aid: str):
-    wav = phone.audio.get(aid)
+    wav = phone.audio_hold if aid == "hold" else phone.audio.get(aid)
     if wav is None:
         raise HTTPException(404, "not found")
     return Response(wav, media_type="audio/wav")
@@ -93,7 +105,7 @@ async def phone_answer(request: Request):
     engine.version += 1
     lang = engine.reservations[rid].get("language", "en")
     greet = "Hi, this is Arbio guest support. How can I help you today?"
-    return [*(await phone.say(greet, lang)), phone.listen(token, lang)]
+    return [*(await phone.say(greet, lang, cache=True)), phone.listen(token, lang)]
 
 
 @app.post("/api/phone/event/{token}")
@@ -113,28 +125,45 @@ async def phone_event(token: str, request: Request):
 
 @app.post("/api/phone/input/{token}")
 async def phone_input(token: str, request: Request):
-    """Vonage speech result -> same engine as chat -> next NCCO (reply + listen again)."""
+    """Vonage speech result. Answer Vonage instantly (filler + hold) and think in the background; when the
+    agents are done, transfer the reply into the live call. No Vonage timeouts, no duplicate turns."""
+    import threading
+    import time as _t
     call = phone.calls.get(token)
     if not call:
         raise HTTPException(404, "unknown call")
     rid = call["rid"]
     lang = engine.reservations[rid].get("language", "en")
     body = await request.json()
+    call["uuid"] = call.get("uuid") or body.get("uuid")
     results = ((body.get("speech") or {}).get("results") or [])
-    text = (results[0].get("text") if results else "") or ""
-    if not text.strip():
+    text = ((results[0].get("text") if results else "") or "").strip()
+    if not text:
         call["silence"] = call.get("silence", 0) + 1
         if call["silence"] >= 2:
-            return [*(await phone.say("I'll send you an update by message. Goodbye!", lang))]
-        return [*(await phone.say("Sorry, I didn't catch that. Could you say it again?", lang)), phone.listen(token, lang)]
+            return [*(await phone.say("I'll send you an update by message. Goodbye!", lang, cache=True))]
+        return [*(await phone.say("Sorry, I didn't catch that. Could you say it again?", lang, cache=True)), phone.listen(token, lang)]
     call["silence"] = 0
+    if call.get("busy") or (call.get("last_text") == text and _t.time() - call.get("last_at", 0) < 30):
+        return await phone.hold_ncco(lang)  # Vonage retry or overlap: never run the same turn twice
+    call.update(last_text=text, last_at=_t.time())
     if re.search(r"\b(bye|goodbye|that's all|thank you,? bye|tschüss|ciao)\b", text, re.I):
         engine.guest_message(rid, text, channel="phone")
-        return [*(await phone.say("Thanks for calling. I'll keep you posted by message. Goodbye!", lang))]
-    import asyncio
-    replies = await asyncio.to_thread(engine.guest_message, rid, text, None, "phone")
-    say = " ".join(m["text"] for m in replies if m["from"] == "host") or "Thanks, I've noted that."
-    return [*(await phone.say(say[:900], lang)), phone.listen(token, lang)]
+        return [*(await phone.say("Thanks for calling. I'll keep you posted by message. Goodbye!", lang, cache=True))]
+    call["busy"] = True
+
+    def work():
+        import asyncio
+        try:
+            replies = engine.guest_message(rid, text, None, "phone")
+            say = " ".join(m["text"] for m in replies if m["from"] == "host") or "Thanks, I've noted that."
+            ncco = asyncio.run(phone.say(say[:900], lang)) + [phone.listen(token, lang)]
+            if call.get("uuid"):
+                phone.transfer(call["uuid"], ncco)
+        finally:
+            call["busy"] = False
+    threading.Thread(target=work, daemon=True).start()
+    return await phone.hold_ncco(lang)
 
 
 @app.get("/test")

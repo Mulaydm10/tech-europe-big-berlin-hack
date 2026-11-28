@@ -100,3 +100,17 @@ def test_human_can_reply_from_dashboard():
     r = c.post("/api/conversations/R-5001/reply", json={"text": "Hi, Julia here, I'm on it.", "by": "Julia"})
     assert r.status_code == 200
     assert c.get("/api/state").json()["messages"]["R-5001"][-1]["by"] == "Julia"
+
+
+def test_phone_input_answers_instantly_and_ignores_retries(monkeypatch):
+    from app import phone
+    async def fake_say(text, lang, cache=False):
+        return [{"action": "talk", "text": text}]
+    monkeypatch.setattr(phone, "say", fake_say)
+    monkeypatch.setattr(phone, "transfer", lambda uuid, ncco: 200)
+    phone.calls["tok"] = {"rid": "R-5001", "uuid": "u1", "to": "4915100000", "started": 0}
+    body = {"uuid": "u1", "speech": {"results": [{"text": "my wifi is broken"}]}}
+    first = c.post("/api/phone/input/tok", json=body).json()
+    assert first[-1]["action"] == "stream" and first[-1]["loop"] == 0  # filler + hold, no waiting on the AI
+    again = c.post("/api/phone/input/tok", json=body).json()
+    assert again[-1]["action"] == "stream"  # Vonage retry -> hold, not a second AI turn
