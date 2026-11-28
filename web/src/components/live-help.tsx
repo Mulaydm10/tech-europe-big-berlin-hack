@@ -22,6 +22,37 @@ const prompts = [
   ["Late checkout", "Could I check out late tomorrow?"],
 ];
 
+/** Gradium transcribes WAV, browsers record WebM/Opus: decode and re-encode before sending. */
+async function toWav(clip: Blob): Promise<Blob> {
+  const ctx = new AudioContext({ sampleRate: 16000 });
+  const decoded = await ctx.decodeAudioData(await clip.arrayBuffer());
+  const pcm = decoded.getChannelData(0);
+  const rate = decoded.sampleRate;
+  const buffer = new ArrayBuffer(44 + pcm.length * 2);
+  const view = new DataView(buffer);
+  const text = (at: number, value: string) => {
+    for (let i = 0; i < value.length; i += 1) view.setUint8(at + i, value.charCodeAt(i));
+  };
+  text(0, "RIFF");
+  view.setUint32(4, 36 + pcm.length * 2, true);
+  text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);          // PCM
+  view.setUint16(22, 1, true);          // mono
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, "data");
+  view.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i += 1) {
+    const sample = Math.max(-1, Math.min(1, pcm[i]));
+    view.setInt16(44 + i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+  }
+  void ctx.close();
+  return new Blob([buffer], { type: "audio/wav" });
+}
+
 const MAX_EDGE = 1280;        // the Vision agent does not need more, and the payload stays small
 
 /** A picture the Vision agent can read: downscaled, JPEG, base64 without the data: prefix. */
@@ -174,11 +205,16 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         setRec(false);
-        setNote("Listening…");
-        const text = await transcribeLive(session, new Blob(chunks, { type: "audio/webm" }));
-        setNote("");
-        if (text) void send(text);
-        else setNote("I could not make that out. Typing works too.");
+        setNote("Transcribing…");
+        try {
+          const wav = await toWav(new Blob(chunks, { type: mr.mimeType || "audio/webm" }));
+          const text = await transcribeLive(session, wav);
+          setNote("");
+          if (text) void send(text);
+          else setNote("I could not make that out. Typing works too.");
+        } catch {
+          setNote("That recording could not be read. Typing works too.");
+        }
       };
       recorder.current = mr;
       mr.start();
@@ -385,6 +421,22 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
           >
             +
           </button>
+          <button
+            type="button"
+            onClick={() => void dictate()}
+            title={rec ? "Stop and send" : "Speak instead of typing"}
+            aria-label={rec ? "Stop recording and send" : "Speak instead of typing"}
+            className={`grid size-11 shrink-0 place-items-center rounded-xl text-lg ${rec ? "bg-lime" : "bg-mist hover:bg-lime"}`}
+          >
+            {rec ? (
+              <span className="size-3 rounded-[3px] bg-ink" />
+            ) : (
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+              </svg>
+            )}
+          </button>
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -407,9 +459,7 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
           </button>
         </div>
         <div className="mt-2 flex items-center gap-4 font-mono text-[11px] uppercase tracking-[0.08em] text-quiet">
-          <button type="button" onClick={() => void dictate()} className={rec ? "text-ink" : ""}>
-            {rec ? "Stop and send" : "Speak"}
-          </button>
+          <span>{rec ? "Recording — press the square to send" : "Speak, attach a photo, or type"}</span>
           <button type="button" onClick={onFallback}>
             Sample stay
           </button>

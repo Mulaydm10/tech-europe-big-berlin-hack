@@ -189,7 +189,7 @@ def register_widget_routes(engine: Engine) -> APIRouter:
         audio = await voice.tts(body.text[:600], lang)
         if not audio:
             raise HTTPException(503, "voice is not configured")
-        return Response(audio, media_type="audio/mpeg")
+        return Response(audio, media_type="audio/wav")
 
     @router.post("/{reservation_id}/stt")
     async def widget_stt(reservation_id: str, request: Request, authorization: str | None = Header(default=None)):
