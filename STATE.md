@@ -14,7 +14,7 @@
 - Backend-only guest widget API implemented on `ali/widget-backend`: reservation-scoped tokens, conversation read, issue submission through the existing Concierge, optional CORS allowlist, API contract and tests. Local suite: 26 passed at 15:44 CET.
 
 ## In flight
-- Backend branch awaits review/merge; no frontend files were changed.
+- Backend PR #5 (`ali/widget-backend`) awaits review/merge; no frontend files were changed.
 
 ## Blocked
 - Nothing recorded as blocked. Build work cannot sensibly start until `Q-0001` to `Q-0003` close.

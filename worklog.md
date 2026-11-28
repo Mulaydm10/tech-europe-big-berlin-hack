@@ -20,3 +20,4 @@ Format: `## YYYY-MM-DD HH:MM CET - author - short title` then bullets with IDs.
 - Added backend-only endpoints for guest-token issuance, reservation-scoped conversation reads, and issue messages routed through the existing Concierge.
 - Added configurable trusted frontend origins, the English API contract in `docs/widget-api.md`, and tests for scope, expiry, invalid input and the Concierge response.
 - Verified `uv run pytest -q`: 26 passed. No frontend files were changed. Released the backend claim.
+- Pushed `ali/widget-backend` and opened backend-only PR #5: `https://github.com/Mulaydm10/tech-europe-big-berlin-hack/pull/5`.
