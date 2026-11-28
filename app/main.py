@@ -1,17 +1,29 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import voice
 from .engine import Engine
+from .widget_api import register_widget_routes
 
 app = FastAPI(title="FixFlow")
+widget_origins = [origin.strip() for origin in os.environ.get("FIXFLOW_WIDGET_ORIGINS", "").split(",") if origin.strip()]
+if widget_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=widget_origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type", "X-FixFlow-Issuer-Key"],
+    )
 engine = Engine()
+app.include_router(register_widget_routes(engine))
 STATIC = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 

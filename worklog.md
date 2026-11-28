@@ -15,3 +15,8 @@ Format: `## YYYY-MM-DD HH:MM CET - author - short title` then bullets with IDs.
 
 ## 2026-11-28 14:15 CET
 - ADR-0003 accepted: team takes the **Arbio** track. Q-0002 resolved. Next: pick the Arbio idea (ideas/candidates.md).
+
+## 2026-11-28 15:45 CET - Codex (Ali) - Guest widget backend API
+- Added backend-only endpoints for guest-token issuance, reservation-scoped conversation reads, and issue messages routed through the existing Concierge.
+- Added configurable trusted frontend origins, the English API contract in `docs/widget-api.md`, and tests for scope, expiry, invalid input and the Concierge response.
+- Verified `uv run pytest -q`: 26 passed. No frontend files were changed. Released the backend claim.
