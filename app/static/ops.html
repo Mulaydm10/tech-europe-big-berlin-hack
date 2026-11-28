@@ -133,7 +133,7 @@ const PRIO={emergency:"bg-red-600 text-white",urgent:"bg-red-100 text-red-700",h
 const PR=["low","normal","high","urgent","emergency"];
 const STATUS={open:["Open","bg-slate-100 text-slate-700"],in_progress:["In progress","bg-blue-100 text-blue-700"],done:["Done","bg-emerald-100 text-emerald-700"]};
 const SCOPE={reservation:"This stay",unit:"Apartment",building:"Building"};
-const AG={concierge:["Concierge","💬","bg-emerald-500"],vision:["Vision","👁","bg-indigo-500"],dispatcher:["Dispatcher","🧭","bg-amber-500"],watcher:["Watcher","⏱","bg-rose-500"],world:["Outside world","🌐","bg-slate-500"]};
+const AG={logistics:["Logistics","📞","bg-red-500"],phone:["Phone line","☎","bg-sky-500"],concierge:["Concierge","💬","bg-emerald-500"],vision:["Vision","👁","bg-indigo-500"],dispatcher:["Dispatcher","🧭","bg-amber-500"],watcher:["Watcher","⏱","bg-rose-500"],world:["Outside world","🌐","bg-slate-500"]};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const tm=i=>new Date(i).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
 const dt=i=>new Date(i).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"});
@@ -262,10 +262,16 @@ function board(tk){
     </div>`).join("")}</div></div>`}).join("")}</div>`;
 }
 
+function liveCallsStrip(){
+  const ids=(S.live_calls||[]); if(!ids.length) return "";
+  return `<div class="mb-4 rounded-2xl border border-red-200 bg-red-50 p-3 flex flex-wrap items-center gap-2">
+    <span class="text-xs font-semibold text-red-700 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>Live calls</span>
+    ${ids.map(r=>`<span class="text-xs bg-white border border-red-200 rounded-full pl-3 pr-1 py-1 flex items-center gap-2">${esc(S.reservations[r]?.guest_name||r)} · ${esc(S.channel[r]||"call")}
+      <button onclick="joinCall('${r}')" class="px-2.5 py-1 rounded-full bg-emerald-600 text-white">Join</button></span>`).join("")}</div>`; }
 function conversations(){
   const cases=Object.values(S.cases).reverse();
-  if(!cases.length) return `<div class="text-sm text-slate-400">No guest conversations yet.</div>`;
-  return `<div class="grid md:grid-cols-2 gap-4">${cases.map(c=>{const r=S.reservations[c.reservation_id];const m=(S.messages[c.reservation_id]||[]).slice(-4);const ch=S.channel[c.reservation_id];
+  if(!cases.length) return liveCallsStrip()+`<div class="text-sm text-slate-400">No guest conversations yet.</div>`;
+  return liveCallsStrip()+`<div class="grid md:grid-cols-2 gap-4">${cases.map(c=>{const r=S.reservations[c.reservation_id];const m=(S.messages[c.reservation_id]||[]).slice(-4);const ch=S.channel[c.reservation_id];
     return `<div class="bg-white rounded-xl border border-slate-200 p-4"><div class="flex items-center gap-2"><div class="font-semibold text-sm">${esc(r.guest_name)}</div><div class="text-xs text-slate-400">${esc(r.unit_name)}</div>
       ${ch&&ch!=="chat"?`<span class="text-[11px] px-2 py-0.5 rounded-full bg-red-100 text-red-700">● live ${ch} call</span>`:""}
       <span class="ml-auto text-[11px] px-2 py-0.5 rounded-full ${c.status==="resolved"?"bg-emerald-100 text-emerald-700":c.status==="escalated"?"bg-amber-100 text-amber-700":"bg-sky-100 text-sky-700"}">${c.status==="self_serve"?"AI solving":c.status}</span></div>
@@ -349,7 +355,7 @@ function routePanel(c){ const r=c.routing; if(!r||!r.steps) return "";
 
 function flowView(){
   const cases=Object.values(S.cases).reverse(); if(!fcCase||!S.cases[fcCase]) fcCase=cases[0]?.id||null;
-  return `<div class="grid xl:grid-cols-[minmax(0,1fr)_340px] gap-6">
+  return liveCallsStrip()+`<div class="grid xl:grid-cols-[minmax(0,1fr)_340px] gap-6">
     <div><div class="flex items-center gap-3 mb-4"><span class="shrink-0 whitespace-nowrap text-[10px] uppercase tracking-[.2em] font-medium px-3 py-1 rounded-full bg-slate-900 text-emerald-300">Decision flowchart</span>
       <span class="text-sm text-slate-500">The rules the AI follows. ${fcCase?"Lit path = what happened in "+fcCase:"Start a situation to light up a path."}</span>
       ${cases.length?`<select onchange="fcCase=this.value;render()" class="ml-auto text-xs border border-slate-200 rounded-full px-3 py-1.5">${cases.map(c=>`<option value="${c.id}" ${c.id===fcCase?"selected":""}>${c.id} · ${esc(c.label)} · ${esc(S.reservations[c.reservation_id]?.guest_name||"")}</option>`).join("")}</select>`:""}</div>
