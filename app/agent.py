@@ -132,28 +132,46 @@ class Agents:
     def enabled() -> bool:
         return llm.enabled()
 
-    def _act(self, rid, agent, tool, inp, result):
+    def _live(self, rid, agent, phase, detail=""):
+        """What is running right now: shown live on the agent map (agent, phase, since)."""
+        import time
+        self.e.live = {"rid": rid, "agent": agent, "phase": phase, "detail": detail, "since": time.time(),
+                       "model": llm.active_model()} if agent else None
+        self.e.version += 1
+
+    def _act(self, rid, agent, tool, inp, result, ms=None):
         self.e.activity.append({"at": self.e.now().isoformat(), "rid": rid, "agent": agent,
-                                "tool": tool, "input": inp, "result": result})
+                                "tool": tool, "input": inp, "result": result, "ms": ms, "model": llm.active_model()})
         self.e.version += 1
 
     def _loop(self, rid, agent, chat: llm.ToolChat, impl, max_steps=8) -> None:
-        for _ in range(max_steps):
-            turn = chat.step()
-            if not turn.calls:
-                return
-            results, stop = [], False
-            for call in turn.calls:
-                try:
-                    out = impl(rid, call.name, dict(call.args))
-                except Exception as ex:  # noqa: BLE001  guardrail errors go back to the model
-                    out = {"error": str(ex)[:200]}
-                self._act(rid, agent, call.name, call.args, out)
-                stop = stop or (isinstance(out, dict) and out.get("_stop"))
-                results.append((call, out))
-            chat.add_results(results)
-            if stop:
-                return
+        import time
+        try:
+            for n in range(max_steps):
+                self._live(rid, agent, "thinking", f"step {n + 1}")
+                t0 = time.time()
+                turn = chat.step()
+                think_ms = int((time.time() - t0) * 1000)
+                if not turn.calls:
+                    return
+                results, stop = [], False
+                for call in turn.calls:
+                    self._live(rid, agent, "tool", call.name)
+                    t1 = time.time()
+                    try:
+                        out = impl(rid, call.name, dict(call.args))
+                    except Exception as ex:  # noqa: BLE001  guardrail errors go back to the model
+                        out = {"error": str(ex)[:200]}
+                    self._act(rid, agent, call.name, call.args, out, ms=think_ms + int((time.time() - t1) * 1000))
+                    think_ms = 0
+                    stop = stop or (isinstance(out, dict) and out.get("_stop"))
+                    results.append((call, out))
+                chat.add_results(results)
+                if stop:
+                    return
+        finally:
+            if agent == "concierge" or agent == "dispatcher":
+                self._live(None, None, "")
 
     # ---------------------------------------------------------------- context
     def context(self, rid: str) -> str:
@@ -214,11 +232,15 @@ class Agents:
     def look(self, rid: str, image_b64: str) -> str | None:
         case = self.e.open_case(rid)
         problem = self.e.playbook["cases"][case.type]["label"] if case else "not yet known"
+        import time
+        self._live(rid, "vision", "thinking", "reading the camera frame")
+        t0 = time.time()
         seen = llm.vision(VISION_PROMPT.format(problem=problem), base64.b64decode(image_b64))
+        self._live(None, None, "")
         if not seen:
             self._act(rid, "vision", "look", {"problem": problem}, {"error": "vision model unavailable"})
             return None
-        self._act(rid, "vision", "look", {"problem": problem}, {"saw": seen})
+        self._act(rid, "vision", "look", {"problem": problem}, {"saw": seen}, ms=int((time.time() - t0) * 1000))
         if case:
             case.log(f"Vision: {seen}")
         return seen

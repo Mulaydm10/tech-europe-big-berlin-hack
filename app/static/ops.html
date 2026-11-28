@@ -30,6 +30,16 @@
   .dot-halo{fill:rgba(16,185,129,.22)}.dot-core{fill:#d1fae5}
   .node .box{fill:#17171a;stroke:rgba(255,255,255,.09)}
   .node.agent .box{fill:#141416}
+  .node .spin{fill:none;stroke:#10b981;stroke-width:2;stroke-dasharray:18 82;opacity:0;transition:opacity .4s cubic-bezier(.32,.72,0,1)}
+  .node.active .spin{opacity:1;animation:spin 1.4s linear infinite}
+  .node.active .box{stroke:rgba(16,185,129,.7);fill:#0f1a16}
+  .node.active .ns{fill:#6ee7b7}
+  @keyframes spin{to{stroke-dashoffset:-100}}
+  .live-chip{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#d1fae5;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);padding:4px 12px;border-radius:999px;transition:all .5s cubic-bezier(.32,.72,0,1)}
+  .live-chip.idle{color:#a1a1aa;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.08)}
+  .lc-dot{width:7px;height:7px;border-radius:50%;background:#10b981;animation:breathe 1.2s ease-in-out infinite}.live-chip.idle .lc-dot{background:#52525b;animation:none}
+  @keyframes breathe{50%{opacity:.35;transform:scale(.8)}}
+  .flow-log .dur{font-family:"Geist Mono",monospace;font-size:10.5px;color:#a1a1aa;background:rgba(255,255,255,.05);border-radius:6px;padding:1px 6px;height:fit-content;white-space:nowrap}
   .node .ring{fill:none;stroke:#10b981;stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center}
   .node.ping .ring{animation:ring 1s cubic-bezier(.32,.72,0,1)}
   .node.busy .box{stroke:rgba(245,158,11,.6)}
@@ -353,7 +363,7 @@ function drawer(){
 }
 
 setInterval(()=>document.querySelectorAll("[data-sla]").forEach(e=>{const t=S&&S.tickets[e.dataset.sla]; if(t) e.innerHTML=sla(t);}),30000);
-load(); setInterval(load,2000);
+(function poll(){ load().finally(()=>setTimeout(poll, S&&S.live?600:1800)); })();
 </script>
 </body>
 </html>

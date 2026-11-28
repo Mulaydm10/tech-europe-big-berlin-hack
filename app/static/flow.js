@@ -25,13 +25,14 @@ let root=null, seen=0, log=[], lastGuest={}, queue=[], dots=[];
 function build(){
   root=document.createElement("section"); root.className="flow-shell";
   root.innerHTML=`<div class="flow-core">
-    <div class="flow-head"><span class="eyebrow">Live agent map</span><span class="flow-legend"><i class="lg lg-a"></i>agent <i class="lg lg-t"></i>team busy</span><span id="flowNow" class="flow-now"></span></div>
+    <div class="flow-head"><span class="eyebrow">Live agent map</span><span class="flow-legend"><i class="lg lg-a"></i>agent <i class="lg lg-t"></i>team busy</span><span id="liveChip" class="live-chip idle"><span class="lc-dot"></span><span id="lcText">All agents idle</span></span><span id="flowNow" class="flow-now"></span></div>
     <div class="flow-grid"><div class="flow-canvas"><svg viewBox="0 0 1080 560" class="flow-svg" aria-label="Live map of AI agents and teams">
       <g>${E.map(([a,b])=>`<path id="${eid(a,b)}" d="${curve(a,b)}" class="edge"/>`).join("")}</g>
       <g id="dots"></g>
       <g>${Object.entries(N).map(([k,[x,y,l,sub]])=>{const team=k.startsWith("t_");const w=156,h=team?52:60;
         return `<g id="n_${k}" class="node ${team?"team":"agent"}" transform="translate(${x-w/2},${y-h/2})">
           <rect class="ring" width="${w}" height="${h}" rx="14"/><rect class="box" width="${w}" height="${h}" rx="14"/>
+          <rect class="spin" x="-3" y="-3" width="${w+6}" height="${h+6}" rx="17" pathLength="100"/>
           <foreignObject x="10" y="${h/2-14}" width="28" height="28"><div class="ic"><i class="ph ${N[k][4]}"></i></div></foreignObject>
           <text x="46" y="${team?23:26}" class="nl">${esc(l)}</text><text x="46" y="${team?39:43}" class="ns">${esc(sub)}</text></g>`}).join("")}</g>
     </svg></div>
@@ -49,7 +50,18 @@ function pulse(a,b){
 }
 function ping(k){ const n=document.getElementById("n_"+k); if(!n) return; n.classList.remove("ping"); void n.getBoundingClientRect(); n.classList.add("ping"); }
 const ease=t=>1-Math.pow(1-t,3);
+let LIVE=null, liveAt=0;
+const AGENT_NODE={concierge:"concierge",dispatcher:"dispatcher",vision:"vision"};
+const PHASE={thinking:"thinking",tool:"running"};
+const TOOLNAME={reply_to_guest:"writing to the guest",show_guide:"sending a video guide",ask_to_see:"asking for the camera",open_case:"opening a case",web_search:"searching the web (Tavily)",
+  update_diagnosis:"updating the diagnosis",hand_off_to_dispatch:"handing off → Dispatcher",plan_routing:"planning the routing",create_ticket:"creating a ticket",update_ticket:"updating a ticket",
+  resolve_case:"resolving the case",change_checkout:"checking checkout policy",done:"wrapping up"};
+function liveText(L,sec){ const who={concierge:"Concierge",dispatcher:"Dispatcher",vision:"Vision"}[L.agent]||L.agent;
+  const what=L.phase==="thinking"?`thinking · ${L.detail||""}`:(TOOLNAME[L.detail]||L.detail);
+  return `${who} — ${what} · ${sec.toFixed(1)}s${L.model?` · ${L.model}`:""}`; }
 function tick(now){
+  if(LIVE){ const sec=Math.max(0,(Date.now()/1000-LIVE.since)); const t=document.getElementById("lcText"); if(t) t.textContent=liveText(LIVE,sec);
+    const k=AGENT_NODE[LIVE.agent]; const ns=k&&document.querySelector(`#n_${k} .ns`); if(ns) ns.textContent=(LIVE.phase==="thinking"?"thinking ":"")+sec.toFixed(1)+"s"; }
   dots=dots.filter(d=>{ const t=Math.min(1,(now-d.t0)/d.dur), e=ease(t), L=(d.rev?1-e:e)*d.len, pt=d.p.getPointAtLength(L);
     d.g.setAttribute("transform",`translate(${pt.x},${pt.y})`); d.g.style.opacity=t<.85?1:(1-t)/.15; if(t>=1){ d.g.remove(); return false;} return true; });
   if(queue.length && (!queue._next || now>=queue._next)){ const job=queue.shift(); job(); queue._next=now+420; }
@@ -74,7 +86,8 @@ function say(a){ const i=a.input||{}, r=a.result||{};
     update_diagnosis:"updated the diagnosis",hand_off_to_dispatch:"handed off to dispatch",plan_routing:"planned the routing",create_ticket:`opened a ticket for ${esc(TL[i.team]||i.team||"")}`,
     update_ticket:"updated a ticket",resolve_case:"resolved the case",change_checkout:"moved the checkout",look:"looked at the camera",done:"finished routing",
     tick:esc(i.actions||"follow-up"),conflict_scan:esc(i.actions||"conflict scan")}[a.tool]||esc(a.tool.replace(/_/g," "));
-  return `<i class="ph ${who[0]}"></i><span><b>${who[1]}</b> ${what}${r.linked_to_existing?" <em>(linked)</em>":""}${r.error?' <em class="err">tool error</em>':""}</span>`; }
+  const dur=a.ms!=null?`<span class="dur">${(a.ms/1000).toFixed(1)}s</span>`:"";
+  return `<i class="ph ${who[0]}"></i><span class="flex-1"><b>${who[1]}</b> ${what}${r.linked_to_existing?" <em>(linked)</em>":""}${r.error?' <em class="err">tool error</em>':""}</span>${dur}`; }
 function pushLog(html){ log.unshift(html); log=log.slice(0,40); const ol=document.getElementById("flowLog"); if(!ol) return;
   const li=document.createElement("li"); li.className="new"; li.innerHTML=html; if(ol.firstElementChild&&ol.firstElementChild.classList.contains("muted")) ol.innerHTML=""; ol.prepend(li); while(ol.children.length>40) ol.lastChild.remove(); }
 
@@ -86,6 +99,11 @@ window.FlowViz={
   focusTeam(t){ focus=t||""; applyFocus(); },
   mount(el){ if(!root) build(); if(root.parentNode!==el) el.appendChild(root); applyFocus(); },
   update(S){ if(!root) build();
+    const prev=LIVE; LIVE=S.live||null; const chip=document.getElementById("liveChip");
+    if(chip){ chip.classList.toggle("idle",!LIVE); if(!LIVE){ const t=document.getElementById("lcText"); if(t) t.textContent="All agents idle"; } }
+    Object.keys(AGENT_NODE).forEach(k=>{ const g=document.getElementById("n_"+AGENT_NODE[k]); if(!g) return; const on=LIVE&&LIVE.agent===k; g.classList.toggle("active",!!on);
+      if(!on){ const ns=g.querySelector(".ns"); if(ns) ns.textContent=N[AGENT_NODE[k]][3]; } });
+    if(LIVE&&(!prev||prev.agent!==LIVE.agent)) { const k=AGENT_NODE[LIVE.agent]; if(k) ping(k); }
     const nw=document.getElementById("flowNow"); if(nw) nw.textContent=new Date(S.now).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"});
     TEAMS.forEach(t=>{ const g=document.getElementById("n_t_"+t); if(!g) return; const open=Object.values(S.tickets).filter(x=>x.team===t&&x.status!=="done");
       g.querySelector(".ns").textContent=open.length?`${open.length} open · ${[...new Set(open.map(x=>(x.assignee||"").split(" ")[0]))].join(", ")}`:"idle"; g.classList.toggle("busy",open.length>0); });

@@ -100,6 +100,7 @@ class Engine:
         self.tickets: dict[str, Ticket] = {}
         self.messages: dict[str, list[dict]] = {r: [] for r in self.reservations}
         self.activity: list[dict] = []
+        self.live: dict | None = None
         self.verdicts: dict[str, dict] = {}
         self.ops_updates: dict[str, list[str]] = {}
         self.version = 0
@@ -535,6 +536,7 @@ class Engine:
             "now": now().isoformat(),
             "llm": llm.enabled(),
             "activity": self.activity[-80:],
+            "live": self.live,
             "verdicts": self.verdicts,
             "channel": self.channel,
             "guides": {k: {"title": g["title"], "steps": g["steps"], "video": g.get("video")} for k, g in PLAYBOOK["guides"].items()},
