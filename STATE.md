@@ -17,6 +17,10 @@
 
 ## Blocked
 - Nothing recorded as blocked. Build work cannot sensibly start until `Q-0001` to `Q-0003` close.
+- Conflict: `main` advanced through `EXP-0010` while Ali's Vonage branch/PR #2 used
+  `EXP-0008`, also used by `main`. Both versions remain on `ali/vonage-video` and `main`;
+  integration is being prepared on `ali/vonage-video-integrated` as `EXP-0011`.
+  Dhruv must review which branch to merge; do not merge PR #2 as-is.
 
 ## Next intended step
 1. DONE: track = Arbio (`ADR-0003`). Now pick the Arbio idea (`ideas/candidates.md`).
