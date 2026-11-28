@@ -53,6 +53,44 @@ def health():
     return {"ok": True}
 
 
+@app.get("/test")
+def test_page():
+    return FileResponse(STATIC / "test.html")
+
+
+@app.get("/api/partners/check")
+async def partners_check():
+    """Live check of every partner technology (small real calls). Used by /test."""
+    import time
+    from . import llm
+    out = {}
+    t = time.time()
+    txt = llm._ask("Reply with exactly: ok", "ping", 10) if llm.enabled() else None
+    out["gemini"] = {"configured": llm.enabled(), "ok": bool(txt), "model": llm.active_model(), "ms": int((time.time() - t) * 1000)}
+    t = time.time()
+    r = llm.web_search("Vaillant ecoTEC F.28 error meaning", 2)
+    out["tavily"] = {"configured": llm.search_enabled(), "ok": "error" not in r, "ms": int((time.time() - t) * 1000),
+                     "sample": (r.get("answer") or r.get("error") or "")[:140]}
+    t = time.time()
+    audio = await voice.tts("Test from FixFlow.", "en")
+    tts_ms = int((time.time() - t) * 1000)
+    text = await voice.stt(audio, "en") if audio else None
+    out["gradium"] = {"configured": voice.enabled(), "ok": bool(audio and text), "tts_ms": tts_ms, "heard": text}
+    vapp, vkey = video_calls._settings()
+    v = {"configured": bool(vapp and vkey), "ok": False}
+    if v["configured"]:
+        t = time.time()
+        try:
+            client = video_calls._client()
+            from vonage_video.models import SessionOptions
+            sid = client.video.create_session(options=SessionOptions()).session_id
+            v.update(ok=bool(sid), ms=int((time.time() - t) * 1000))
+        except Exception as ex:  # noqa: BLE001
+            v["error"] = str(ex)[:160]
+    out["vonage"] = v
+    return out
+
+
 class Speak(BaseModel):
     text: str
     lang: str = "en"

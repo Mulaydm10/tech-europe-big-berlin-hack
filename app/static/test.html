@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FixFlow · test console</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<script defer src="https://static.opentok.com/v2.35.1/js/opentok.min.js"></script>
+<style>body{font-family:Geist,system-ui,sans-serif}.mono{font-family:"Geist Mono",monospace}.card{border-radius:16px;background:#fff;border:1px solid rgba(24,24,27,.07)}</style>
+</head>
+<body class="bg-zinc-100 text-zinc-800 min-h-[100dvh]">
+<div class="max-w-6xl mx-auto px-4 py-8">
+  <div class="flex items-center gap-3 mb-6"><div class="w-9 h-9 rounded-xl bg-emerald-600 text-white grid place-items-center font-semibold">F</div>
+    <div><div class="font-semibold">FixFlow test console</div><div class="text-xs text-zinc-500">Checks every partner technology live and lets you chat with the AI concierge</div></div>
+    <button onclick="check()" id="checkBtn" class="ml-auto px-4 py-2 rounded-full bg-zinc-900 text-white text-sm"><i class="ph ph-arrows-clockwise"></i> Run all checks</button></div>
+
+  <div id="checks" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6"></div>
+
+  <div class="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-4">
+    <section class="card flex flex-col h-[560px]">
+      <div class="p-3 border-b border-zinc-100 flex items-center gap-2"><i class="ph ph-chat-circle-text text-emerald-600 text-lg"></i><span class="font-medium text-sm">Chat with the concierge</span>
+        <select id="res" class="ml-auto text-xs border border-zinc-200 rounded-full px-2 py-1"></select></div>
+      <div id="chat" class="flex-1 overflow-y-auto p-4 space-y-2 bg-zinc-50"></div>
+      <div id="trace" class="px-4 py-2 text-[11px] text-zinc-500 border-t border-zinc-100 min-h-[34px]"></div>
+      <form onsubmit="send(event)" class="p-3 flex gap-2 border-t border-zinc-100">
+        <input id="msg" class="flex-1 border border-zinc-300 rounded-full px-4 py-2 text-sm" placeholder="e.g. The wifi stopped working, the router light is red" autocomplete="off">
+        <button class="px-4 rounded-full bg-emerald-600 text-white text-sm">Send</button></form>
+    </section>
+    <aside class="space-y-4">
+      <div class="card p-4"><div class="text-sm font-medium mb-2"><i class="ph ph-speaker-high"></i> Gradium voice</div>
+        <textarea id="ttsText" rows="2" class="w-full text-sm border border-zinc-200 rounded-xl p-2">Hi, this is Arbio. A technician is being arranged and I'll update you by eleven.</textarea>
+        <div class="flex gap-2 mt-2"><button onclick="speakIt()" class="px-3 py-1.5 rounded-full bg-zinc-900 text-white text-xs">Speak (TTS)</button>
+          <button id="recBtn" onclick="toggleRec()" class="px-3 py-1.5 rounded-full border border-zinc-300 text-xs">● Record 4 s (STT)</button></div>
+        <div id="voiceOut" class="text-xs text-zinc-500 mt-2 mono"></div></div>
+      <div class="card p-4"><div class="text-sm font-medium mb-2"><i class="ph ph-video-camera"></i> Vonage video</div>
+        <div class="text-xs text-zinc-500">Starts a real Vonage session for the selected guest. Open <a class="underline" href="/ops" target="_blank">/ops</a> → Conversations → Join call to join from a second tab.</div>
+        <button onclick="vonageCall()" class="mt-2 px-3 py-1.5 rounded-full bg-zinc-900 text-white text-xs">Start test call</button>
+        <div id="vonageOut" class="text-xs text-zinc-500 mt-2 mono"></div><div id="pub" class="mt-2 rounded-xl overflow-hidden h-32 bg-zinc-800 hidden"></div></div>
+      <div class="card p-4 text-xs text-zinc-500"><div class="text-sm font-medium text-zinc-800 mb-1"><i class="ph ph-arrow-counter-clockwise"></i> Reset</div>
+        <button onclick="fetch('/api/reset',{method:'POST'}).then(load)" class="px-3 py-1.5 rounded-full border border-zinc-300">Reset demo state</button></div>
+    </aside>
+  </div>
+</div>
+<script>
+let S=null, rid=null, rec=null, chunks=[];
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const P=[["gemini","Gemini","ph-brain"],["tavily","Tavily","ph-globe-hemisphere-west"],["gradium","Gradium","ph-waveform"],["vonage","Vonage","ph-video-camera"]];
+function card(k,l,ic,d){ const st=!d?["Checking…","bg-zinc-100 text-zinc-500"]:!d.configured?["Not configured","bg-amber-50 text-amber-700"]:d.ok?["Working","bg-emerald-50 text-emerald-700"]:["Failing","bg-red-50 text-red-700"];
+  const info=!d?"":k==="gemini"?`model ${d.model||"–"} · ${d.ms} ms`:k==="tavily"?`${d.ms} ms · ${esc(d.sample)}`:k==="gradium"?`TTS ${d.tts_ms} ms · heard “${esc(d.heard||"")}”`:d.ok?`session created · ${d.ms} ms`:esc(d.error||"needs VONAGE_APPLICATION_ID + private key");
+  return `<div class="card p-4"><div class="flex items-center gap-2"><i class="ph ${ic} text-lg text-zinc-600"></i><span class="font-medium text-sm">${l}</span><span class="ml-auto text-[11px] px-2 py-0.5 rounded-full ${st[1]}">${st[0]}</span></div><div class="text-[11px] text-zinc-500 mt-2 mono break-words">${info}</div></div>`; }
+async function check(){ document.getElementById("checks").innerHTML=P.map(([k,l,i])=>card(k,l,i,null)).join("");
+  const d=await (await fetch("/api/partners/check")).json(); document.getElementById("checks").innerHTML=P.map(([k,l,i])=>card(k,l,i,d[k])).join(""); }
+async function load(){ S=await (await fetch("/api/state")).json(); const sel=document.getElementById("res");
+  if(!sel.options.length){ sel.innerHTML=Object.values(S.reservations).map(r=>`<option value="${r.id}">${esc(r.guest_name)} · ${esc(r.unit_name)}</option>`).join(""); sel.onchange=()=>{rid=sel.value;draw();}; }
+  rid=rid||sel.value; draw(); }
+function draw(){ const ms=(S.messages[rid]||[]).slice(-30); const c=document.getElementById("chat");
+  c.innerHTML=ms.map(m=>{const g=m.from==="guest";return `<div class="flex ${g?"justify-end":""}"><div class="max-w-[80%] px-3 py-2 rounded-2xl text-sm ${g?"bg-emerald-600 text-white":"bg-white border border-zinc-200"}">${esc(m.text).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")}<div class="text-[10px] mt-0.5 ${g?"text-emerald-100":"text-zinc-400"}">${esc(m.by||m.from)}</div></div></div>`}).join(""); c.scrollTop=c.scrollHeight; }
+async function send(e){ e.preventDefault(); const i=document.getElementById("msg"), v=i.value.trim(); if(!v) return; i.value="";
+  const tr=document.getElementById("trace"); const before=(S.activity||[]).length; const t0=performance.now();
+  tr.textContent="Concierge is thinking…"; const timer=setInterval(()=>tr.textContent=`Concierge is thinking… ${((performance.now()-t0)/1000).toFixed(1)}s`,100);
+  await fetch("/api/message",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reservation_id:rid,text:v})});
+  clearInterval(timer); await load(); const acts=(S.activity||[]).slice(before).filter(a=>a.rid===rid);
+  tr.innerHTML=`${((performance.now()-t0)/1000).toFixed(1)}s · `+(acts.map(a=>`<span class="mono">${a.agent}.${a.tool}${a.ms!=null?` ${(a.ms/1000).toFixed(1)}s`:""}</span>`).join(" → ")||"rule engine"); }
+async function speakIt(){ const o=document.getElementById("voiceOut"); o.textContent="Generating…"; const t0=performance.now();
+  const r=await fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:document.getElementById("ttsText").value})});
+  if(!r.ok){ o.textContent="TTS unavailable ("+r.status+")"; return; } const url=URL.createObjectURL(await r.blob()); o.textContent=`TTS ${(performance.now()-t0).toFixed(0)} ms · playing`; new Audio(url).play(); }
+async function toggleRec(){ const o=document.getElementById("voiceOut");
+  try{ const st=await navigator.mediaDevices.getUserMedia({audio:true}); const ctx=new AudioContext(); const src=ctx.createMediaStreamSource(st); const pr=ctx.createScriptProcessor(4096,1,1); const buf=[];
+    pr.onaudioprocess=e=>buf.push(new Float32Array(e.inputBuffer.getChannelData(0))); src.connect(pr); pr.connect(ctx.destination); o.textContent="Recording 4 s…";
+    setTimeout(async()=>{ pr.disconnect(); st.getTracks().forEach(t=>t.stop()); const rate=ctx.sampleRate; ctx.close();
+      const n=buf.reduce((a,c)=>a+c.length,0), b=new ArrayBuffer(44+n*2), v=new DataView(b); const w=(p,s)=>[...s].forEach((c,i)=>v.setUint8(p+i,c.charCodeAt(0)));
+      w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
+      let p=44; for(const c of buf) for(let i=0;i<c.length;i++,p+=2){ const x=Math.max(-1,Math.min(1,c[i])); v.setInt16(p,x<0?x*0x8000:x*0x7fff,true); }
+      o.textContent="Transcribing…"; const t0=performance.now(); const r=await fetch("/api/stt?lang=en",{method:"POST",body:new Blob([b],{type:"audio/wav"})});
+      o.textContent=r.ok?`STT ${(performance.now()-t0).toFixed(0)} ms · “${(await r.json()).text}”`:"STT unavailable ("+r.status+")"; },4000);
+  }catch(_){ o.textContent=isSecureContext?"Microphone blocked":"Needs https"; } }
+async function vonageCall(){ const o=document.getElementById("vonageOut");
+  const r=await fetch("/api/call/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reservation_id:rid})});
+  if(!r.ok){ o.textContent=`Vonage: ${r.status} ${(await r.text()).slice(0,120)}`; return; }
+  const {applicationId,sessionId,token}=await r.json(); o.textContent="Session "+sessionId.slice(0,24)+"… connecting";
+  if(!window.OT){ o.textContent+=" · SDK not loaded"; return; } const s=OT.initSession(applicationId,sessionId); document.getElementById("pub").classList.remove("hidden");
+  s.on("streamCreated",ev=>{ o.textContent="Ops joined ✓"; s.subscribe(ev.stream,"pub",{insertMode:"append",width:"100%",height:"100%"}); });
+  s.connect(token,err=>{ if(err){o.textContent="connect failed: "+err.message;return;} const p=OT.initPublisher("pub",{insertMode:"append",width:"100%",height:"100%"},e=>{ if(e) o.textContent="camera: "+e.message; });
+    s.publish(p,e=>o.textContent=e?"publish failed: "+e.message:"Connected ✓ publishing. Join from /ops to test both sides."); }); }
+load(); check(); setInterval(load,3000);
+</script></body></html>
