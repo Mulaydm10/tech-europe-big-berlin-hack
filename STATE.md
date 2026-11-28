@@ -31,7 +31,7 @@ Add a row before starting; delete it the moment you stop. Rules are in `AGENTS.m
 
 | Surface / task | Claimed by (human or agent) | Since (CET) | Refs |
 |---|---|---|---|
-| _none_ | | | |
+| Integrate Vonage Issue #1 with current main | Codex (Ali's Issue #1) | 2026-11-28 15:14 CET | Issue #1, EXP-0011, `ali/vonage-video-integrated`; original PR #2 preserved |
 
 ---
-Last updated: 2026-11-28 13:46 CET by hackathon-setup agent
+Last updated: 2026-11-28 15:14 CET by Codex (integration claim)
