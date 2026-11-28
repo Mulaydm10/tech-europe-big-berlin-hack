@@ -130,6 +130,9 @@ def tick(engine) -> list[str]:
     """Deterministic follow-up loop. Safe to call often; acts at most once per ticket/case per condition."""
     now = engine.now()
     acted = []
+    from . import ticket_worker
+    for tid in ticket_worker.tick(engine):  # work tickets by phone until a human owns them with a plan
+        acted.append(f"{tid} worker call")
     for tk in list(engine.tickets.values()):
         if tk.status == "done":
             continue

@@ -281,6 +281,27 @@ async def brief_event(token: str, request: Request):
     return {"ok": True}
 
 
+# ---------------------------------------------------------------- ticket worker (phone answers from owners)
+from . import ticket_worker  # noqa: E402
+
+
+@app.post("/api/phone/work/{token}")
+async def work_answer(token: str, request: Request):
+    body = await request.json()
+    res = ((body.get("speech") or {}).get("results") or [])
+    said = (res[0].get("text") if res else "") or ""
+    import asyncio
+    return await asyncio.to_thread(ticket_worker.answered, engine, token, said)
+
+
+@app.post("/api/phone/work/{token}/event")
+async def work_event(token: str, request: Request):
+    ev = await request.json()
+    if ev.get("status") in ("busy", "failed", "rejected", "unanswered", "timeout", "cancelled"):
+        ticket_worker.no_answer(engine, token, ev["status"])
+    return {"ok": True}
+
+
 # ---------------------------------------------------------------- video call by SMS link (public, token-scoped)
 class Invite(BaseModel):
     reservation_id: str
