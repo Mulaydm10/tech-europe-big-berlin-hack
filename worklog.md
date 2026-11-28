@@ -40,3 +40,11 @@ Format: `## YYYY-MM-DD HH:MM CET - author - short title` then bullets with IDs.
 - Merged both of Ali's PRs into `main` after review; resolved a `STATE.md` conflict; 27 tests green.
 - Renumbered Ali's Vonage experiment `EXP-0011` -> `EXP-0015` in the experiment log (ID was already used by the conflict detector commit). Earlier worklog entries keep the old ID; this entry is the mapping.
 - Integration: when an ops colleague joins a Vonage call, the AI concierge pauses on the guest side and the handoff is logged as an agent action (live map + case timeline); the AI resumes if the colleague leaves.
+## 2026-11-28 15:45 CET - Codex (Ali) - Guest widget backend API
+- Added backend-only endpoints for guest-token issuance, reservation-scoped conversation reads, and issue messages routed through the existing Concierge.
+- Added configurable trusted frontend origins, the English API contract in `docs/widget-api.md`, and tests for scope, expiry, invalid input and the Concierge response.
+- Verified `uv run pytest -q`: 26 passed. No frontend files were changed. Released the backend claim.
+- Pushed `ali/widget-backend` and opened backend-only PR #5: `https://github.com/Mulaydm10/tech-europe-big-berlin-hack/pull/5`.
+
+## 2026-11-28 16:10 CET - Claude - merged PR #5 (widget backend API)
+- Merged Ali's widget backend; resolved conflicts in app/main.py (kept Vonage video + widget router + CORS) and STATE.md; 30 tests green. Widget secrets generated in the demo host .env only.

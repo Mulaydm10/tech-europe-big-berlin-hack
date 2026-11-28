@@ -14,6 +14,7 @@
 - Vonage Video guest/ops calls merged from PR #3 (Ali). Guest report widget + stay preview merged from PR #4 (Ali); preview at `/static/stay.html?r=<reservation>`.
 
 ## In flight
+- Guest widget backend API merged from PR #5 (Ali): signed reservation-scoped tokens, `/api/widget/*`; needs `FIXFLOW_WIDGET_SECRET` (32+ chars) and `FIXFLOW_WIDGET_ISSUER_KEY` to enable. See `docs/widget-api.md`.
 - Vonage live credentials: set `VONAGE_APPLICATION_ID` and `VONAGE_PRIVATE_KEY_PATH` in `.env` on the demo host; without them calls fall back to browser + Gradium voice.
 
 ## Blocked
