@@ -78,6 +78,24 @@ def phone_audio(aid: str):
     return Response(wav, media_type="audio/wav")
 
 
+@app.get("/api/phone/answer")
+async def phone_answer(request: Request):
+    """Inbound call to our Vonage number: the AI concierge answers (as the Test Guest's conversation)."""
+    import secrets as _s
+    q = request.query_params
+    caller = phone.normalize(q.get("from", "")) or "unknown"
+    rid = next((r["id"] for r in engine.reservations.values() if phone.normalize(r.get("guest_phone") or "") == caller), "rsv-test-guest")
+    token = _s.token_urlsafe(12)
+    phone.calls[token] = {"rid": rid, "uuid": q.get("uuid"), "to": caller, "started": __import__("time").time(), "status": "answered"}
+    engine.channel[rid] = "phone"
+    engine.activity.append({"at": engine.now().isoformat(), "rid": rid, "agent": "phone", "tool": "call_answered",
+                            "input": {"to": "inbound"}, "result": {}})
+    engine.version += 1
+    lang = engine.reservations[rid].get("language", "en")
+    greet = "Hi, this is Arbio guest support. How can I help you today?"
+    return [*(await phone.say(greet, lang)), phone.listen(token, lang)]
+
+
 @app.post("/api/phone/event/{token}")
 async def phone_event(token: str, request: Request):
     call = phone.calls.get(token)
