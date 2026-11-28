@@ -23,6 +23,12 @@ PRIORITIES = ["low", "normal", "high", "urgent", "emergency"]
 TEAMS = ["guest_comm", "property_management", "technician", "cleaning", "guest_experience", "central_ops", "finops"]
 SCOPES = ["reservation", "unit", "building"]
 
+def _interim(e, rid):
+    from . import interim
+    c = e.open_case(rid)
+    return interim.plan(e, c) if c else None
+
+
 def _iso(v):
     return v.strftime("%a %d %b %H:%M") if hasattr(v, "strftime") else v
 
@@ -70,6 +76,8 @@ CONCIERGE_TOOLS = [SEARCH_TOOL, DIAG_TOOL,
        "(with country code) and only then call. Only call a number the guest gave in this conversation. If the result is ok=false, the call did NOT happen.",
        {"phone_number": S, "greeting": {"type": "string", "description": "First sentence the guest hears when they pick up"}},
        ["phone_number", "greeting"]),
+    _t("hold_flat", "Hold a free replacement flat for the guest BEFORE offering a move (Arbio rule). Only flats "
+       "listed in interim_relief.free_flats are free for the guest's dates.", {"unit_id": S}, ["unit_id"]),
     _t("change_checkout", "Move this guest's checkout later. The system enforces turnover policy and may refuse.",
        {"hours_later": {"type": "number"}}, ["hours_later"]),
     _t("hand_off_to_dispatch", "You cannot solve it remotely (or it is unsafe / needs a person on site). Hand the case to "
@@ -111,6 +119,7 @@ DECISION ENGINE: live context carries decision_engine_verdicts per case. It is b
 NEVER promise the guest a time, a visit, money or a hotel that no team has confirmed. Say what is being arranged and when you will update them next (e.g. "I'll update you by 10:45"). Only quote times that the Dispatcher returned as confirmed or that are in the cleaning & repair plan.
 SPEED: do everything for this turn in ONE step by calling several tools at once (e.g. open_case + update_diagnosis + reply_to_guest together). Your turn ends as soon as you message the guest, so call any other tools in the same step or before.
 Always end your turn with reply_to_guest (or show_guide/ask_to_see, which also message the guest). Never invent apartment facts. Never mention ticket IDs or internal teams by codename. Write in the guest's language (reservation.language).
+INTERIM RELIEF: while the real fix is pending (ticket open, technician not there yet), give the guest the best temporary help from interim_relief.options for this severity: practical steps first (heater, backup code, neighbour wifi...); for a vulnerable guest or an unusable flat, offer a move: call hold_flat for the first free flat, THEN make one clear offer. If no flat is free, follow interim_relief.if_no_flat (hotel or free cancellation is "being arranged", Guest Experience approves; hand_off_to_dispatch with that event). Never promise money or a flat you have not held.
 PHONE: you can call the guest (call_guest). ALWAYS ask the guest in this conversation: "What number can I call you on (with country code)?" and call ONLY a number the guest typed or said here. Never use the number from the booking record without the guest confirming it, never invent one. If call_guest returns ok=false, do NOT say you are calling; say the call could not be started and offer to continue here. On the phone (channel=phone) keep replies to 1-2 short spoken sentences, no markdown.
 CHANNEL tells you if the guest is in chat, on a voice call or on a video call: on calls be brief and conversational."""
 
@@ -202,6 +211,7 @@ class Agents:
             "decision_engine_verdicts": {cid: {k: v[k] for k in ("mode", "priority", "score", "reasons")}
                                          for cid, v in e.verdicts.items() if e.cases[cid].reservation_id == rid},
             "ops_updates_so_far": e.ops_updates.get(rid, [])[-6:],
+            "interim_relief": _interim(e, rid),
             "this_guest_cases": [{"id": c.id, "type": c.type, "status": c.status, "priority": c.priority,
                                   "tickets": c.tickets, "timeline": [x["text"] for x in c.timeline][-6:]}
                                  for c in e.cases.values() if c.reservation_id == rid],
@@ -345,6 +355,9 @@ class Agents:
                 if c:
                     c.log(f"Calling the guest on {res['to']}")
             return res
+        if name == "hold_flat":
+            from . import interim
+            return interim.hold_flat(e, rid, a["unit_id"])
         if name == "change_checkout":
             r = e.reservations[rid]
             new_out = r["check_out"] + timedelta(hours=float(a["hours_later"]))
