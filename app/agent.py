@@ -65,6 +65,11 @@ CONCIERGE_TOOLS = [SEARCH_TOOL, DIAG_TOOL,
     _t("resolve_case", "Mark a case solved (guest confirmed, or fixed by self-serve / policy).",
        {"case_id": S, "resolved_by": {"type": "string", "enum": ["ai_self_serve", "ai_policy", "guest_confirmed"]}, "summary": S},
        ["case_id", "resolved_by", "summary"]),
+    _t("call_guest", "Call the guest on their phone (Vonage). Use it when the guest asks for a call, when it is urgent "
+       "and typing is hard, or when a talk would solve it faster. If you don't have their number, ASK for it first "
+       "(with country code) and only then call. The call continues the same conversation by voice.",
+       {"phone_number": S, "greeting": {"type": "string", "description": "First sentence the guest hears when they pick up"}},
+       ["phone_number", "greeting"]),
     _t("change_checkout", "Move this guest's checkout later. The system enforces turnover policy and may refuse.",
        {"hours_later": {"type": "number"}}, ["hours_later"]),
     _t("hand_off_to_dispatch", "You cannot solve it remotely (or it is unsafe / needs a person on site). Hand the case to "
@@ -105,6 +110,7 @@ The guest is in the apartment and something is wrong. Solve as much as you can y
 DECISION ENGINE: live context carries decision_engine_verdicts per case. It is binding: "emergency" -> safety instruction then hand_off_to_dispatch now; "escalate" -> hand off / update dispatch; "assist" -> keep the reply short and say a colleague is joining (a human reviews); "auto" -> keep solving yourself.
 NEVER promise the guest a time, a visit, money or a hotel that no team has confirmed. Say what is being arranged and when you will update them next (e.g. "I'll update you by 10:45"). Only quote times that the Dispatcher returned as confirmed or that are in the cleaning & repair plan.
 Always end your turn with reply_to_guest (or show_guide/ask_to_see, which also message the guest). Never invent apartment facts. Never mention ticket IDs or internal teams by codename. Write in the guest's language (reservation.language).
+PHONE: you can call the guest (call_guest). If they ask to be called, or it is urgent and a call helps, ask "What number can I call you on (with country code)?" and call once they give it. Never invent a number. On the phone (channel=phone) keep replies to 1-2 short spoken sentences, no markdown.
 CHANNEL tells you if the guest is in chat, on a voice call or on a video call: on calls be brief and conversational."""
 
 DISPATCH_SYSTEM = """You are the FixFlow Dispatcher, the operations AI agent for Arbio. The Concierge has handed you a guest problem it could not solve remotely, or new information about one.
@@ -316,6 +322,22 @@ class Agents:
             e._resolve(c, a["resolved_by"])
             c.log(f"Concierge: {a['summary']}")
             return {"ok": True}
+        if name == "call_guest":
+            import asyncio
+            from . import phone
+            lang = e.reservations[rid].get("language", "en")
+            try:
+                res = asyncio.run(phone.start(rid, a["phone_number"], a["greeting"], lang))
+            except RuntimeError:  # already inside an event loop
+                import concurrent.futures
+                with concurrent.futures.ThreadPoolExecutor(1) as ex:
+                    res = ex.submit(asyncio.run, phone.start(rid, a["phone_number"], a["greeting"], lang)).result()
+            if res.get("ok"):
+                e.channel[rid] = "phone"
+                c = e.open_case(rid)
+                if c:
+                    c.log(f"Calling the guest on {res['to']}")
+            return res
         if name == "change_checkout":
             r = e.reservations[rid]
             new_out = r["check_out"] + timedelta(hours=float(a["hours_later"]))

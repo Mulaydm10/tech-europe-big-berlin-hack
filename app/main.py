@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -63,6 +64,59 @@ def ops():
 @app.get("/api/health")
 def health():
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- phone line (public via Funnel: /api/phone/*)
+from . import phone  # noqa: E402
+
+
+@app.get("/api/phone/audio/{aid}.wav")
+def phone_audio(aid: str):
+    wav = phone.audio.get(aid)
+    if wav is None:
+        raise HTTPException(404, "not found")
+    return Response(wav, media_type="audio/wav")
+
+
+@app.post("/api/phone/event/{token}")
+async def phone_event(token: str, request: Request):
+    call = phone.calls.get(token)
+    if not call:
+        raise HTTPException(404, "unknown call")
+    ev = await request.json()
+    call["status"] = ev.get("status", call.get("status"))
+    if ev.get("status") in ("answered", "completed", "busy", "failed", "rejected", "unanswered", "timeout"):
+        engine.activity.append({"at": engine.now().isoformat(), "rid": call["rid"], "agent": "phone", "tool": "call_" + ev["status"],
+                                "input": {"to": "+" + call["to"][:3] + "…" + call["to"][-2:]}, "result": {}})
+        engine.channel[call["rid"]] = "phone" if ev["status"] == "answered" else "chat"
+        engine.version += 1
+    return {"ok": True}
+
+
+@app.post("/api/phone/input/{token}")
+async def phone_input(token: str, request: Request):
+    """Vonage speech result -> same engine as chat -> next NCCO (reply + listen again)."""
+    call = phone.calls.get(token)
+    if not call:
+        raise HTTPException(404, "unknown call")
+    rid = call["rid"]
+    lang = engine.reservations[rid].get("language", "en")
+    body = await request.json()
+    results = ((body.get("speech") or {}).get("results") or [])
+    text = (results[0].get("text") if results else "") or ""
+    if not text.strip():
+        call["silence"] = call.get("silence", 0) + 1
+        if call["silence"] >= 2:
+            return [*(await phone.say("I'll send you an update by message. Goodbye!", lang))]
+        return [*(await phone.say("Sorry, I didn't catch that. Could you say it again?", lang)), phone.listen(token, lang)]
+    call["silence"] = 0
+    if re.search(r"\b(bye|goodbye|that's all|thank you,? bye|tschüss|ciao)\b", text, re.I):
+        engine.guest_message(rid, text, channel="phone")
+        return [*(await phone.say("Thanks for calling. I'll keep you posted by message. Goodbye!", lang))]
+    import asyncio
+    replies = await asyncio.to_thread(engine.guest_message, rid, text, None, "phone")
+    say = " ".join(m["text"] for m in replies if m["from"] == "host") or "Thanks, I've noted that."
+    return [*(await phone.say(say[:900], lang)), phone.listen(token, lang)]
 
 
 @app.get("/test")
