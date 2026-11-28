@@ -379,6 +379,15 @@ async def video_stt(token: str, request: Request):
     return {"text": text}
 
 
+@app.get("/api/phone/v/{token}/updates")
+def video_updates(token: str):
+    """Agents' messages for this guest only (count + the last few), for speaking background updates."""
+    rid = _invite_rid(token)
+    msgs = engine.messages[rid]
+    host = [mm["text"] for mm in msgs[-10:] if mm["from"] == "host" and mm.get("by") in ("dispatcher", "concierge")]
+    return {"count": len(msgs), "offset": len(msgs) - len(msgs[-10:]), "messages": host}
+
+
 @app.post("/api/phone/v/{token}/end")
 def video_end(token: str):
     rid = _invite_rid(token)
@@ -388,6 +397,58 @@ def video_end(token: str):
                             "input": {"channel": "video"}, "result": {}})
     engine.version += 1
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- end-to-end results (14 Arbio situations)
+E2E_EXPECT = {  # what a human Arbio dispatcher expects (case type, emergency allowed, temporary help expected)
+    "S01": ({"heating"}, True, True), "S02": ({"access", "hot_water", "other"}, True, True),
+    "S03": ({"mould"}, True, True), "S04": ({"hot_water", "heating"}, False, True),
+    "S05": ({"dirty", "appliance", "parking"}, False, True), "S06": ({"checkout", "early_checkin"}, True, True),
+    "S07": ({"extension"}, False, False), "S08": ({"double_booking", "access", "other"}, False, True),
+    "S09": ({"wifi", "other"}, False, True), "S10": ({"noise"}, False, False),
+    "S11": ({"pests", "early_checkin"}, False, True), "S12": ({"other"}, False, False),
+    "S13": ({"pets"}, False, False), "S14": ({"item_request", "parking"}, False, False),
+}
+
+
+def _score(sid: str, x: dict) -> dict:
+    cases, (ok_types, emerg_ok, relief_needed) = x.get("cases", []), E2E_EXPECT.get(sid, (set(), True, False))
+    types = [c[0] for c in cases]
+    checks = {
+        "no_errors": not x.get("errors"),
+        "case_type": bool(types) and types[0] in ok_types or (not types and not ok_types),
+        "severity": emerg_ok or not any(c[2] == "emergency" for c in cases),
+        "no_duplicates": len(types) == len(set(types)),
+        "temporary_help": (not relief_needed) or bool(x.get("relief_offered")),
+    }
+    return {"sid": sid, "title": x.get("title"), "seconds": x.get("seconds"), "cases": cases,
+            "tickets": len(x.get("tickets", [])), "relief": x.get("relief_offered", [])[:2],
+            "checks": checks, "score": round(100 * sum(checks.values()) / len(checks))}
+
+
+@app.get("/api/e2e")
+def e2e_results():
+    import json as _json
+    base = Path(__file__).resolve().parents[1] / "scratch" / "openjev"
+    out = {}
+    for name in ("e2e14", "e2e_rerun"):
+        f = base / f"{name}.json"
+        out[name] = {sid: _score(sid, x) for sid, x in _json.loads(f.read_text()).items()} if f.exists() else {}
+    runs = [r for r in out.values() if r]
+    latest = {**out["e2e14"], **out["e2e_rerun"]}
+    out["overall"] = {"before": round(sum(s["score"] for s in out["e2e14"].values()) / max(1, len(out["e2e14"]))),
+                      "after": round(sum(s["score"] for s in latest.values()) / max(1, len(latest))),
+                      "situations": len(latest)} if runs else None
+    return out
+
+
+@app.get("/api/graph/{rid}")
+def context_graph(rid: str):
+    """Context graph around one guest: Arbio's linked records + FixFlow's live layer, with what the AI used."""
+    if rid not in engine.reservations:
+        raise HTTPException(404, "unknown reservation")
+    from . import graph
+    return graph.build(engine, rid)
 
 
 @app.get("/test")

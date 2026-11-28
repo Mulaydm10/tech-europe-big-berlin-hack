@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <script src="/static/flow.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="/static/cgraph.js"></script>
 <style>
   body{font-family:Geist,system-ui,sans-serif;letter-spacing:-.005em}
   .font-mono,#clock{font-family:"Geist Mono",ui-monospace,monospace}
@@ -63,6 +65,20 @@
   .sit{border-radius:16px;background:#fff;border:1px solid rgba(24,24,27,.07);padding:14px;text-align:left;transition:transform .5s cubic-bezier(.32,.72,0,1),box-shadow .5s cubic-bezier(.32,.72,0,1)}
   .sit:hover{transform:translateY(-2px);box-shadow:0 12px 30px -16px rgba(24,24,27,.25)}
   .sit .s-ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-size:19px}
+  /* context graph */
+  .cg-wrap{background:#0c0c0e;border-radius:20px;padding:18px;color:#e4e4e7;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+  .cg-head{display:flex;align-items:center;gap:12px}.cg-stats{margin-left:auto;font-size:12px;color:#a1a1aa}.cg-stats b{color:#6ee7b7}
+  .cg-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;margin-top:10px}@media(max-width:1100px){.cg-grid{grid-template-columns:1fr}}
+  .cg-svg{width:100%;height:560px;background:radial-gradient(ellipse at center,rgba(16,185,129,.06),transparent 70%);border-radius:14px;cursor:grab}
+  .cg-link{stroke:rgba(255,255,255,.12);stroke-width:1.2;transition:stroke .4s}.cg-link.hot{stroke:rgba(110,231,183,.8);stroke-width:2}
+  .cg-node{cursor:pointer;transition:opacity .4s}.cg-node text{fill:#d4d4d8;font-size:10px;pointer-events:none}
+  .cg-node .halo{opacity:0}.cg-node.used .halo{opacity:.28;animation:cgpulse 2.4s ease-in-out infinite}
+  .cg-node.dim{opacity:.18}@keyframes cgpulse{50%{opacity:.08}}
+  .cg-side{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:14px;max-height:560px;overflow:auto}
+  .cg-side h3{font-size:15px;font-weight:600;margin:8px 0}.cg-side p{font-size:12px;color:#a1a1aa;line-height:1.5}.cg-hint{margin-top:10px}
+  .cg-rel{margin-top:10px;font-size:11px;color:#a1a1aa;display:flex;flex-direction:column;gap:4px}.cg-rel b{color:#e4e4e7;font-weight:500}
+  .cg-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:11px;color:#a1a1aa}.cg-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+  @media (prefers-reduced-motion: reduce){.cg-node.used .halo{animation:none}}
   /* decision flowchart */
   .fc{display:grid;gap:10px}.fc-step{position:relative;border-radius:1.25rem;padding:14px 16px;background:#fff;border:1px solid rgba(15,23,42,.06);box-shadow:0 10px 30px -18px rgba(15,23,42,.25)}
   .fc-step.on{border-color:#10b981;box-shadow:0 0 0 4px rgba(16,185,129,.12),0 16px 40px -20px rgba(16,185,129,.45)}
@@ -205,8 +221,8 @@ function render(){
   const st=S.stats, tk=Object.values(S.tickets);
   document.getElementById("clock").textContent=(S.arbio?"Arbio time · ":"")+new Date(S.now).toLocaleString([], {weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
   document.getElementById("ai").innerHTML=S.llm?'<span class="text-emerald-600">● AI agents online</span>':'<span class="text-slate-400">● Rule fallback (no AI key)</span>';
-  const views=[["flow","AI flow","live"],["situations","Situations",S.arbio?"14":""],["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions]];
-  const NI={flow:"ph-graph",situations:"ph-film-script",tickets:"ph-ticket",board:"ph-kanban",conversations:"ph-chats-circle",agents:"ph-robot"};
+  const views=[["flow","AI flow","live"],["situations","Situations",S.arbio?"14":""],["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions],["e2e","E2E results","14"],["graph","Context graph",""]];
+  const NI={graph:"ph-graph",e2e:"ph-check-square-offset",flow:"ph-graph",situations:"ph-film-script",tickets:"ph-ticket",board:"ph-kanban",conversations:"ph-chats-circle",agents:"ph-robot"};
   document.getElementById("nav").innerHTML=views.map(([k,l,n])=>`<button onclick="go('${k}')" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl ${view===k?"nav-on":"hover:bg-zinc-100"}"><i class="ph ${NI[k]} text-[17px]"></i>${l}<span class="ml-auto text-xs ${view===k?"text-slate-300":"text-slate-400"}">${n||""}</span></button>`).join("");
   document.getElementById("teams").innerHTML=`<button onclick="team='';render()" class="w-full flex px-3 py-1.5 rounded-md ${!team?"bg-slate-100 font-medium":"hover:bg-slate-50"}">All teams<span class="ml-auto text-xs text-slate-400">${st.open_tickets}</span></button>`+
     Object.entries(S.teams).map(([k,t])=>`<button onclick="team='${k}';render()" class="w-full flex items-center gap-2 px-3 py-1.5 rounded-md ${team===k?"bg-slate-100 font-medium":"hover:bg-slate-50"}"><span class="w-2 h-2 rounded-full ${(C[t.color]||C.slate)[2]}"></span>${esc(t.label)}<span class="ml-auto text-xs text-slate-400">${st.by_team[k]||""}</span></button>`).join("");
@@ -216,7 +232,7 @@ function render(){
   document.getElementById("kpis").innerHTML=K.map(([l,v,s,c],i)=>`<div class="kpi ${i===1?"accent":c?"warn":""}"><div class="k-ic"><i class="ph ${KI[i]}"></i></div><div class="min-w-0"><div class="text-[11px] text-zinc-500">${l}</div><div class="text-xl font-semibold tabular-nums leading-tight ${c||""}">${v}</div><div class="text-[10.5px] text-zinc-400 truncate">${s||"&nbsp;"}</div></div></div>`).join("");
   document.getElementById("title").textContent=views.find(x=>x[0]===view)[1]+(team?" · "+S.teams[team].label:"");
   const el=document.getElementById("view");
-  el.innerHTML=view==="flow"?flowView():view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
+  el.innerHTML=view==="graph"?graphView():view==="e2e"?e2eView():view==="flow"?flowView():view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
   if(view==="tickets"){ const i=document.getElementById("q"); i.value=q; }
   const stage=document.getElementById("stage"); const showMap=view==="flow"||(view==="situations"&&curSit);
   stage.style.display=showMap?"":"none"; if(window.FlowViz) FlowViz.mount(stage); if(window.FlowViz) FlowViz.focusTeam(team);
@@ -262,6 +278,37 @@ function board(tk){
     </div>`).join("")}</div></div>`}).join("")}</div>`;
 }
 
+let cgRid=null, cgDrawn=null;
+function graphView(){
+  const opts=Object.values(S.reservations); if(!cgRid||!S.reservations[cgRid]){ const c=Object.values(S.cases).reverse().find(c=>c.type!=="double_booking"); cgRid=c?c.reservation_id:opts[0].id; }
+  setTimeout(()=>{ const m=document.getElementById("cgMount"); if(m&&cgDrawn!==cgRid+":"+V&&window.ContextGraph&&window.d3){ cgDrawn=cgRid+":"+V; ContextGraph.render(m,cgRid);} },0);
+  return `<div class="flex items-center gap-3 mb-4"><span class="text-sm text-zinc-500">Everything FixFlow retrieved around one guest: Arbio's linked records plus the live case. Glowing = used by the AI.</span>
+    <select onchange="cgRid=this.value;cgDrawn=null;render()" class="ml-auto text-xs border border-zinc-200 rounded-full px-3 py-1.5">${opts.map(r=>`<option value="${r.id}" ${r.id===cgRid?"selected":""}>${esc(r.guest_name)} · ${esc(r.unit_name)}</option>`).join("")}</select></div>
+    <div id="cgMount"></div>`;
+}
+let E2E=null;
+async function loadE2E(){ E2E=await (await fetch("/api/e2e")).json(); render(); }
+function e2eView(){
+  if(!E2E){ loadE2E(); return `<div class="text-sm text-zinc-400">Loading end-to-end results…</div>`; }
+  const b=E2E.e2e14||{}, a=E2E.e2e_rerun||{}, ov=E2E.overall;
+  if(!ov) return `<div class="text-sm text-zinc-400">No end-to-end run yet.</div>`;
+  const CK={no_errors:"No errors",case_type:"Right problem",severity:"Right severity",no_duplicates:"No duplicate cases",temporary_help:"Temporary help"};
+  const cell=s=>!s?'<td class="px-2 text-zinc-300">–</td>':`<td class="px-2"><span class="font-semibold ${s.score===100?"text-emerald-600":s.score>=80?"text-amber-600":"text-red-600"}">${s.score}</span>
+      <div class="flex gap-0.5 mt-0.5">${Object.entries(s.checks).map(([k,v])=>`<span title="${CK[k]}" class="w-2 h-2 rounded-full ${v?"bg-emerald-500":"bg-red-500"}"></span>`).join("")}</div></td>`;
+  const rows=Object.keys(b).sort().map(sid=>{const s=a[sid]||b[sid];
+    return `<tr class="border-t border-zinc-100 align-top"><td class="px-4 py-3"><div class="text-[11px] font-mono text-zinc-400">${sid}</div><div class="text-sm font-medium">${esc(s.title||"")}</div>
+      <div class="text-[11px] text-zinc-500 mt-0.5">${s.cases.map(c=>`${esc(c[0])} → ${esc(c[2]||c[1])}`).join(" · ")||"no case (correct at 10:00)"} · ${s.tickets} tickets · ${Math.round(s.seconds/60*10)/10} min</div>
+      ${s.relief.length?`<div class="text-[11px] text-emerald-700 mt-1">Temporary help: “${esc(s.relief[0].slice(0,110))}…”</div>`:""}
+      ${Object.entries(s.checks).filter(([k,v])=>!v).map(([k])=>`<span class="inline-block mt-1 mr-1 text-[10px] px-1.5 rounded bg-red-50 text-red-700">✗ ${CK[k]}</span>`).join("")}</td>
+      ${cell(b[sid])}${cell(a[sid])}</tr>`}).join("");
+  return `<div class="grid sm:grid-cols-3 gap-3 mb-5">
+    <div class="kpi"><div class="k-ic"><i class="ph ph-list-checks"></i></div><div><div class="text-[11px] text-zinc-500">Situations run end-to-end</div><div class="text-xl font-semibold">${ov.situations} / 14</div><div class="text-[10.5px] text-zinc-400">all timed events played</div></div></div>
+    <div class="kpi"><div class="k-ic"><i class="ph ph-clock-counter-clockwise"></i></div><div><div class="text-[11px] text-zinc-500">Score, first full run</div><div class="text-xl font-semibold">${ov.before}</div><div class="text-[10.5px] text-zinc-400">out of 100</div></div></div>
+    <div class="kpi accent"><div class="k-ic"><i class="ph ph-trend-up"></i></div><div><div class="text-[11px] text-zinc-500">Score now (after fixes + re-run)</div><div class="text-xl font-semibold">${ov.after}</div><div class="text-[10.5px] text-zinc-400">out of 100</div></div></div></div>
+  <div class="text-xs text-zinc-500 mb-2">Each situation is scored on 5 checks: ${Object.values(CK).join(" · ")}. Dots: green = passed.</div>
+  <div class="bg-white rounded-2xl border border-zinc-200 overflow-hidden"><table class="w-full text-sm"><thead class="bg-zinc-50 text-[11px] uppercase tracking-wide text-zinc-400"><tr>
+    <th class="text-left px-4 py-2.5 font-semibold">Situation · outcome</th><th class="text-left px-2 font-semibold">First run</th><th class="text-left px-2 font-semibold">After fixes</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
 function liveCallsStrip(){
   const ids=(S.live_calls||[]); if(!ids.length) return "";
   return `<div class="mb-4 rounded-2xl border border-red-200 bg-red-50 p-3 flex flex-wrap items-center gap-2">

@@ -55,6 +55,7 @@ async function go() {
       sess.publish(pub); });
   }
   capture(); speak("Hi, this is the Arbio assistant. I can see your camera. What's going on?");
+  setInterval(pollUpdates, 3000);
 }
 let human = false;
 function capture() {
@@ -85,7 +86,7 @@ async function utter(c, rate) {
     const r = await post("/stt", wav(c, rate), true); if (!r.ok) throw 0;
     const {text} = await r.json(); $("heard").textContent = "“" + text + "”";
     const a = await (await post("/say", {text, image_b64: frame()})).json();
-    if (a.reply) await speak(a.reply);
+    if (a.reply) { said.add(a.reply); await speak(a.reply); }
   } catch (_) { st("Sorry, try again"); } finally { busy = false; }
 }
 async function speak(text) {
@@ -94,6 +95,15 @@ async function speak(text) {
   try { const r = await post("/tts", {text}); if (!r.ok) throw 0; const u = URL.createObjectURL(await r.blob());
     player = new Audio(u); await new Promise(res => { player.onended = res; player.play().catch(res); }); }
   catch (_) {} speaking = false; st("Listening…");
+}
+let primed = false, said = new Set();
+async function pollUpdates() {
+  /* agents' background messages (temporary help, what was arranged) are spoken on the video call too */
+  try {
+    const r = await (await fetch(B + "/updates")).json();
+    if (!primed) { r.messages.forEach(m => said.add(m)); primed = true; return; }
+    for (const m of r.messages) if (!said.has(m) && !busy && !speaking) { said.add(m); await speak(m); }
+  } catch (_) {}
 }
 async function show() { const f = frame(); if (!f) return; busy = true; st("Looking…");
   const a = await (await post("/say", {text: "Can you see this?", image_b64: f})).json(); busy = false; if (a.reply) speak(a.reply); }
