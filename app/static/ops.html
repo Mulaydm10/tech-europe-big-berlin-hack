@@ -6,37 +6,52 @@
 <title>FixFlow Ops</title>
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/light/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <script src="/static/flow.js"></script>
 <style>
   body{font-family:Geist,system-ui,sans-serif;letter-spacing:-.005em}
   .font-mono,#clock{font-family:"Geist Mono",ui-monospace,monospace}
   button,a,tr,.node rect,.edge{transition:all .5s cubic-bezier(.32,.72,0,1)}
   button:active{transform:scale(.98)}
-  /* Ethereal glass: live agent map */
-  .flow-shell{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02));padding:6px;border-radius:2rem;box-shadow:0 30px 80px -30px rgba(2,6,23,.55);border:1px solid rgba(255,255,255,.06)}
-  .flow-core{position:relative;overflow:hidden;border-radius:calc(2rem - 6px);background:#050505;color:#e2e8f0;padding:22px 22px 18px;box-shadow:inset 0 1px 1px rgba(255,255,255,.12)}
-  .flow-core:before,.flow-core:after{content:"";position:absolute;width:520px;height:520px;border-radius:50%;filter:blur(90px);opacity:.28;pointer-events:none}
-  .flow-core:before{background:#10b981;left:-160px;top:-220px}.flow-core:after{background:#7c3aed;right:-180px;bottom:-260px}
-  .flow-head{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
-  .eyebrow{display:inline-block;border-radius:999px;padding:4px 12px;font-size:10px;letter-spacing:.2em;text-transform:uppercase;font-weight:500;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#a7f3d0}
-  .flow-now{margin-left:auto;font-family:"Geist Mono",monospace;font-size:12px;color:#94a3b8}
-  .flow-grid{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:18px;position:relative;z-index:1;margin-top:8px}
+  /* Live agent map (dark stage, one accent: emerald) */
+  .flow-shell{background:rgba(24,24,27,.06);padding:6px;border-radius:24px;border:1px solid rgba(24,24,27,.06)}
+  .flow-core{position:relative;overflow:hidden;border-radius:18px;background:#0c0c0e;color:#e4e4e7;padding:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+  .flow-core:before{content:"";position:absolute;inset:-40% -10% auto auto;width:640px;height:640px;border-radius:50%;background:radial-gradient(closest-side,rgba(16,185,129,.16),transparent);pointer-events:none}
+  .flow-head{display:flex;align-items:center;gap:14px;position:relative}
+  .eyebrow{display:inline-block;border-radius:999px;padding:4px 12px;font-size:10px;letter-spacing:.18em;text-transform:uppercase;font-weight:500;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);color:#a7f3d0}
+  .flow-legend{font-size:11px;color:#71717a;display:flex;align-items:center;gap:6px}.lg{display:inline-block;width:8px;height:8px;border-radius:3px}.lg-a{background:#10b981}.lg-t{background:#f59e0b;margin-left:8px}
+  .flow-now{margin-left:auto;font-family:"Geist Mono",monospace;font-size:12px;color:#a1a1aa}
+  .flow-grid{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;position:relative;margin-top:10px}
   @media(max-width:1100px){.flow-grid{grid-template-columns:1fr}}
-  .flow-svg{width:100%;height:auto}
-  .edge{fill:none;stroke:rgba(255,255,255,.09);stroke-width:1.4}
-  .edge.hot{stroke:rgba(110,231,183,.85);stroke-width:2.2;filter:drop-shadow(0 0 6px rgba(52,211,153,.8))}
-  .node .box{fill:rgba(15,23,42,.72);stroke:rgba(255,255,255,.12);stroke-width:1}
-  .node .halo{fill:none;stroke:var(--c);stroke-width:2;opacity:0;transform-box:fill-box;transform-origin:center}
-  .node.ping .halo{animation:ping 1.2s cubic-bezier(.32,.72,0,1)}
-  .node.busy .box{stroke:rgba(251,191,36,.55)}
-  @keyframes ping{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.35)}}
-  .nl{fill:#f8fafc;font-size:13px;font-weight:600}.ns{fill:#94a3b8;font-size:10.5px}
-  .flow-log{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:1.25rem;padding:14px;max-height:520px;overflow:auto}
-  .flow-log ol{margin-top:10px;display:flex;flex-direction:column;gap:8px}
-  .flow-log li{font-size:12px;color:#cbd5e1;line-height:1.35;padding-left:10px;border-left:2px solid rgba(255,255,255,.08)}
-  .flow-log li.new{border-left-color:#34d399;animation:rise .8s cubic-bezier(.32,.72,0,1)}
-  .flow-log li.muted{color:#64748b}.flow-log .err{color:#fda4af}
-  @keyframes rise{from{opacity:0;transform:translateY(10px);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+  .flow-svg{width:100%;height:auto;display:block}
+  .edge{fill:none;stroke:rgba(255,255,255,.07);stroke-width:1.3;transition:stroke .6s cubic-bezier(.32,.72,0,1),stroke-width .6s cubic-bezier(.32,.72,0,1)}
+  .edge.hot{stroke:rgba(16,185,129,.75);stroke-width:2}
+  .dot-halo{fill:rgba(16,185,129,.22)}.dot-core{fill:#d1fae5}
+  .node .box{fill:#17171a;stroke:rgba(255,255,255,.09)}
+  .node.agent .box{fill:#141416}
+  .node .ring{fill:none;stroke:#10b981;stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center}
+  .node.ping .ring{animation:ring 1s cubic-bezier(.32,.72,0,1)}
+  .node.busy .box{stroke:rgba(245,158,11,.6)}
+  .node{transition:opacity .5s cubic-bezier(.32,.72,0,1)}.node.dim,.edge.dim{opacity:.18}
+  .node.focus .box{stroke:#10b981;stroke-width:1.6}
+  .node.busy .ic{color:#fbbf24}
+  @keyframes ring{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.18)}}
+  .ic{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.05);color:#6ee7b7;font-size:16px}
+  .nl{fill:#fafafa;font-size:13px;font-weight:600}.ns{fill:#a1a1aa;font-size:10.5px}
+  .flow-log{background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:14px;max-height:540px;overflow:auto}
+  .flow-log ol{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+  .flow-log li{display:flex;gap:8px;font-size:12px;color:#d4d4d8;line-height:1.4}.flow-log li i{color:#6ee7b7;font-size:15px;margin-top:1px}
+  .flow-log li.new{animation:rise .7s cubic-bezier(.32,.72,0,1)}
+  .flow-log li.muted{color:#71717a}.flow-log em{color:#a1a1aa;font-style:normal}.flow-log .err{color:#fda4af}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+  .kpi{border-radius:16px;background:#fff;border:1px solid rgba(24,24,27,.06);box-shadow:0 1px 2px rgba(24,24,27,.04);padding:14px 16px;display:flex;gap:12px;align-items:center}
+  .kpi .k-ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:19px;background:#f4f4f5;color:#3f3f46}
+  .kpi.accent .k-ic{background:#ecfdf5;color:#047857}.kpi.warn .k-ic{background:#fef2f2;color:#b91c1c}
+  .sit{border-radius:16px;background:#fff;border:1px solid rgba(24,24,27,.07);padding:14px;text-align:left;transition:transform .5s cubic-bezier(.32,.72,0,1),box-shadow .5s cubic-bezier(.32,.72,0,1)}
+  .sit:hover{transform:translateY(-2px);box-shadow:0 12px 30px -16px rgba(24,24,27,.25)}
+  .sit .s-ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-size:19px}
   /* decision flowchart */
   .fc{display:grid;gap:10px}.fc-step{position:relative;border-radius:1.25rem;padding:14px 16px;background:#fff;border:1px solid rgba(15,23,42,.06);box-shadow:0 10px 30px -18px rgba(15,23,42,.25)}
   .fc-step.on{border-color:#10b981;box-shadow:0 0 0 4px rgba(16,185,129,.12),0 16px 40px -20px rgba(16,185,129,.45)}
@@ -81,7 +96,7 @@
   </div>
 
   <div class="flex-1 flex min-h-0">
-    <main id="view" class="flex-1 overflow-auto p-6 min-w-0"></main>
+    <main id="scroller" class="flex-1 overflow-auto p-6 min-w-0"><div id="stage" class="mb-8"></div><div id="view"></div></main>
     <aside id="drawer" class="hidden w-[420px] shrink-0 border-l border-slate-200 bg-white overflow-y-auto"></aside>
   </div>
 </div>
@@ -119,17 +134,20 @@ function render(){
   document.getElementById("clock").textContent=(S.arbio?"Arbio time · ":"")+new Date(S.now).toLocaleString([], {weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
   document.getElementById("ai").innerHTML=S.llm?'<span class="text-emerald-600">● AI agents online</span>':'<span class="text-slate-400">● Rule fallback (no AI key)</span>';
   const views=[["flow","AI flow","live"],["situations","Situations",S.arbio?"14":""],["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions]];
-  document.getElementById("nav").innerHTML=views.map(([k,l,n])=>`<button onclick="go('${k}')" class="w-full flex items-center px-3 py-2 rounded-md ${view===k?"nav-on":"hover:bg-slate-100"}">${l}<span class="ml-auto text-xs ${view===k?"text-slate-300":"text-slate-400"}">${n||""}</span></button>`).join("");
+  const NI={flow:"ph-graph",situations:"ph-film-script",tickets:"ph-ticket",board:"ph-kanban",conversations:"ph-chats-circle",agents:"ph-robot"};
+  document.getElementById("nav").innerHTML=views.map(([k,l,n])=>`<button onclick="go('${k}')" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl ${view===k?"nav-on":"hover:bg-zinc-100"}"><i class="ph ${NI[k]} text-[17px]"></i>${l}<span class="ml-auto text-xs ${view===k?"text-slate-300":"text-slate-400"}">${n||""}</span></button>`).join("");
   document.getElementById("teams").innerHTML=`<button onclick="team='';render()" class="w-full flex px-3 py-1.5 rounded-md ${!team?"bg-slate-100 font-medium":"hover:bg-slate-50"}">All teams<span class="ml-auto text-xs text-slate-400">${st.open_tickets}</span></button>`+
     Object.entries(S.teams).map(([k,t])=>`<button onclick="team='${k}';render()" class="w-full flex items-center gap-2 px-3 py-1.5 rounded-md ${team===k?"bg-slate-100 font-medium":"hover:bg-slate-50"}"><span class="w-2 h-2 rounded-full ${(C[t.color]||C.slate)[2]}"></span>${esc(t.label)}<span class="ml-auto text-xs text-slate-400">${st.by_team[k]||""}</span></button>`).join("");
   const K=[["Guest cases",st.cases,""],["Solved by AI",st.resolved_without_human,st.auto_rate!=null?st.auto_rate+"% of resolved":"no resolutions yet"],
     ["Open tickets",st.open_tickets,""],["Overdue",st.overdue,"",st.overdue?"text-red-600":""],["SLA met",st.sla_met!=null?st.sla_met+"%":"–","of closed tickets"],["AI actions",st.agent_actions,"tool calls by agents"]];
-  document.getElementById("kpis").innerHTML=K.map(([l,v,s,c])=>`<div class="rounded-xl border border-slate-200 px-4 py-3"><div class="text-[11px] uppercase tracking-wide text-slate-400 font-semibold">${l}</div><div class="text-2xl font-semibold mt-0.5 ${c||""}">${v}</div><div class="text-[11px] text-slate-400 h-4">${s}</div></div>`).join("");
+  const KI=["ph-chats-circle","ph-robot","ph-ticket","ph-alarm","ph-seal-check","ph-lightning"];
+  document.getElementById("kpis").innerHTML=K.map(([l,v,s,c],i)=>`<div class="kpi ${i===1?"accent":c?"warn":""}"><div class="k-ic"><i class="ph ${KI[i]}"></i></div><div class="min-w-0"><div class="text-[11px] text-zinc-500">${l}</div><div class="text-xl font-semibold tabular-nums leading-tight ${c||""}">${v}</div><div class="text-[10.5px] text-zinc-400 truncate">${s||"&nbsp;"}</div></div></div>`).join("");
   document.getElementById("title").textContent=views.find(x=>x[0]===view)[1]+(team?" · "+S.teams[team].label:"");
   const el=document.getElementById("view");
   el.innerHTML=view==="flow"?flowView():view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
   if(view==="tickets"){ const i=document.getElementById("q"); i.value=q; }
-  const fm=document.getElementById("flowMount"); if(fm&&window.FlowViz) FlowViz.mount(fm);
+  const stage=document.getElementById("stage"); const showMap=view==="flow"||(view==="situations"&&curSit);
+  stage.style.display=showMap?"":"none"; if(window.FlowViz) FlowViz.mount(stage); if(window.FlowViz) FlowViz.focusTeam(team);
   if(window.FlowViz) FlowViz.update(S);
   drawer();
   prevTickets=Object.fromEntries(tk.map(t=>[t.id,t.history.length]));
@@ -213,13 +231,19 @@ function situations(){
   if(!S.arbio) return `<div class="text-sm text-slate-400">Situations need Arbio's data pack (data/arbio).</div>`;
   if(!SIT){ loadSit(); return `<div class="text-sm text-slate-400">Loading situations…</div>`; }
   const s=SIT.find(x=>x.id===curSit);
-  const list=`<div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">${SIT.map(x=>`<button onclick="curSit='${x.id}';render()" class="text-left bg-white rounded-xl border ${x.id===curSit?"border-emerald-500 ring-2 ring-emerald-100":"border-slate-200 hover:border-slate-300"} p-3">
-      <div class="text-[11px] text-slate-400 font-semibold">${x.id} · ${x.events.length} events</div><div class="text-sm font-semibold mt-0.5">${esc(x.title)}</div>
-      <div class="text-xs text-slate-500 mt-1 line-clamp-2">${esc(x.going_on.slice(0,140))}…</div></button>`).join("")}</div>`;
-  if(!s) return `<div class="text-sm text-slate-500 mb-3">Arbio's 14 example situations at <b>Sat 28 Nov, 10:00</b>. Pick one, let FixFlow take over the live conversation, then replay what happens next and watch tickets, routing and guest updates react.</div>`+list;
+  const SI={S01:["ph-thermometer-cold","#0ea5e9"],S02:["ph-lock-key","#f59e0b"],S03:["ph-drop-half-bottom","#ef4444"],S04:["ph-shower","#0ea5e9"],S05:["ph-car-profile","#71717a"],
+    S06:["ph-clock-countdown","#f59e0b"],S07:["ph-calendar-plus","#10b981"],S08:["ph-copy","#ef4444"],S09:["ph-wifi-slash","#0ea5e9"],S10:["ph-speaker-high","#f59e0b"],
+    S11:["ph-bug","#ef4444"],S12:["ph-hand-coins","#f59e0b"],S13:["ph-dog","#10b981"],S14:["ph-translate","#10b981"]};
+  const list=`<div class="grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3">${SIT.map(x=>{const [ic,col]=SI[x.id]||["ph-circle","#71717a"];const has=Object.values(S.cases).some(c=>(x.refs.reservationResourceIds||[]).includes(c.reservation_id));
+    return `<button onclick="curSit='${x.id}';render()" class="sit ${x.id===curSit?"ring-2 ring-emerald-500":""}">
+      <div class="flex items-start gap-3"><div class="s-ic" style="background:${col}14;color:${col}"><i class="ph ${ic}"></i></div>
+      <div class="min-w-0 flex-1"><div class="flex items-center gap-2"><span class="text-[11px] font-mono text-zinc-400">${x.id}</span>${has?'<span class="text-[10px] px-1.5 rounded-full bg-emerald-50 text-emerald-700">live</span>':""}<span class="ml-auto text-[10.5px] text-zinc-400">${x.events.length} events</span></div>
+      <div class="text-[13.5px] font-semibold leading-snug mt-0.5">${esc(x.title)}</div>
+      <div class="text-xs text-zinc-500 mt-1 line-clamp-2">${esc(x.going_on.slice(0,120))}…</div></div></div></button>`}).join("")}</div>`;
+  if(!s) return `<div class="text-sm text-zinc-500 mb-4 max-w-[75ch]">Arbio's 14 example situations at <b>Sat 28 Nov, 10:00</b>. Pick one, let FixFlow take over the live conversation, then replay what happens next and watch tickets, routing and guest updates react.</div>`+list;
   const played=window._played||new Set();
   return `<button onclick="curSit=null;render()" class="text-xs text-slate-500 hover:text-slate-800 mb-3">← All situations</button>
-  <div id="flowMount" class="mb-5"></div>
+
   <div class="bg-white rounded-xl border border-slate-200 p-5">
     <div class="text-[11px] text-slate-400 font-semibold">${s.id}</div><h2 class="text-lg font-semibold">${esc(s.title)}</h2>
     <p class="text-sm text-slate-600 mt-2 leading-relaxed">${esc(s.going_on)}</p>
@@ -251,8 +275,7 @@ function routePanel(c){ const r=c.routing; if(!r||!r.steps) return "";
 
 function flowView(){
   const cases=Object.values(S.cases).reverse(); if(!fcCase||!S.cases[fcCase]) fcCase=cases[0]?.id||null;
-  return `<div id="flowMount"></div>
-  <div class="mt-8 grid xl:grid-cols-[minmax(0,1fr)_340px] gap-6">
+  return `<div class="grid xl:grid-cols-[minmax(0,1fr)_340px] gap-6">
     <div><div class="flex items-center gap-3 mb-4"><span class="shrink-0 whitespace-nowrap text-[10px] uppercase tracking-[.2em] font-medium px-3 py-1 rounded-full bg-slate-900 text-emerald-300">Decision flowchart</span>
       <span class="text-sm text-slate-500">The rules the AI follows. ${fcCase?"Lit path = what happened in "+fcCase:"Start a situation to light up a path."}</span>
       ${cases.length?`<select onchange="fcCase=this.value;render()" class="ml-auto text-xs border border-slate-200 rounded-full px-3 py-1.5">${cases.map(c=>`<option value="${c.id}" ${c.id===fcCase?"selected":""}>${c.id} · ${esc(c.label)} · ${esc(S.reservations[c.reservation_id]?.guest_name||"")}</option>`).join("")}</select>`:""}</div>

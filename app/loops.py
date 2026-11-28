@@ -164,7 +164,11 @@ def tick(engine) -> list[str]:
         if c.status == "resolved":
             continue
         flags = c.__dict__.setdefault("_watch", set())
-        last_host = max((m["at"] for m in engine.messages[c.reservation_id] if m["from"] == "host"), default=None)
+        if c.type == "double_booking":
+            continue  # Arbio: hold a replacement before telling the guest anything
+        opened = c.opened.isoformat()
+        last_host = max((m["at"] for m in engine.messages[c.reservation_id]
+                         if m["from"] == "host" and m.get("tag") != "history" and m["at"] >= opened), default=opened)
         # 3) emergencies: guest update at least every 30 min (Arbio building-emergency rule)
         if c.priority in ("urgent", "emergency") and c.status == "escalated" and last_host:
             from datetime import datetime

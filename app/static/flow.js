@@ -1,83 +1,98 @@
-// FixFlow live agent map + decision flowchart. Persistent SVG so pulses survive dashboard re-renders.
+// FixFlow live agent map. One persistent SVG (never re-rendered); pulses move along paths with rAF + transform only.
 (function(){
-const N={ // node: [x,y,label,sub,color]
-  guest:[90,300,"Guest","chat · voice · video","#34d399"],
-  vision:[270,120,"Vision agent","Gemini · camera frames","#818cf8"],
-  concierge:[300,300,"Concierge","Gemini · talks & fixes","#34d399"],
-  web:[270,480,"Web search","Tavily","#38bdf8"],
-  diag:[500,150,"Diagnosis loop","hypotheses → test → update","#a78bfa"],
-  decision:[520,300,"Decision engine","2 gates · triggers · score","#fbbf24"],
-  dispatcher:[740,300,"Dispatcher","Gemini · routing loop","#f59e0b"],
-  world:[740,110,"Outside world","calls · emails · devices","#94a3b8"],
-  watcher:[740,490,"Watcher","SLA · shifts · conflicts","#fb7185"],
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const N={
+  guest:[90,300,"Guest","chat · voice · video","ph-user"],
+  vision:[285,120,"Vision","camera frames","ph-eye"],
+  concierge:[300,300,"Concierge","talks & fixes","ph-chat-circle-text"],
+  web:[285,480,"Web search","Tavily","ph-globe-hemisphere-west"],
+  diag:[510,150,"Diagnosis","hypothesis → test","ph-stethoscope"],
+  decision:[525,300,"Decision engine","gates · triggers · score","ph-git-fork"],
+  dispatcher:[745,300,"Dispatcher","routing loop","ph-path"],
+  world:[745,110,"Outside world","calls · mail · devices","ph-broadcast"],
+  watcher:[745,490,"Watcher","SLA · shifts · conflicts","ph-timer"],
 };
 const TEAMS=["guest_comm","property_management","technician","cleaning","guest_experience","central_ops","finops"];
-TEAMS.forEach((t,i)=>N["t_"+t]=[975,70+i*76,t,"","#64748b"]);
+const TL={guest_comm:"Guest Comms",property_management:"Property Mgmt",technician:"Technicians",cleaning:"Cleaning",guest_experience:"Guest Experience",central_ops:"Central Ops",finops:"FinOps"};
+TEAMS.forEach((t,i)=>N["t_"+t]=[985,66+i*78,TL[t],"idle","ph-users-three"]);
 const E=[["guest","concierge"],["guest","vision"],["vision","concierge"],["concierge","web"],["concierge","diag"],["diag","decision"],
   ["concierge","decision"],["decision","dispatcher"],["world","dispatcher"],["world","concierge"],...TEAMS.flatMap(t=>[["dispatcher","t_"+t],["watcher","t_"+t]])];
-const id=(a,b)=>`e_${a}_${b}`;
-function curve(a,b){const[x1,y1]=N[a],[x2,y2]=N[b];const mx=(x1+x2)/2;return `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;}
-let svg=null, seen=0, lastV=-1, log=[];
+const eid=(a,b)=>`e_${a}_${b}`;
+const curve=(a,b)=>{const[x1,y1]=N[a],[x2,y2]=N[b];const mx=(x1+x2)/2;return `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let root=null, seen=0, log=[], lastGuest={}, queue=[], dots=[];
+
 function build(){
-  const s=document.createElement("div"); s.id="flowRoot";
-  s.innerHTML=`<div class="flow-shell"><div class="flow-core">
-   <div class="flow-head"><span class="eyebrow">Live agent map</span><span id="flowNow" class="flow-now"></span></div>
-   <div class="flow-grid"><svg viewBox="0 0 1060 560" class="flow-svg">
-    <defs><radialGradient id="glow"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".4" stop-color="#6ee7b7" stop-opacity=".6"/><stop offset="1" stop-color="#6ee7b7" stop-opacity="0"/></radialGradient>
-    <filter id="blur"><feGaussianBlur stdDeviation="6"/></filter></defs>
-    <g>${E.map(([a,b])=>`<path id="${id(a,b)}" d="${curve(a,b)}" class="edge"/>`).join("")}</g>
-    <g>${Object.entries(N).map(([k,[x,y,l,sub,c]])=>{const team=k.startsWith("t_");const w=team?150:150,h=team?50:58;
-      return `<g id="n_${k}" class="node" transform="translate(${x-w/2},${y-h/2})"><rect class="halo" width="${w}" height="${h}" rx="16" style="--c:${c}"/>
-      <rect class="box" width="${w}" height="${h}" rx="16"/><circle cx="16" cy="${h/2}" r="4.5" fill="${c}"/>
-      <text x="30" y="${team?21:24}" class="nl">${team?"":l}</text><text x="30" y="${team?37:42}" class="ns">${sub}</text></g>`}).join("")}</g>
-    <g id="pulses"></g></svg>
-    <div class="flow-log"><div class="eyebrow">What's happening</div><ol id="flowLog"></ol></div></div></div></div>`;
-  return s;
+  root=document.createElement("section"); root.className="flow-shell";
+  root.innerHTML=`<div class="flow-core">
+    <div class="flow-head"><span class="eyebrow">Live agent map</span><span class="flow-legend"><i class="lg lg-a"></i>agent <i class="lg lg-t"></i>team busy</span><span id="flowNow" class="flow-now"></span></div>
+    <div class="flow-grid"><div class="flow-canvas"><svg viewBox="0 0 1080 560" class="flow-svg" aria-label="Live map of AI agents and teams">
+      <g>${E.map(([a,b])=>`<path id="${eid(a,b)}" d="${curve(a,b)}" class="edge"/>`).join("")}</g>
+      <g id="dots"></g>
+      <g>${Object.entries(N).map(([k,[x,y,l,sub]])=>{const team=k.startsWith("t_");const w=156,h=team?52:60;
+        return `<g id="n_${k}" class="node ${team?"team":"agent"}" transform="translate(${x-w/2},${y-h/2})">
+          <rect class="ring" width="${w}" height="${h}" rx="14"/><rect class="box" width="${w}" height="${h}" rx="14"/>
+          <foreignObject x="10" y="${h/2-14}" width="28" height="28"><div class="ic"><i class="ph ${N[k][4]}"></i></div></foreignObject>
+          <text x="46" y="${team?23:26}" class="nl">${esc(l)}</text><text x="46" y="${team?39:43}" class="ns">${esc(sub)}</text></g>`}).join("")}</g>
+    </svg></div>
+    <aside class="flow-log"><div class="eyebrow">What's happening</div><ol id="flowLog"><li class="muted">Waiting for activity. Start a situation or write as a guest.</li></ol></aside></div></div>`;
+  requestAnimationFrame(tick);
 }
-function pulse(a,b,color){ const p=document.getElementById(id(a,b))||document.getElementById(id(b,a)); if(!p) return;
-  const rev=!document.getElementById(id(a,b)); const g=document.getElementById("pulses");
-  const NS="http://www.w3.org/2000/svg"; const c=document.createElementNS(NS,"circle"); c.setAttribute("r","7"); c.setAttribute("fill",color||"url(#glow)");
-  c.setAttribute("filter","url(#blur)"); const c2=document.createElementNS(NS,"circle"); c2.setAttribute("r","3"); c2.setAttribute("fill","#fff");
-  [c,c2].forEach(el=>{const m=document.createElementNS(NS,"animateMotion"); m.setAttribute("dur","1.1s"); m.setAttribute("fill","freeze");
-    m.setAttribute("keyPoints",rev?"1;0":"0;1"); m.setAttribute("keyTimes","0;1"); m.setAttribute("calcMode","spline"); m.setAttribute("keySplines",".32 .72 0 1");
-    const mp=document.createElementNS(NS,"mpath"); mp.setAttribute("href","#"+p.id); m.appendChild(mp); el.appendChild(m); g.appendChild(el); m.beginElement(); setTimeout(()=>el.remove(),1300);});
-  p.classList.add("hot"); setTimeout(()=>p.classList.remove("hot"),1400); flash(b);
+function pulse(a,b){
+  let p=document.getElementById(eid(a,b)), rev=false; if(!p){ p=document.getElementById(eid(b,a)); rev=true; } if(!p) return;
+  p.classList.add("hot"); clearTimeout(p._t); p._t=setTimeout(()=>p.classList.remove("hot"),900);
+  ping(b);
+  if(reduce) return;
+  const NS="http://www.w3.org/2000/svg", g=document.createElementNS(NS,"g"); g.setAttribute("class","dot");
+  g.innerHTML=`<circle r="9" class="dot-halo"/><circle r="3.6" class="dot-core"/>`; document.getElementById("dots").appendChild(g);
+  dots.push({g,p,len:p.getTotalLength(),rev,t0:performance.now(),dur:900});
 }
-function flash(k){ const n=document.getElementById("n_"+k); if(!n) return; n.classList.remove("ping"); void n.getBBox(); n.classList.add("ping"); }
-function route(a){ // activity -> list of hops
-  const t=a.tool, inp=a.input||{}, res=a.result||{};
-  const team=inp.team||(res.ticket_id&&window.S&&S.tickets[res.ticket_id]?S.tickets[res.ticket_id].team:null);
+function ping(k){ const n=document.getElementById("n_"+k); if(!n) return; n.classList.remove("ping"); void n.getBoundingClientRect(); n.classList.add("ping"); }
+const ease=t=>1-Math.pow(1-t,3);
+function tick(now){
+  dots=dots.filter(d=>{ const t=Math.min(1,(now-d.t0)/d.dur), e=ease(t), L=(d.rev?1-e:e)*d.len, pt=d.p.getPointAtLength(L);
+    d.g.setAttribute("transform",`translate(${pt.x},${pt.y})`); d.g.style.opacity=t<.85?1:(1-t)/.15; if(t>=1){ d.g.remove(); return false;} return true; });
+  if(queue.length && (!queue._next || now>=queue._next)){ const job=queue.shift(); job(); queue._next=now+420; }
+  requestAnimationFrame(tick);
+}
+function hops(a,S){ const t=a.tool, i=a.input||{}, r=a.result||{};
+  const team=i.team||(r.ticket_id&&S.tickets[r.ticket_id]?S.tickets[r.ticket_id].team:null);
   if(a.agent==="vision") return [["guest","vision"],["vision","concierge"]];
-  if(a.agent==="world") return [["world",a.rid&&S.cases&&Object.values(S.cases).some(c=>c.reservation_id===a.rid&&c.status==="escalated")?"dispatcher":"concierge"]];
-  if(a.agent==="watcher") return TEAMS.slice(0,3).map(x=>["watcher","t_"+x]);
+  if(a.agent==="world") return [["world",Object.values(S.cases).some(c=>c.reservation_id===a.rid&&c.status==="escalated")?"dispatcher":"concierge"]];
+  if(a.agent==="watcher"){ const ids=String(i.actions||"").match(/T-\d+/g)||[];
+    let teams=[...new Set(ids.map(x=>S.tickets[x]&&S.tickets[x].team).filter(Boolean))];
+    if(a.tool==="conflict_scan") teams=["central_ops","guest_comm"];
+    return teams.map(t=>["watcher","t_"+t]); }
   if(a.agent==="concierge"){ if(["reply_to_guest","show_guide","ask_to_see"].includes(t)) return [["concierge","guest"]];
     if(t==="web_search") return [["concierge","web"],["web","concierge"]]; if(t==="update_diagnosis") return [["concierge","diag"],["diag","decision"]];
     if(t==="hand_off_to_dispatch") return [["concierge","decision"],["decision","dispatcher"]]; return [["guest","concierge"]]; }
-  if(a.agent==="dispatcher"){ if(t==="web_search") return [["dispatcher","decision"]]; if(team) return [["dispatcher","t_"+team]]; return [["decision","dispatcher"]]; }
-  return [];
-}
-function label(a){ const i=a.input||{}, r=a.result||{}; const who={concierge:"💬 Concierge",dispatcher:"🧭 Dispatcher",vision:"👁 Vision",watcher:"⏱ Watcher",world:"🌐 World"}[a.agent]||a.agent;
-  const what={reply_to_guest:"replied to guest",show_guide:"sent a video guide",ask_to_see:"asked to see it on camera",open_case:"opened a case",web_search:`searched “${(i.query||"").slice(0,48)}”`,
-    update_diagnosis:"updated diagnosis",hand_off_to_dispatch:"handed off to dispatch",plan_routing:"planned routing",create_ticket:`ticket → ${i.team||""}`,
-    update_ticket:"updated a ticket",resolve_case:"resolved the case",change_checkout:"moved checkout",look:"looked at camera",done:"finished routing",tick:i.actions||"follow-up",conflict_scan:i.actions||"conflict scan"}[a.tool]||a.tool.replace(/_/g," ");
-  return `<b>${who}</b> ${esc2(what)}${r.linked_to_existing?" (linked)":""}${r.error?' <span class="err">error</span>':""}`; }
-const esc2=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let lastGuest={};
+  if(a.agent==="dispatcher"){ if(team) return [["dispatcher","t_"+team]]; return [["decision","dispatcher"]]; }
+  return []; }
+function say(a){ const i=a.input||{}, r=a.result||{};
+  const who={concierge:["ph-chat-circle-text","Concierge"],dispatcher:["ph-path","Dispatcher"],vision:["ph-eye","Vision"],watcher:["ph-timer","Watcher"],world:["ph-broadcast","Outside world"]}[a.agent]||["ph-dot","?"];
+  const what={reply_to_guest:"replied to the guest",show_guide:"sent a video guide",ask_to_see:"asked to see it on camera",open_case:"opened a case",web_search:`searched “${esc((i.query||"").slice(0,46))}”`,
+    update_diagnosis:"updated the diagnosis",hand_off_to_dispatch:"handed off to dispatch",plan_routing:"planned the routing",create_ticket:`opened a ticket for ${esc(TL[i.team]||i.team||"")}`,
+    update_ticket:"updated a ticket",resolve_case:"resolved the case",change_checkout:"moved the checkout",look:"looked at the camera",done:"finished routing",
+    tick:esc(i.actions||"follow-up"),conflict_scan:esc(i.actions||"conflict scan")}[a.tool]||esc(a.tool.replace(/_/g," "));
+  return `<i class="ph ${who[0]}"></i><span><b>${who[1]}</b> ${what}${r.linked_to_existing?" <em>(linked)</em>":""}${r.error?' <em class="err">tool error</em>':""}</span>`; }
+function pushLog(html){ log.unshift(html); log=log.slice(0,40); const ol=document.getElementById("flowLog"); if(!ol) return;
+  const li=document.createElement("li"); li.className="new"; li.innerHTML=html; if(ol.firstElementChild&&ol.firstElementChild.classList.contains("muted")) ol.innerHTML=""; ol.prepend(li); while(ol.children.length>40) ol.lastChild.remove(); }
+
+let focus="";
+function applyFocus(){ if(!root) return; TEAMS.forEach(t=>{ const on=!focus||focus===t;
+  document.getElementById("n_t_"+t)?.classList.toggle("dim",!on); document.getElementById("n_t_"+t)?.classList.toggle("focus",!!focus&&focus===t);
+  ["dispatcher","watcher"].forEach(s=>document.getElementById(eid(s,"t_"+t))?.classList.toggle("dim",!on)); }); }
 window.FlowViz={
-  mount(el){ if(!svg) svg=build(); el.appendChild(svg); },
-  update(S){ window.S=S; if(!svg) svg=build(); const now=document.getElementById("flowNow"); if(now) now.textContent=new Date(S.now).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"});
-    // team labels with live owners
-    TEAMS.forEach(t=>{ const n=document.querySelector(`#n_t_${t} .nl`); const s=document.querySelector(`#n_t_${t} .ns`); if(!n||!S.teams[t]) return;
-      const open=Object.values(S.tickets).filter(x=>x.team===t&&x.status!=="done"); n.textContent={guest_comm:"Guest Comms",property_management:"Property Mgmt",technician:"Technicians",cleaning:"Cleaning",guest_experience:"Guest Experience",central_ops:"Central Ops",finops:"FinOps"}[t]||S.teams[t].label;
-      s.textContent=open.length?`${open.length} open · ${[...new Set(open.map(x=>x.assignee.split(" ")[0]))].join(", ")}`:"idle";
-      document.getElementById("n_t_"+t).classList.toggle("busy",open.length>0); });
-    // new guest messages -> pulse guest->concierge
-    for(const [rid,ms] of Object.entries(S.messages||{})){ const g=ms.filter(m=>m.from==="guest"&&m.tag!=="history").length; if(lastGuest[rid]!==undefined&&g>lastGuest[rid]){ pulse("guest","concierge"); log.unshift(`<b>🙋 ${esc2((S.reservations[rid]||{}).guest_name||"Guest")}</b> wrote`);} lastGuest[rid]=g; }
-    const acts=S.activity||[]; if(acts.length<seen) seen=0;
-    const fresh=acts.slice(seen); seen=acts.length;
-    fresh.forEach((a,i)=>setTimeout(()=>{ route(a).forEach(([x,y],j)=>setTimeout(()=>pulse(x,y),j*450)); log.unshift(label(a)); log=log.slice(0,40);
-      const ol=document.getElementById("flowLog"); if(ol) ol.innerHTML=log.map((l,k)=>`<li class="${k===0?"new":""}">${l}</li>`).join(""); }, i*650));
-    const ol=document.getElementById("flowLog"); if(ol&&!fresh.length) ol.innerHTML=log.map(l=>`<li>${l}</li>`).join("")||'<li class="muted">Waiting for activity. Start a situation or write as a guest.</li>';
+  focusTeam(t){ focus=t||""; applyFocus(); },
+  mount(el){ if(!root) build(); if(root.parentNode!==el) el.appendChild(root); applyFocus(); },
+  update(S){ if(!root) build();
+    const nw=document.getElementById("flowNow"); if(nw) nw.textContent=new Date(S.now).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"});
+    TEAMS.forEach(t=>{ const g=document.getElementById("n_t_"+t); if(!g) return; const open=Object.values(S.tickets).filter(x=>x.team===t&&x.status!=="done");
+      g.querySelector(".ns").textContent=open.length?`${open.length} open · ${[...new Set(open.map(x=>(x.assignee||"").split(" ")[0]))].join(", ")}`:"idle"; g.classList.toggle("busy",open.length>0); });
+    for(const [rid,ms] of Object.entries(S.messages||{})){ const n=ms.filter(m=>m.from==="guest"&&m.tag!=="history").length;
+      if(lastGuest[rid]!==undefined&&n>lastGuest[rid]) queue.push(()=>{ pulse("guest","concierge"); pushLog(`<i class="ph ph-user"></i><span><b>${esc((S.reservations[rid]||{}).guest_name||"Guest")}</b> wrote</span>`); }); lastGuest[rid]=n; }
+    const acts=S.activity||[]; if(acts.length<seen) { seen=0; log=[]; }
+    acts.slice(seen).forEach(a=>queue.push(()=>{ hops(a,S).forEach(([x,y],j)=>setTimeout(()=>pulse(x,y),j*300)); pushLog(say(a)); })); seen=acts.length;
   },
 };
 })();

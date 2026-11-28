@@ -208,6 +208,8 @@ def conversation_history(rid: str) -> list[dict]:
 def interesting_reservations(t: datetime) -> list[str]:
     """Situation guests first, then everyone in house or arriving within a day."""
     sit = [r for s in raw()["situations"] for r in s["refs"].get("reservationResourceIds", [])]
+    sit += [e["refs"]["reservationResourceId"] for s in raw()["situations"] for e in s["whatCanStillHappen"]
+            if (e.get("refs") or {}).get("reservationResourceId")]
     seen, out = set(), []
     for rid in sit:
         if rid not in seen:
