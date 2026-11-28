@@ -5,9 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FixFlow Ops</title>
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="/static/flow.js"></script>
 <style>
-  body{font-family:Inter,system-ui,sans-serif}
+  body{font-family:Geist,system-ui,sans-serif;letter-spacing:-.005em}
+  .font-mono,#clock{font-family:"Geist Mono",ui-monospace,monospace}
+  button,a,tr,.node rect,.edge{transition:all .5s cubic-bezier(.32,.72,0,1)}
+  button:active{transform:scale(.98)}
+  /* Ethereal glass: live agent map */
+  .flow-shell{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02));padding:6px;border-radius:2rem;box-shadow:0 30px 80px -30px rgba(2,6,23,.55);border:1px solid rgba(255,255,255,.06)}
+  .flow-core{position:relative;overflow:hidden;border-radius:calc(2rem - 6px);background:#050505;color:#e2e8f0;padding:22px 22px 18px;box-shadow:inset 0 1px 1px rgba(255,255,255,.12)}
+  .flow-core:before,.flow-core:after{content:"";position:absolute;width:520px;height:520px;border-radius:50%;filter:blur(90px);opacity:.28;pointer-events:none}
+  .flow-core:before{background:#10b981;left:-160px;top:-220px}.flow-core:after{background:#7c3aed;right:-180px;bottom:-260px}
+  .flow-head{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
+  .eyebrow{display:inline-block;border-radius:999px;padding:4px 12px;font-size:10px;letter-spacing:.2em;text-transform:uppercase;font-weight:500;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#a7f3d0}
+  .flow-now{margin-left:auto;font-family:"Geist Mono",monospace;font-size:12px;color:#94a3b8}
+  .flow-grid{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:18px;position:relative;z-index:1;margin-top:8px}
+  @media(max-width:1100px){.flow-grid{grid-template-columns:1fr}}
+  .flow-svg{width:100%;height:auto}
+  .edge{fill:none;stroke:rgba(255,255,255,.09);stroke-width:1.4}
+  .edge.hot{stroke:rgba(110,231,183,.85);stroke-width:2.2;filter:drop-shadow(0 0 6px rgba(52,211,153,.8))}
+  .node .box{fill:rgba(15,23,42,.72);stroke:rgba(255,255,255,.12);stroke-width:1}
+  .node .halo{fill:none;stroke:var(--c);stroke-width:2;opacity:0;transform-box:fill-box;transform-origin:center}
+  .node.ping .halo{animation:ping 1.2s cubic-bezier(.32,.72,0,1)}
+  .node.busy .box{stroke:rgba(251,191,36,.55)}
+  @keyframes ping{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.35)}}
+  .nl{fill:#f8fafc;font-size:13px;font-weight:600}.ns{fill:#94a3b8;font-size:10.5px}
+  .flow-log{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:1.25rem;padding:14px;max-height:520px;overflow:auto}
+  .flow-log ol{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+  .flow-log li{font-size:12px;color:#cbd5e1;line-height:1.35;padding-left:10px;border-left:2px solid rgba(255,255,255,.08)}
+  .flow-log li.new{border-left-color:#34d399;animation:rise .8s cubic-bezier(.32,.72,0,1)}
+  .flow-log li.muted{color:#64748b}.flow-log .err{color:#fda4af}
+  @keyframes rise{from{opacity:0;transform:translateY(10px);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+  /* decision flowchart */
+  .fc{display:grid;gap:10px}.fc-step{position:relative;border-radius:1.25rem;padding:14px 16px;background:#fff;border:1px solid rgba(15,23,42,.06);box-shadow:0 10px 30px -18px rgba(15,23,42,.25)}
+  .fc-step.on{border-color:#10b981;box-shadow:0 0 0 4px rgba(16,185,129,.12),0 16px 40px -20px rgba(16,185,129,.45)}
+  .fc-step .n{position:absolute;left:-12px;top:14px;width:24px;height:24px;border-radius:999px;display:grid;place-items:center;font-size:11px;font-weight:600;background:#0f172a;color:#fff}
+  .fc-step.on .n{background:#10b981}
+  .fc-arrow{height:14px;margin-left:28px;border-left:2px dashed #cbd5e1}
+  .gate{border-radius:.9rem;padding:8px 10px;font-size:12px;border:1px solid #e2e8f0;background:#f8fafc}
+  .gate.on{background:#ecfdf5;border-color:#10b981;color:#065f46;font-weight:600}
+  .gate.on.red{background:#fef2f2;border-color:#ef4444;color:#991b1b}.gate.on.amber{background:#fffbeb;border-color:#f59e0b;color:#92400e}.gate.on.sky{background:#f0f9ff;border-color:#0ea5e9;color:#075985}
   .fade{animation:fade .25s ease}@keyframes fade{from{opacity:0}to{opacity:1}}
   .flash{animation:flash 1.6s ease}@keyframes flash{0%{background:#d1fae5}100%{background:transparent}}
   ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px}
@@ -49,7 +87,7 @@
 </div>
 
 <script>
-let SIT=null, curSit=null, playing=null, S=null, V=null, view="situations", team="", q="", fStatus="active", sel=null, prevTickets={};
+let fcCase=null, SIT=null, curSit=null, playing=null, S=null, V=null, view="flow", team="", q="", fStatus="active", sel=null, prevTickets={};
 const C={amber:["bg-amber-100","text-amber-800","bg-amber-500"],sky:["bg-sky-100","text-sky-800","bg-sky-500"],violet:["bg-violet-100","text-violet-800","bg-violet-500"],
   emerald:["bg-emerald-100","text-emerald-800","bg-emerald-500"],rose:["bg-rose-100","text-rose-800","bg-rose-500"],
   indigo:["bg-indigo-100","text-indigo-800","bg-indigo-500"],slate:["bg-slate-200","text-slate-800","bg-slate-500"]};
@@ -80,7 +118,7 @@ function render(){
   const st=S.stats, tk=Object.values(S.tickets);
   document.getElementById("clock").textContent=(S.arbio?"Arbio time · ":"")+new Date(S.now).toLocaleString([], {weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
   document.getElementById("ai").innerHTML=S.llm?'<span class="text-emerald-600">● AI agents online</span>':'<span class="text-slate-400">● Rule fallback (no AI key)</span>';
-  const views=[["situations","Situations",S.arbio?"14":""],["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions]];
+  const views=[["flow","AI flow","live"],["situations","Situations",S.arbio?"14":""],["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions]];
   document.getElementById("nav").innerHTML=views.map(([k,l,n])=>`<button onclick="go('${k}')" class="w-full flex items-center px-3 py-2 rounded-md ${view===k?"nav-on":"hover:bg-slate-100"}">${l}<span class="ml-auto text-xs ${view===k?"text-slate-300":"text-slate-400"}">${n||""}</span></button>`).join("");
   document.getElementById("teams").innerHTML=`<button onclick="team='';render()" class="w-full flex px-3 py-1.5 rounded-md ${!team?"bg-slate-100 font-medium":"hover:bg-slate-50"}">All teams<span class="ml-auto text-xs text-slate-400">${st.open_tickets}</span></button>`+
     Object.entries(S.teams).map(([k,t])=>`<button onclick="team='${k}';render()" class="w-full flex items-center gap-2 px-3 py-1.5 rounded-md ${team===k?"bg-slate-100 font-medium":"hover:bg-slate-50"}"><span class="w-2 h-2 rounded-full ${(C[t.color]||C.slate)[2]}"></span>${esc(t.label)}<span class="ml-auto text-xs text-slate-400">${st.by_team[k]||""}</span></button>`).join("");
@@ -89,8 +127,10 @@ function render(){
   document.getElementById("kpis").innerHTML=K.map(([l,v,s,c])=>`<div class="rounded-xl border border-slate-200 px-4 py-3"><div class="text-[11px] uppercase tracking-wide text-slate-400 font-semibold">${l}</div><div class="text-2xl font-semibold mt-0.5 ${c||""}">${v}</div><div class="text-[11px] text-slate-400 h-4">${s}</div></div>`).join("");
   document.getElementById("title").textContent=views.find(x=>x[0]===view)[1]+(team?" · "+S.teams[team].label:"");
   const el=document.getElementById("view");
-  el.innerHTML=view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
+  el.innerHTML=view==="flow"?flowView():view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
   if(view==="tickets"){ const i=document.getElementById("q"); i.value=q; }
+  const fm=document.getElementById("flowMount"); if(fm&&window.FlowViz) FlowViz.mount(fm);
+  if(window.FlowViz) FlowViz.update(S);
   drawer();
   prevTickets=Object.fromEntries(tk.map(t=>[t.id,t.history.length]));
 }
@@ -179,6 +219,7 @@ function situations(){
   if(!s) return `<div class="text-sm text-slate-500 mb-3">Arbio's 14 example situations at <b>Sat 28 Nov, 10:00</b>. Pick one, let FixFlow take over the live conversation, then replay what happens next and watch tickets, routing and guest updates react.</div>`+list;
   const played=window._played||new Set();
   return `<button onclick="curSit=null;render()" class="text-xs text-slate-500 hover:text-slate-800 mb-3">← All situations</button>
+  <div id="flowMount" class="mb-5"></div>
   <div class="bg-white rounded-xl border border-slate-200 p-5">
     <div class="text-[11px] text-slate-400 font-semibold">${s.id}</div><h2 class="text-lg font-semibold">${esc(s.title)}</h2>
     <p class="text-sm text-slate-600 mt-2 leading-relaxed">${esc(s.going_on)}</p>
@@ -207,6 +248,43 @@ function routePanel(c){ const r=c.routing; if(!r||!r.steps) return "";
       return `<li class="flex gap-2 text-[11px]"><span class="w-4 h-4 shrink-0 rounded-full grid place-items-center text-[9px] ${has?"bg-emerald-500 text-white":"bg-slate-200 text-slate-600"}">${has?"✓":i+1}</span>
       <div><b>${esc(s.team_label)}</b> → ${esc(s.person)} <span class="text-slate-400">(${esc(s.why)})</span><div class="text-slate-500">${esc(s.do)} · <i>${esc(s.when)}</i></div></div></li>`}).join("")}</ol>
     ${r.contacts&&r.contacts.length?`<div class="mt-1.5 text-[10px] text-slate-500">Contacts: ${r.contacts.map(x=>`${esc(x.type)}: ${esc(x.name)} ${esc(x.phone||"")}`).join(" · ")}</div>`:""}</div>`; }
+
+function flowView(){
+  const cases=Object.values(S.cases).reverse(); if(!fcCase||!S.cases[fcCase]) fcCase=cases[0]?.id||null;
+  return `<div id="flowMount"></div>
+  <div class="mt-8 grid xl:grid-cols-[minmax(0,1fr)_340px] gap-6">
+    <div><div class="flex items-center gap-3 mb-4"><span class="shrink-0 whitespace-nowrap text-[10px] uppercase tracking-[.2em] font-medium px-3 py-1 rounded-full bg-slate-900 text-emerald-300">Decision flowchart</span>
+      <span class="text-sm text-slate-500">The rules the AI follows. ${fcCase?"Lit path = what happened in "+fcCase:"Start a situation to light up a path."}</span>
+      ${cases.length?`<select onchange="fcCase=this.value;render()" class="ml-auto text-xs border border-slate-200 rounded-full px-3 py-1.5">${cases.map(c=>`<option value="${c.id}" ${c.id===fcCase?"selected":""}>${c.id} · ${esc(c.label)} · ${esc(S.reservations[c.reservation_id]?.guest_name||"")}</option>`).join("")}</select>`:""}</div>
+      ${rulesChart(fcCase&&S.cases[fcCase])}</div>
+    <div class="space-y-4">${cases.length?`<div class="rounded-[1.25rem] bg-white border border-slate-200/60 p-4 shadow-[0_10px_30px_-18px_rgba(15,23,42,.25)]"><div class="text-[10px] uppercase tracking-[.2em] font-medium text-slate-400">Live cases</div>
+      <div class="mt-3 space-y-2">${cases.slice(0,8).map(c=>`<button onclick="fcCase='${c.id}';render()" class="w-full text-left rounded-xl px-3 py-2 ${c.id===fcCase?"bg-emerald-50 ring-1 ring-emerald-400":"hover:bg-slate-50"}">
+        <div class="text-xs font-semibold">${c.id} · ${esc(c.label)}</div><div class="text-[11px] text-slate-500">${esc(S.reservations[c.reservation_id]?.guest_name||"")} · ${c.status.replace("_"," ")} · ${S.verdicts[c.id]?.mode||"–"}</div></button>`).join("")}</div></div>`:""}
+    </div></div>`;
+}
+function rulesChart(c){
+  const v=c&&S.verdicts[c.id], d=c&&c.diagnosis, r=c&&c.routing, tks=c?c.tickets.map(t=>S.tickets[t]).filter(Boolean):[];
+  const watcher=tks.some(t=>t.history.some(h=>h.kind==="watcher"));
+  const step=(n,on,title,body)=>`<div class="fc-step ${on?"on":""}"><span class="n">${n}</span><div class="pl-3"><div class="text-sm font-semibold">${title}</div><div class="text-xs text-slate-500 mt-1 leading-relaxed">${body}</div></div></div><div class="fc-arrow"></div>`;
+  const gate=(mode,cls,label,why)=>`<div class="gate ${v&&v.mode===mode?"on "+cls:""}"><div>${label}</div><div class="text-[11px] font-normal opacity-80 mt-0.5">${why}</div></div>`;
+  return `<div class="fc pl-3">
+  ${step(1,!!c,"Guest message, call frame or outside event arrives","Chat, Gradium voice, Vonage video (Vision agent reads frames), or a timed event: technician call, email, lock battery, new booking.")}
+  ${step(2,!!c,"Concierge understands it and opens a case"+(c?`: <span class="text-emerald-700">${esc(c.label)}</span>`:""),"One case per distinct problem. Reads Arbio records: unit → building → property → city notes, knowledge, equipment status, locks, cleaning & repair plan, ops mailbox, HOW_WE_WORK.")}
+  ${step(3,!!d,"Diagnosis loop"+(d?` · ${d.rounds} round(s)`:""),d?`Top hypothesis: <b>${esc(d.hypotheses[0]?.cause||"?")}</b> (${Math.round((d.hypotheses[0]?.likelihood||0)*100)}%) · ${d.remote_fixable?"fixable remotely":"needs someone on site"}${d.next_test?` · next test: ${esc(d.next_test)}`:""}`:"Hypotheses ranked by likelihood with evidence → the ONE test that separates them (question, video guide, camera, Tavily search) → update. Stops at ≥80% fixed, or not remote-fixable → hand off.")}
+  <div class="fc-step ${v?"on":""}"><span class="n">4</span><div class="pl-3"><div class="text-sm font-semibold">Decision engine: two gates + hard triggers ${v?`· score <span class="font-mono">${v.score}/100</span> → <span class="text-emerald-700">${v.priority}</span>`:""}</div>
+    <div class="text-xs text-slate-500 mt-1">Gate 1: can the AI ground a fix? (${v?(v.can_ground?"yes":"no"):"playbook / guide / evidence"}) · Gate 2: should it act alone? (${v?(v.should_automate?"yes":"no"):"no safety, money, human request, chasing"})</div>
+    <div class="grid sm:grid-cols-4 gap-2 mt-3">
+      ${gate("emergency","red","🚨 Emergency","safety risk → safety instructions, dispatch now")}
+      ${gate("assist","sky","🤝 Assist","asks for a human, money, upset → human approves reply")}
+      ${gate("escalate","amber","🧭 Escalate","no remote fix left / already with a team / chasing")}
+      ${gate("auto","","🤖 Auto","AI keeps solving it remotely")}</div>
+    ${v?`<ul class="mt-2 text-[11px] text-slate-600 list-disc pl-4">${v.reasons.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<div class="mt-2 text-[11px] text-slate-400">Score bands: ≥70 emergency · ≥50 urgent · ≥32 high · ≥15 normal · else low. Signals: severity, safety, vulnerable guest, upset, chasing, SLA risk, repeat issue, next guest within 24h.</div>`}</div></div><div class="fc-arrow"></div>
+  ${step(5,!!r,"Routing loop: Arbio's process, resolved to people on duty",r?r.steps.map(s=>`<span class="inline-block mr-1 mb-1 px-2 py-0.5 rounded-full ${tks.some(t=>t.team===s.team)?"bg-emerald-100 text-emerald-800":"bg-slate-100"}">${esc(s.team_label)} → ${esc(s.person)}</span>`).join(""):"Per case type from HOW_WE_WORK. Person = on duty now → same city → right skill → lowest load. Owner and building-management contacts attached.")}
+  ${step(6,tks.length>0,"Tickets created and kept current"+(tks.length?` · ${tks.length}`:""),tks.length?tks.map(t=>`${t.id} ${esc(S.teams[t.team]?.label||t.team)} → ${esc(t.assignee||"")} (${t.priority}, ${t.status.replace("_"," ")})`).join(" · "):"Scope: this stay / apartment / building. Duplicate reports are linked. Deadline is pulled before the next arrival. Outside events update tickets.")}
+  ${step(7,watcher,"Watcher loop","Overdue → priority up + re-route to whoever is on duty · shift ends → hand over · emergencies → guest update every 30 min · decision waiting 60 min → Property Management lead · conflict scan (double bookings).")}
+  <div class="fc-step ${c&&c.status==="resolved"?"on":""}"><span class="n">8</span><div class="pl-3"><div class="text-sm font-semibold">Done only when the fix is confirmed AND the guest is told</div><div class="text-xs text-slate-500 mt-1">Arbio rule. A refund alone never closes a case. Guest hears only what they need, no promises nobody confirmed.</div></div></div>
+  </div>`;
+}
 
 function drawer(){
   const d=document.getElementById("drawer"); const t=sel&&S.tickets[sel];
