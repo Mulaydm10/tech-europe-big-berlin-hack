@@ -203,7 +203,7 @@ def _ask(system: str, user: str, max_tokens: int = 300, image_jpeg: bytes | None
         if image_jpeg:
             parts.append(types.Part.from_bytes(data=image_jpeg, mime_type="image/jpeg"))
         resp = generate([types.Content(role="user", parts=parts)],
-                        types.GenerateContentConfig(system_instruction=system, max_output_tokens=max_tokens + 512, temperature=0.3)  # Gemini 4 thinks first: leave room,
+                        types.GenerateContentConfig(system_instruction=system, max_output_tokens=max_tokens + 512, temperature=0.3),  # Gemini 4 thinks first: leave room
                         tier="fast")
         return (resp.text or "").strip() or None
     except Exception:  # noqa: BLE001  network, quota, bad key: fall back
