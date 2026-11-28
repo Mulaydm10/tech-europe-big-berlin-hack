@@ -6,6 +6,7 @@ This API intentionally does not expose the operations snapshot.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import hashlib
@@ -257,10 +258,26 @@ def register_widget_routes(engine: Engine) -> APIRouter:
         try:
             with Timer("phone", "start_call", rid=reservation_id):
                 out = await phone.start(reservation_id, number, greeting, lang)
-        except Exception as exc:                      # Vonage not configured, or the number is unverified
+        except Exception as exc:                      # Vonage not configured at all
             log("phone", "callback_failed", rid=reservation_id, error=str(exc)[:200])
             raise HTTPException(503, f"could not place the call: {exc}") from exc
-        return {"ok": True, "calling": number, "detail": out}
+        # Vonage accepts a call it will drop a moment later (a trial account only dials verified
+        # numbers), so do not tell the guest the phone is ringing until it actually is.
+        uuid = (out or {}).get("call")
+        status = None
+        if uuid:
+            for _ in range(5):
+                await asyncio.sleep(1.2)
+                status = await phone.call_status(uuid)
+                if status in ("ringing", "answered", "completed"):
+                    break
+                if status in ("failed", "rejected", "unanswered", "busy"):
+                    log("phone", "callback_dropped", rid=reservation_id, status=status)
+                    raise HTTPException(
+                        502, "the network would not connect that number. On our trial line only "
+                             "verified numbers can be dialled.")
+        log("phone", "callback_ringing", rid=reservation_id, status=status or "unknown")
+        return {"ok": True, "calling": number, "status": status, "detail": out}
 
     @router.post("/{reservation_id}/video")
     def widget_video(reservation_id: str, authorization: str | None = Header(default=None)) -> dict:

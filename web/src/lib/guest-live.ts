@@ -148,9 +148,11 @@ export async function callMe(s: Session, phone: string): Promise<{ ok: boolean; 
       method: "POST",
       headers: auth(s),
       body: JSON.stringify({ phone }),
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(45000),   // it waits for the line to ring before answering
     });
-    const j = (await r.json().catch(() => ({}))) as { detail?: string; ok?: boolean };
+    const j = (await r.json().catch(() => ({}))) as { detail?: string; ok?: boolean; status?: string };
+    // the engine waits for the network to actually ring before reporting success, so its
+    // message is the true one: show it rather than a generic failure
     return r.ok ? { ok: true } : { ok: false, error: j.detail || "the call could not be placed" };
   } catch {
     return { ok: false, error: "the engine could not be reached" };

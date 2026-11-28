@@ -318,9 +318,12 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
   async function requestCall() {
     if (!session) return;
     setBusy(true);
+    setNote("Dialling…");
+    trace(session, "call_requested");
     const r = await callMe(session, phone);
     setBusy(false);
-    setNote(r.ok ? "Calling you now — pick up and talk to Mia." : `Not called: ${r.error}`);
+    trace(session, r.ok ? "call_ringing" : "call_failed");
+    setNote(r.ok ? "Your phone is ringing — pick up and talk to Mia." : r.error || "The call did not go through.");
     if (r.ok) setPanel("none");
   }
 

@@ -131,3 +131,16 @@ def transfer(uuid: str, ncco: list[dict]) -> int:
     r = httpx.put(f"https://api.nexmo.com/v1/calls/{uuid}", timeout=15, headers={"Authorization": "Bearer " + _jwt()},
                   json={"action": "transfer", "destination": {"type": "ncco", "ncco": ncco}})
     return r.status_code
+
+
+async def call_status(uuid: str) -> str | None:
+    """What Vonage made of a call we started. A trial account accepts a call to an unverified number
+    and fails it a second later, so 'started' is not the same as 'ringing'."""
+    import httpx
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            r = await client.get(f"https://api.nexmo.com/v1/calls/{uuid}",
+                                 headers={"Authorization": f"Bearer {_jwt()}"})
+        return r.json().get("status") if r.status_code == 200 else None
+    except Exception:  # noqa: BLE001
+        return None
