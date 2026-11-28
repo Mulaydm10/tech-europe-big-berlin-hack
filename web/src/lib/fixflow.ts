@@ -45,11 +45,18 @@ export type Rulebook = {
 };
 
 export async function getRulebook(): Promise<Rulebook | null> {
-  try {
-    const r = await fetch(`${FIXFLOW_API}/api/rulebook`, { cache: "no-store" });
-    if (!r.ok) return null;
-    return (await r.json()) as Rulebook;
-  } catch {
-    return null; // the engine is not reachable from this deployment
+  // /public/rulebook is the read-only mirror: it is the only path exposed beyond the tailnet, so a
+  // deployed site can show the live rulebook while the edit and amend endpoints stay private.
+  for (const path of ["/public/rulebook", "/api/rulebook"]) {
+    try {
+      const r = await fetch(`${FIXFLOW_API}${path}`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      });
+      if (r.ok) return (await r.json()) as Rulebook;
+    } catch {
+      // try the next path
+    }
   }
+  return null; // the engine is not reachable from this deployment
 }

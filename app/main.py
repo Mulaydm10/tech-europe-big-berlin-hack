@@ -461,6 +461,21 @@ def rulebook():
     return {"teams": autonomy.cards(), "capabilities": autonomy.CAPABILITIES, "ledger": ledger.view()}
 
 
+@app.get("/public/rulebook")
+def public_rulebook():
+    """Read-only mirror of the rulebook for the deployed site. Only this path is exposed on the public
+    funnel: the edit, amend and reset endpoints stay on the tailnet so the live demo cannot be changed
+    from outside."""
+    return {"teams": autonomy.cards(), "capabilities": autonomy.CAPABILITIES, "ledger": ledger.view(),
+            "read_only": True}
+
+
+@app.get("/public/health")
+def public_health():
+    return {"ok": True, "now": engine.now().isoformat(), "cases": len(engine.cases),
+            "tickets": len(engine.tickets)}
+
+
 class CardEdit(BaseModel):
     by: str = "ops"
     may: list[str] | None = None

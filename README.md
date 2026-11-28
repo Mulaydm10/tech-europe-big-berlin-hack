@@ -78,3 +78,21 @@ scratch/      throwaway, gitignored
 
 ## License
 MIT, see [`LICENSE`](LICENSE).
+
+## Deploying the site
+
+The Next.js site in `web/` deploys to Vercel. Two settings:
+
+- **Root directory:** `web`
+- **Environment variable:** `NEXT_PUBLIC_FIXFLOW_API` = the FixFlow engines public URL
+## Deploying the site
+
+The Next.js site in `web/` deploys to Vercel. Two settings:
+
+- **Root directory:** `web`
+- **Environment variable:** `NEXT_PUBLIC_FIXFLOW_API` = the FixFlow engine's public URL
+
+The engine itself (multi-agent AI, Playbook Ledger, phone and video) runs beside the Arbio data, not
+on Vercel. The deployed site reads it at `/public/rulebook`, a read-only mirror; the edit, amend and
+reset endpoints are never exposed beyond the private tailnet, so the live rulebook cannot be changed
+from outside. With no engine reachable, `/rulebook` says so and the rest of the site works on its own.
