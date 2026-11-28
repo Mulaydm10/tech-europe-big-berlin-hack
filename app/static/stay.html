@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Dein Aufenthalt · Arbio</title>
+  <title>Your stay · Arbio</title>
   <style>
     :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#183029;background:#f6f8f4}*{box-sizing:border-box}body{margin:0}a{color:inherit;text-decoration:none}
     .nav{height:78px;background:#fff;border-bottom:1px solid #e5eae4;display:flex;align-items:center;justify-content:space-between;padding:0 max(5vw,24px)}.brand{font-family:Georgia,serif;font-size:31px;font-weight:700;letter-spacing:-.07em;color:#155b48}.navlinks{display:flex;gap:32px;font-size:13px;font-weight:600;color:#53675b}.navlinks a:first-child{color:#155b48}
@@ -13,10 +13,10 @@
   </style>
 </head>
 <body>
-  <nav class="nav"><a class="brand" href="#">arbio.</a><div class="navlinks"><a href="#aufenthalt">Mein Aufenthalt</a><a href="#infos">Informationen</a><a href="#hilfe">Hilfe</a></div></nav>
-  <header class="hero"><div class="hero-inner"><div class="kicker">Willkommen bei Arbio</div><h1>Fühl dich wie zu Hause.</h1><p>Alles Wichtige für deinen Aufenthalt an einem Ort. Wenn etwas nicht stimmt, erreichst du uns über „Problem melden“ rechts unten.</p></div></header>
-  <main id="aufenthalt"><section class="stay card"><div class="stay-info"><div class="label">Deine Unterkunft</div><h2 id="unit">Dein Apartment</h2><p id="greeting">Schön, dass du da bist. Wir wünschen dir einen angenehmen Aufenthalt.</p><div class="facts"><div><div class="label">Anreise</div><strong id="arrival">–</strong></div><div><div class="label">Abreise</div><strong id="departure">–</strong></div><div><div class="label">Buchung</div><strong id="booking">–</strong></div></div></div><div class="photo" aria-label="Illustration der Unterkunft" role="img"></div></section>
-    <div class="below"><section class="section card" id="infos"><div class="label">Gut zu wissen</div><h3>Alles für einen entspannten Aufenthalt</h3><p>Hier findest du die wichtigsten Informationen zu deiner Unterkunft. Unser digitaler Concierge hilft dir bei Fragen und Problemen direkt weiter.</p><div class="list"><div><span class="icon">⌂</span> Informationen zur Unterkunft</div><div><span class="icon">⌁</span> WLAN und Ausstattung</div><div><span class="icon">✳</span> Schnelle Hilfe rund um die Uhr</div></div></section><section class="section card" id="hilfe"><div class="label">Wir sind für dich da</div><h3>Etwas stimmt nicht?</h3><p>Ob WLAN, Heizung oder Zugang: Melde das Problem direkt hier. Der Concierge prüft dein Anliegen und leitet es bei Bedarf an das Team weiter.</p><div class="helpbox"><strong>Sofort Hilfe erhalten</strong><p>Beschreibe kurz, was passiert ist.</p><button type="button" onclick="window.FixFlowWidget?.open()">Problem melden →</button></div></section></div><div class="note">Vorschauseite für das FixFlow Meldungs-Widget · Synthetische Buchungsdaten</div></main>
+  <nav class="nav"><a class="brand" href="#">arbio.</a><div class="navlinks"><a href="#aufenthalt">My stay</a><a href="#infos">Information</a><a href="#hilfe">Help</a></div></nav>
+  <header class="hero"><div class="hero-inner"><div class="kicker">Welcome to Arbio</div><h1>Make yourself at home.</h1><p>Everything for your stay in one place. If something isn't right, reach us any time via “Report a problem” in the bottom right.</p></div></header>
+  <main id="aufenthalt"><section class="stay card"><div class="stay-info"><div class="label">Your apartment</div><h2 id="unit">Your apartment</h2><p id="greeting">Great to have you here. We hope you enjoy your stay.</p><div class="facts"><div><div class="label">Arrival</div><strong id="arrival">–</strong></div><div><div class="label">Departure</div><strong id="departure">–</strong></div><div><div class="label">Booking</div><strong id="booking">–</strong></div></div></div><div class="photo" aria-label="Illustration of the apartment" role="img"></div></section>
+    <div class="below"><section class="section card" id="infos"><div class="label">Good to know</div><h3>Everything for a relaxed stay</h3><p>Here you'll find the key information about your apartment. Our digital concierge helps with any question or problem right away.</p><div class="list"><div><span class="icon">⌂</span> Apartment information</div><div><span class="icon">⌁</span> Wifi and amenities</div><div><span class="icon">✳</span> Fast help around the clock</div></div></section><section class="section card" id="hilfe"><div class="label">We're here for you</div><h3>Something not right?</h3><p>Wifi, heating or access: report it right here. The concierge looks into it and passes it to the team if needed.</p><div class="helpbox"><strong>Get help now</strong><p>Briefly describe what happened.</p><button type="button" onclick="window.FixFlowWidget?.open()">Report a problem →</button></div></section></div><div class="note">Preview page for the FixFlow issue-report widget · Synthetische Buchungsdaten</div></main>
   <script src="/static/report-widget.js" defer></script>
   <script>
     fetch('/api/state').then(r=>r.json()).then(state=>{
@@ -24,9 +24,9 @@
       const all=Object.values(state.reservations||{}), now=Date.now();
       const reservation=(id&&state.reservations[id])||all.find(r=>Date.parse(r.check_in)<=now&&now<Date.parse(r.check_out))||all[0];
       if(!reservation)return;
-      document.getElementById('unit').textContent=reservation.unit_name||'Dein Apartment';
-      document.getElementById('greeting').textContent=`Hallo ${reservation.guest_name?.split(' ')[0]||''}, schön, dass du da bist. Wir wünschen dir einen angenehmen Aufenthalt.`;
-      const fmt=value=>new Date(value).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'});
+      document.getElementById('unit').textContent=reservation.unit_name||'Your apartment';
+      document.getElementById('greeting').textContent=`Hi ${reservation.guest_name?.split(' ')[0]||''}, great to have you here. We hope you enjoy your stay.`;
+      const fmt=value=>new Date(value).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
       document.getElementById('arrival').textContent=fmt(reservation.check_in);
       document.getElementById('departure').textContent=fmt(reservation.check_out);
       document.getElementById('booking').textContent=reservation.id;

@@ -10,7 +10,7 @@
   let open = false;
   let busy = false;
   let lastSignature = "";
-  const examples = ["Das WLAN funktioniert nicht", "Die Heizung ist aus", "Ich habe kein warmes Wasser", "Ich komme nicht in die Wohnung"];
+  const examples = ["The wifi isn't working", "The heating is off", "There is no hot water", "I can't get into the apartment"];
 
   const host = document.createElement("div");
   host.id = "fixflow-widget";
@@ -40,16 +40,16 @@
       @media(max-width:480px){.launcher{right:16px;bottom:16px}.panel{right:8px;bottom:76px;width:calc(100vw - 16px);height:min(650px,calc(100dvh - 92px));border-radius:18px}}
       @media(prefers-reduced-motion:reduce){.panel.open{animation:none}.launcher{transition:none}}
     </style>
-    <button class="launcher" type="button" aria-controls="fixflow-panel" aria-expanded="false" aria-label="Problem melden und Hilfe öffnen">
+    <button class="launcher" type="button" aria-controls="fixflow-panel" aria-expanded="false" aria-label="Report a problem and open help">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-2.5 2v-6.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h8M8 14h5"/></svg>
-      <span>Problem melden</span>
+      <span>Report a problem</span>
     </button>
-    <section class="panel" id="fixflow-panel" role="dialog" aria-label="Problem melden" aria-modal="false">
-      <header class="head"><div class="brand" aria-hidden="true">✳</div><div class="headcopy"><h2>Wie können wir helfen?</h2><p>Der digitale Concierge hilft sofort und leitet bei Bedarf weiter.</p></div><button class="close" type="button" aria-label="Fenster schließen">×</button></header>
-      <div class="body"><div class="intro"><div class="eyebrow">Dein Aufenthalt</div><strong>Beschreibe uns dein Anliegen</strong><p>Du kannst direkt schreiben oder ein häufiges Problem auswählen.</p><div class="examples"></div></div><div class="messages" aria-live="polite"></div></div>
+    <section class="panel" id="fixflow-panel" role="dialog" aria-label="Report a problem" aria-modal="false">
+      <header class="head"><div class="brand" aria-hidden="true">✳</div><div class="headcopy"><h2>How can we help?</h2><p>Our digital concierge helps right away and passes it on to the team if needed.</p></div><button class="close" type="button" aria-label="Close window">×</button></header>
+      <div class="body"><div class="intro"><div class="eyebrow">Your stay</div><strong>Tell us what's going on</strong><p>Write to us directly or pick a common problem.</p><div class="examples"></div></div><div class="messages" aria-live="polite"></div></div>
       <div class="status" role="status"></div>
-      <form class="compose"><input type="text" maxlength="2000" autocomplete="off" aria-label="Deine Nachricht" placeholder="Was ist passiert?" required><button class="send" type="submit" aria-label="Nachricht senden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 18-8L3 4l2 7 9 1-9 1-2 7Z"/></svg></button></form>
-      <div class="foot">FixFlow · Gästeservice</div>
+      <form class="compose"><input type="text" maxlength="2000" autocomplete="off" aria-label="Your message" placeholder="What happened?" required><button class="send" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 18-8L3 4l2 7 9 1-9 1-2 7Z"/></svg></button></form>
+      <div class="foot">FixFlow · Guest service</div>
     </section>`;
   document.body.appendChild(host);
   const $ = selector => root.querySelector(selector);
@@ -75,7 +75,7 @@
       const bubble = document.createElement("div"); bubble.className = "bubble";
       bubble.textContent = String(message.text || "").replace(/\n\[CAMERA\][^\n]*/g, "");
       const meta = document.createElement("div"); meta.className = "meta";
-      meta.textContent = message.from === "guest" ? "Du" : "Concierge";
+      meta.textContent = message.from === "guest" ? "You" : "Concierge";
       row.append(bubble, meta); messages.append(row);
     }
     body.scrollTop = body.scrollHeight;
@@ -86,21 +86,21 @@
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const payload = await response.json();
       if (!payload.unchanged) { state = payload; version = payload.version; render(); }
-      if (!reservationId) setStatus("Kein Aufenthalt gefunden.", true);
+      if (!reservationId) setStatus("No stay found.", true);
       else if (!busy) setStatus("");
-    } catch { setStatus("Verbindung nicht verfügbar. Bitte versuche es erneut.", true); }
+    } catch { setStatus("Connection unavailable. Please try again.", true); }
   };
   const send = async text => {
     text = text.trim(); if (!text || busy) return;
     if (!reservationId) { await load(); if (!reservationId) return; }
-    busy = true; sendButton.disabled = true; setStatus("Concierge antwortet …");
+    busy = true; sendButton.disabled = true; setStatus("Concierge is replying …");
     try {
       const response = await fetch(`${apiBase}/api/message`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reservation_id:reservationId,text,channel:"chat"})});
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       input.value = "";
       version = null;
       await load();
-    } catch { setStatus("Nachricht konnte nicht gesendet werden. Bitte erneut versuchen.", true); }
+    } catch { setStatus("Message could not be sent. Please try again.", true); }
     finally { busy = false; sendButton.disabled = false; if (!status.classList.contains("error")) setStatus(""); }
   };
   for (const label of examples) {
@@ -109,7 +109,7 @@
   }
   const setOpen = value => {
     open = value; panel.classList.toggle("open", open); launcher.setAttribute("aria-expanded", String(open));
-    launcher.querySelector("span").textContent = open ? "Hilfe schließen" : "Problem melden";
+    launcher.querySelector("span").textContent = open ? "Close help" : "Report a problem";
     if (open) { load(); input.focus(); } else launcher.focus();
   };
   launcher.addEventListener("click", () => setOpen(!open));
