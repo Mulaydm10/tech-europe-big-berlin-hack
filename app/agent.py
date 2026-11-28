@@ -216,8 +216,7 @@ class Agents:
             if p.exists():
                 how = "\n\nARBIO HOW WE WORK (their real processes; follow them, they can be incomplete or disagree):\n" + p.read_text()
         return (prompt + how + "\n\nPLAYBOOK + GUIDE LIBRARY (team knowledge):\n"
-                + yaml.safe_dump(self.e.playbook_for_agent(), sort_keys=False)
-                + "\nLIVE CONTEXT:\n" + self.context(rid))
+                + yaml.safe_dump(self.e.playbook_for_agent(), sort_keys=False))
 
     def _seed(self, chat: llm.ToolChat, rid: str) -> None:
         """Replay the recent conversation: guest = user turns, our messages = model turns."""
@@ -254,7 +253,7 @@ class Agents:
     # ---------------------------------------------------------------- concierge
     def concierge(self, rid: str, ops_update: str | None = None) -> bool:
         self.replied = False
-        chat = llm.ToolChat(self._system(CONCIERGE_SYSTEM, rid), CONCIERGE_TOOLS, tier="fast")
+        chat = llm.ToolChat(self._system(CONCIERGE_SYSTEM, rid), CONCIERGE_TOOLS, tier="fast", context=self.context(rid))
         self._seed(chat, rid)
         if ops_update:
             chat.add_user("[OPS UPDATE - not from the guest, the guest has not seen this] " + ops_update +
@@ -362,7 +361,7 @@ class Agents:
     def dispatch(self, rid: str, case, handoff: dict) -> dict:
         self.guest_summary = None
         brief = json.dumps({"case_id": case.id, "case_type": case.type, **handoff}, ensure_ascii=False)
-        chat = llm.ToolChat(self._system(DISPATCH_SYSTEM, rid), DISPATCH_TOOLS, tier="smart")
+        chat = llm.ToolChat(self._system(DISPATCH_SYSTEM, rid), DISPATCH_TOOLS, tier="smart", context=self.context(rid))
         chat.add_user("HAND-OFF FROM CONCIERGE:\n" + brief)
         self._loop(rid, "dispatcher", chat, self._dispatch_tool)
         tickets = [{"id": t, "team": self.e.tickets[t].team, "due": _iso(self.e.tickets[t].due)} for t in case.tickets

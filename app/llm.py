@@ -10,6 +10,7 @@ import os
 from dataclasses import dataclass, field
 
 _client = None
+CACHING = os.environ.get("FIXFLOW_CONTEXT_CACHE", "1") != "0"
 
 
 # Two tiers. FAST answers the guest (chat, phone, vision, copilot, helpers): low latency matters most.
@@ -45,14 +46,22 @@ def active_model() -> str | None:
     return _last
 
 
+OVERRIDE: dict[str, str] = {}  # runtime model switch per tier (set from /api/models)
+
+
 def generate(contents, config, tier: str = "smart"):
-    """generate_content across the tier's model chain: a busy or slow model never blocks the demo."""
+    """generate_content across the tier's model chain: a busy or slow model never blocks the demo.
+    `config` may be a callable(model) -> (contents, config) so each model can use its own context cache."""
     import time
     global _last
     last = None
-    for m in _chain(tier):
+    chain = _chain(tier)
+    if OVERRIDE.get(tier):
+        chain = [OVERRIDE[tier]] + [m for m in chain if m != OVERRIDE[tier]]
+    for m in chain:
         try:
-            resp = _get().models.generate_content(model=m, contents=contents, config=config)
+            c, cfg = config(m) if callable(config) else (contents, config)
+            resp = _get().models.generate_content(model=m, contents=c, config=cfg)
             _sticky[tier] = (m, time.time() + 90)
             _last = m
             return resp
@@ -79,6 +88,43 @@ def _get():
 
 
 # ---------------------------------------------------------------- tool-calling chat
+# ---------------------------------------------------------------- Gemini context caching
+_caches: dict[tuple[str, str], tuple[str | None, float]] = {}  # (model, static hash) -> (cache name or None, expires)
+CACHE_TTL = 3600
+cache_stats = {"hits": 0, "created": 0, "unavailable": 0, "mode": "explicit"}
+
+
+def cached_prefix(model_name: str, static_system: str, tools: list[dict]) -> str | None:
+    """Return a Gemini cache name holding the static system prompt + tool declarations, or None if caching
+    isn't possible for this model (too small, unsupported, error). Never raises."""
+    import hashlib
+    import time
+    key = (model_name, hashlib.sha256((static_system + repr([t["name"] for t in tools])).encode()).hexdigest()[:16])
+    hit = _caches.get(key)
+    if hit and time.time() < hit[1]:
+        if hit[0]:
+            cache_stats["hits"] += 1
+        return hit[0]
+    try:
+        from google.genai import types
+        decls = [types.FunctionDeclaration(name=t["name"], description=t["description"],
+                                           parameters_json_schema=t["input_schema"]) for t in tools]
+        c = _get().caches.create(model=model_name, config=types.CreateCachedContentConfig(
+            display_name="fixflow-" + key[1], system_instruction=static_system,
+            tools=[types.Tool(function_declarations=decls)], ttl=f"{CACHE_TTL}s"))
+        _caches[key] = (c.name, time.time() + CACHE_TTL - 120)
+        cache_stats["created"] += 1
+        return c.name
+    except Exception as ex:  # noqa: BLE001  e.g. below the minimum token count or model without caching
+        global CACHING
+        _caches[key] = (None, time.time() + 600)
+        cache_stats["unavailable"] += 1
+        if "404" in str(ex) or "Not Found" in str(ex):
+            CACHING = False  # caching API not enabled for this project: stop trying, rely on implicit prefix caching
+            cache_stats["mode"] = "implicit (explicit API not available on this project)"
+        return None
+
+
 @dataclass
 class Call:
     id: str
@@ -100,6 +146,7 @@ class ToolChat:
     tools: list[dict]           # [{"name","description","input_schema"}]
     history: list = field(default_factory=list)
     tier: str = "smart"
+    context: str = ""          # dynamic part (live context); `system` is the static, cacheable part
 
     def add_user(self, text: str, image_jpeg: bytes | None = None) -> None:
         from google.genai import types
@@ -116,13 +163,19 @@ class ToolChat:
         from google.genai import types
         decls = [types.FunctionDeclaration(name=t["name"], description=t["description"],
                                            parameters_json_schema=t["input_schema"]) for t in self.tools]
-        resp = generate(
-            self.history,
-            types.GenerateContentConfig(
+        ctx_msg = [types.Content(role="user", parts=[types.Part.from_text(text="LIVE CONTEXT (now):\n" + self.context)])] if self.context else []
+        auto = types.AutomaticFunctionCallingConfig(disable=True)
+
+        def build(model_name):
+            name = cached_prefix(model_name, self.system, self.tools) if CACHING else None
+            if name:  # static prompt + tools come from the cache; only live context + conversation are sent
+                return ctx_msg + self.history, types.GenerateContentConfig(cached_content=name, temperature=0.3,
+                                                                          automatic_function_calling=auto)
+            # identical static prefix every call (system + tools) -> Gemini's implicit prefix caching can apply
+            return ctx_msg + self.history, types.GenerateContentConfig(
                 system_instruction=self.system, temperature=0.3,
-                tools=[types.Tool(function_declarations=decls)],
-                automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True)),
-            tier=self.tier)
+                tools=[types.Tool(function_declarations=decls)], automatic_function_calling=auto)
+        resp = generate(None, build, tier=self.tier)
         content = resp.candidates[0].content
         self.history.append(content)
         calls, text = [], []

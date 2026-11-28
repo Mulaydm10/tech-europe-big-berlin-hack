@@ -14,6 +14,14 @@
     <button onclick="check()" id="checkBtn" class="ml-auto px-4 py-2 rounded-full bg-zinc-900 text-white text-sm"><i class="ph ph-arrows-clockwise"></i> Run all checks</button></div>
 
   <div id="checks" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6"></div>
+  <div class="card p-4 mb-6 flex flex-wrap items-center gap-3 text-sm">
+    <i class="ph ph-sliders-horizontal text-lg text-zinc-600"></i><span class="font-medium">Models</span>
+    <label class="text-xs text-zinc-500">Conversation (fast)
+      <select id="mFast" class="ml-1 border border-zinc-300 rounded-full px-2 py-1 text-xs"></select></label>
+    <label class="text-xs text-zinc-500">Dispatcher (smart)
+      <select id="mSmart" class="ml-1 border border-zinc-300 rounded-full px-2 py-1 text-xs"></select></label>
+    <button onclick="setModels()" class="px-3 py-1.5 rounded-full bg-zinc-900 text-white text-xs">Apply</button>
+    <span id="mInfo" class="text-[11px] text-zinc-500 mono ml-auto"></span></div>
 
   <div class="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-4">
     <section class="card flex flex-col h-[560px]">
@@ -82,5 +90,12 @@ async function vonageCall(){ const o=document.getElementById("vonageOut");
   s.on("streamCreated",ev=>{ o.textContent="Ops joined ✓"; s.subscribe(ev.stream,"pub",{insertMode:"append",width:"100%",height:"100%"}); });
   s.connect(token,err=>{ if(err){o.textContent="connect failed: "+err.message;return;} const p=OT.initPublisher("pub",{insertMode:"append",width:"100%",height:"100%"},e=>{ if(e) o.textContent="camera: "+e.message; });
     s.publish(p,e=>o.textContent=e?"publish failed: "+e.message:"Connected ✓ publishing. Join from /ops to test both sides."); }); }
-load(); check(); setInterval(load,3000);
+const ALL=["gemini-4-hydrogen","gemini-4-neon","gemini-4-argon","gemini-4-carbon","gemini-3.8-flash","gemini-3.5-flash-lite"];
+async function models(){ const d=await (await fetch("/api/models")).json();
+  for(const [id,tier] of [["mFast","fast"],["mSmart","smart"]]){ const cur=d.override[tier]||d.tiers[tier][0];
+    document.getElementById(id).innerHTML=ALL.map(m=>`<option ${m===cur?"selected":""}>${m}</option>`).join(""); }
+  document.getElementById("mInfo").textContent=`last used: ${d.active||"–"} · cache ${d.cache.enabled?"on":"off"}: ${d.cache.created} created, ${d.cache.hits} hits`; }
+async function setModels(){ await fetch("/api/models",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({fast:document.getElementById("mFast").value,smart:document.getElementById("mSmart").value})}); models(); }
+load(); check(); models(); setInterval(()=>{load();models();},3000);
 </script></body></html>

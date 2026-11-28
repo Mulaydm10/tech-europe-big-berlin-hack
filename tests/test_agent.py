@@ -23,7 +23,7 @@ class FakeChats:
             def add_model_text(self, text): self.history.append(("model", text))
             def add_results(self, results): self.history.append(("tool", results))
             def step(self):
-                outer.seen.append(self.system)
+                outer.seen.append(self.system + "\n" + self.context)
                 calls = outer.script.pop(0) if outer.script else []
                 return llm.Turn(text="", calls=calls)
         self.Chat = Chat

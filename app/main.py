@@ -166,6 +166,34 @@ async def phone_input(token: str, request: Request):
     return await phone.hold_ncco(lang)
 
 
+class ModelSwitch(BaseModel):
+    fast: str | None = None   # conversation model (Concierge, phone, vision, copilot)
+    smart: str | None = None  # Dispatcher model
+
+
+@app.get("/api/models")
+def models_get():
+    from . import llm
+    return {"tiers": llm.TIERS, "override": llm.OVERRIDE, "active": llm.active_model(),
+            "cache": {"enabled": llm.CACHING, **llm.cache_stats}}
+
+
+@app.post("/api/models")
+def models_set(s: ModelSwitch):
+    from . import llm
+    for tier in ("fast", "smart"):
+        v = getattr(s, tier)
+        if v is None:
+            continue
+        if v and not re.fullmatch(r"[a-z0-9.\-]{3,60}", v):
+            raise HTTPException(400, "bad model name")
+        if v:
+            llm.OVERRIDE[tier] = v
+        else:
+            llm.OVERRIDE.pop(tier, None)
+    return models_get()
+
+
 @app.get("/test")
 def test_page():
     return FileResponse(STATIC / "test.html")
