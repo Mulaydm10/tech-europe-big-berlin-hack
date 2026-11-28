@@ -46,15 +46,21 @@ class Verdict:
         return asdict(self)
 
 
+_gem_cache: dict[str, dict] = {}
+
+
 def _gemini_yes_no(name: str, text: str) -> bool | None:
-    """Fallback when OpenJev is unsure: one short Gemini yes/no on the same question."""
+    """Fallback when OpenJev is unsure/paused: ONE Gemini call answers all signals for a message (cached)."""
     from . import decider, llm
     if not llm.enabled():
         return None
-    out = llm._ask("Answer only yes or no.", decider.SIGNALS[name] + "\n\nGuest message: " + text, 5)
-    if not out:
-        return None
-    return out.strip().lower().startswith("y")
+    if text not in _gem_cache:
+        qs = "\n".join(f"{k}: {v}" for k, v in decider.SIGNALS.items())
+        out = llm._ask('Answer each question with yes or no. Reply as JSON like {"safety": "no", ...} only.',
+                       qs + "\n\nGuest message: " + text, 60)
+        _gem_cache[text] = llm._json(out) or {}
+    v = _gem_cache[text].get(name)
+    return None if v is None else str(v).strip().lower().startswith("y")
 
 
 def assess(engine, case, latest_text: str, now: datetime, wait: float | None = None) -> Verdict:

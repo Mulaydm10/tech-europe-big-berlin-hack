@@ -362,10 +362,39 @@ class Agents:
             c.status = "escalated"
             c.priority = a["urgency"] if PRIORITIES.index(a["urgency"]) > PRIORITIES.index(c.priority) else c.priority
             c.log(("Update to dispatch: " + a["event"]) if a.get("event") else f"Handed to Dispatcher: {a['summary']}")
-            return self.fast_dispatch(rid, c, a) or self.dispatch(rid, c, a)  # OpenJev first, Gemini fallback
+            fast = self.fast_dispatch(rid, c, a)  # OpenJev first, Gemini fallback
+            if fast:
+                return fast
+            if e.channel.get(rid) in ("voice", "phone", "video"):
+                # live call: don't make the guest wait for routing; announce the outcome when it's done
+                import threading
+
+                def bg():
+                    out = self.dispatch(rid, c, a)
+                    if out.get("arranged"):
+                        e._say(rid, "host", out["arranged"], {"tag": "update", "by": "dispatcher"})
+                threading.Thread(target=bg, daemon=True).start()
+                return {"ok": True, "arranged": "The right team is being arranged right now; I'll tell the guest "
+                                                "what was arranged in a moment.", "pending": True}
+            return self.dispatch(rid, c, a)
         raise ValueError(f"unknown tool {name}")
 
     # ---------------------------------------------------------------- dispatcher
+    def after_call_review(self, rid: str) -> dict:
+        """After a live call: the smart model (Argon) re-checks routing and tickets that were decided fast."""
+        e = self.e
+        cases = [c for c in e.cases.values() if c.reservation_id == rid and c.status == "escalated"]
+        if not cases:
+            return {"ok": True, "reviewed": 0}
+        e.channel[rid] = "chat"
+        out = self.dispatch(rid, cases[-1], {"case_id": cases[-1].id, "summary": "after-call review",
+                                             "tried": "live call", "urgency": cases[-1].priority,
+                                             "event": "The live call has ended. Re-check the routing and tickets "
+                                                      "with everything that was said; fix owners, priority and "
+                                                      "deadlines if needed. Do not duplicate tickets."})
+        self._act(rid, "dispatcher", "after_call_review", {"case": cases[-1].id}, {"ok": True})
+        return {"ok": True, "reviewed": 1, "arranged": out.get("arranged")}
+
     def fast_dispatch(self, rid: str, case, handoff: dict) -> dict | None:
         """OpenJev routing: owning team decided by OpenJev, people by the deterministic routing loop.
         Returns None (-> Gemini Dispatcher) when OpenJev is unavailable, unsure, or this is an update to a case."""
@@ -403,9 +432,11 @@ class Agents:
         return {"ok": True, "arranged": summary, "open_tickets": tickets, "routed_by": "openjev"}
 
     def dispatch(self, rid: str, case, handoff: dict) -> dict:
+        from . import decider  # during live calls everything runs on the fast tier; Argon reviews after the call
         self.guest_summary = None
         brief = json.dumps({"case_id": case.id, "case_type": case.type, **handoff}, ensure_ascii=False)
-        chat = llm.ToolChat(self._system(DISPATCH_SYSTEM, rid), DISPATCH_TOOLS, tier="smart", context=self.context(rid))
+        tier = "fast" if self.e.channel.get(rid) in ("voice", "video", "phone") or decider.paused() else "smart"
+        chat = llm.ToolChat(self._system(DISPATCH_SYSTEM, rid), DISPATCH_TOOLS, tier=tier, context=self.context(rid))
         chat.add_user("HAND-OFF FROM CONCIERGE:\n" + brief)
         self._loop(rid, "dispatcher", chat, self._dispatch_tool)
         tickets = [{"id": t, "team": self.e.tickets[t].team, "due": _iso(self.e.tickets[t].due)} for t in case.tickets

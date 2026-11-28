@@ -442,6 +442,16 @@ def situation_event(sid: str, i: int):
     return {"reservation_id": rid, "now": engine.now().isoformat(), "replies": replies}
 
 
+@app.post("/api/calls/{rid}/review")
+def after_call_review(rid: str):
+    """Called when a live call ends: Argon re-checks what the fast models decided during the call."""
+    if rid not in engine.reservations:
+        raise HTTPException(404, "unknown reservation")
+    import threading
+    threading.Thread(target=engine.agent.after_call_review, args=(rid,), daemon=True).start()
+    return {"ok": True, "started": True}
+
+
 @app.post("/api/reset")
 def reset():
     engine.reset()
