@@ -14,14 +14,14 @@ _client = None
 
 # Best first. Quota (429) rejections come back in ~0.1 s, so trying the strong models first costs nothing and
 # upgrades automatically when quota/billing allows. Models that tend to time out (504) are left out of the chain.
-FALLBACKS = ["gemini-4-neon", "gemini-4-argon", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash-lite",
-             "gemini-3.1-flash-lite"]
+FALLBACKS = ["gemini-4-argon", "gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash",
+             "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 _sticky: str | None = None  # last model that answered
 _sticky_until = 0.0         # retry the stronger models after this
 
 
 def model() -> str:
-    return os.environ.get("FIXFLOW_MODEL", "gemini-3.8-flash")
+    return os.environ.get("FIXFLOW_MODEL", "gemini-4-argon")
 
 
 def _chain() -> list[str]:
@@ -68,7 +68,7 @@ def _get():
         from google import genai
         from google.genai import types
         _client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"),
-                               http_options=types.HttpOptions(timeout=15000, retry_options=types.HttpRetryOptions(attempts=1)))
+                               http_options=types.HttpOptions(timeout=45000, retry_options=types.HttpRetryOptions(attempts=1)))
     return _client
 
 
