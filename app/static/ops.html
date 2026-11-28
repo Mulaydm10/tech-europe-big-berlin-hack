@@ -51,7 +51,8 @@
 <script>
 let SIT=null, curSit=null, playing=null, S=null, V=null, view="situations", team="", q="", fStatus="active", sel=null, prevTickets={};
 const C={amber:["bg-amber-100","text-amber-800","bg-amber-500"],sky:["bg-sky-100","text-sky-800","bg-sky-500"],violet:["bg-violet-100","text-violet-800","bg-violet-500"],
-  emerald:["bg-emerald-100","text-emerald-800","bg-emerald-500"],rose:["bg-rose-100","text-rose-800","bg-rose-500"]};
+  emerald:["bg-emerald-100","text-emerald-800","bg-emerald-500"],rose:["bg-rose-100","text-rose-800","bg-rose-500"],
+  indigo:["bg-indigo-100","text-indigo-800","bg-indigo-500"],slate:["bg-slate-200","text-slate-800","bg-slate-500"]};
 const PRIO={emergency:"bg-red-600 text-white",urgent:"bg-red-100 text-red-700",high:"bg-orange-100 text-orange-700",normal:"bg-slate-100 text-slate-600",low:"bg-slate-100 text-slate-400"};
 const PR=["low","normal","high","urgent","emergency"];
 const STATUS={open:["Open","bg-slate-100 text-slate-700"],in_progress:["In progress","bg-blue-100 text-blue-700"],done:["Done","bg-emerald-100 text-emerald-700"]};
@@ -63,7 +64,7 @@ const dt=i=>new Date(i).toLocaleString([], {weekday:"short",hour:"2-digit",minut
 function sla(t){ if(t.status==="done") return `<span class="text-emerald-600">${t.closed&&new Date(t.closed)<=new Date(t.due)?"✓ on time":"closed late"}</span>`;
   const m=Math.round((new Date(t.due)-Date.now())/60000), a=Math.abs(m), s=a>=1440?Math.round(a/1440)+"d":a>=60?Math.floor(a/60)+"h "+(a%60)+"m":a+"m";
   return m<0?`<span class="text-red-600 font-semibold">${s} overdue</span>`:m<60?`<span class="text-orange-600 font-semibold">${s} left</span>`:`<span class="text-slate-500">${s} left</span>`; }
-const teamPill=k=>{const t=S.teams[k],c=C[t.color];return `<span class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full ${c[0]} ${c[1]}"><span class="w-1.5 h-1.5 rounded-full ${c[2]}"></span>${esc(t.label)}</span>`};
+const teamPill=k=>{const t=S.teams[k]||{label:k,color:"slate"},c=C[t.color]||C.slate;return `<span class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full ${c[0]} ${c[1]}"><span class="w-1.5 h-1.5 rounded-full ${c[2]}"></span>${esc(t.label)}</span>`};
 
 async function load(){ const r=await (await fetch("/api/state"+(V!==null?"?v="+V:""))).json(); if(r.unchanged) return; S=r; V=r.version; render(); }
 async function api(u,m,b){ await fetch(u,{method:m,headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})}); V=null; await load(); }
@@ -82,7 +83,7 @@ function render(){
   const views=[["situations","Situations",S.arbio?"14":""],["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions]];
   document.getElementById("nav").innerHTML=views.map(([k,l,n])=>`<button onclick="go('${k}')" class="w-full flex items-center px-3 py-2 rounded-md ${view===k?"nav-on":"hover:bg-slate-100"}">${l}<span class="ml-auto text-xs ${view===k?"text-slate-300":"text-slate-400"}">${n||""}</span></button>`).join("");
   document.getElementById("teams").innerHTML=`<button onclick="team='';render()" class="w-full flex px-3 py-1.5 rounded-md ${!team?"bg-slate-100 font-medium":"hover:bg-slate-50"}">All teams<span class="ml-auto text-xs text-slate-400">${st.open_tickets}</span></button>`+
-    Object.entries(S.teams).map(([k,t])=>`<button onclick="team='${k}';render()" class="w-full flex items-center gap-2 px-3 py-1.5 rounded-md ${team===k?"bg-slate-100 font-medium":"hover:bg-slate-50"}"><span class="w-2 h-2 rounded-full ${C[t.color][2]}"></span>${esc(t.label)}<span class="ml-auto text-xs text-slate-400">${st.by_team[k]||""}</span></button>`).join("");
+    Object.entries(S.teams).map(([k,t])=>`<button onclick="team='${k}';render()" class="w-full flex items-center gap-2 px-3 py-1.5 rounded-md ${team===k?"bg-slate-100 font-medium":"hover:bg-slate-50"}"><span class="w-2 h-2 rounded-full ${(C[t.color]||C.slate)[2]}"></span>${esc(t.label)}<span class="ml-auto text-xs text-slate-400">${st.by_team[k]||""}</span></button>`).join("");
   const K=[["Guest cases",st.cases,""],["Solved by AI",st.resolved_without_human,st.auto_rate!=null?st.auto_rate+"% of resolved":"no resolutions yet"],
     ["Open tickets",st.open_tickets,""],["Overdue",st.overdue,"",st.overdue?"text-red-600":""],["SLA met",st.sla_met!=null?st.sla_met+"%":"–","of closed tickets"],["AI actions",st.agent_actions,"tool calls by agents"]];
   document.getElementById("kpis").innerHTML=K.map(([l,v,s,c])=>`<div class="rounded-xl border border-slate-200 px-4 py-3"><div class="text-[11px] uppercase tracking-wide text-slate-400 font-semibold">${l}</div><div class="text-2xl font-semibold mt-0.5 ${c||""}">${v}</div><div class="text-[11px] text-slate-400 h-4">${s}</div></div>`).join("");
