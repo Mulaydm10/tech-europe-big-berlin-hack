@@ -25,3 +25,6 @@ Format: `## YYYY-MM-DD HH:MM CET - author - short title` then bullets with IDs.
 - Local ignored `.env` configured with the team's Application ID and path to `private.key`; restricted key file permissions to the owner. No key content or token was logged or committed.
 - Real Vonage API created a session and issued separate guest/ops tokens. Two local headless Chrome windows connected with test camera/microphone; both received 640px remote video, and both publishers connected. Manual audible sound check by Ali remains.
 - Updated PR #3 and asked Dhruv to resolve the concurrently reused `EXP-0011` ID. Latest merged `main` includes the flow dashboard (`EXP-0012`); 27 tests passed.
+
+## 2026-11-28 15:30 CET - Codex - Vonage user check (Issue #1, EXP-0011)
+- Ali tested the local call preview and reported that it works. PR #3 remains open for Dhruv's review and the duplicate-ID decision; released the Vonage work claim.
