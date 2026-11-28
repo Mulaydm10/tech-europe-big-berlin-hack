@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FixFlow Ops</title>
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script defer src="https://static.opentok.com/v2.35.1/js/opentok.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
@@ -111,8 +112,19 @@
   </div>
 </div>
 
+<div id="callPanel" class="hidden fixed z-50 bottom-5 right-5 w-[380px] rounded-xl overflow-hidden border border-slate-300 bg-white shadow-2xl">
+  <div class="flex items-center justify-between px-3 py-2 bg-slate-900 text-white text-sm">
+    <span id="callTitle" class="font-semibold">Guest call</span>
+    <button onclick="leaveCall()" class="rounded px-2 py-1 bg-red-500 hover:bg-red-600 text-xs">Leave call</button>
+  </div>
+  <div id="callStatus" class="px-3 py-1.5 text-xs text-slate-500">Connecting…</div>
+  <div id="guestVideo" class="h-52 bg-slate-800 text-white grid place-items-center text-xs">Waiting for guest video…</div>
+  <div id="opsVideo" class="h-28 bg-slate-700"></div>
+</div>
+
 <script>
 let fcCase=null, SIT=null, curSit=null, playing=null, S=null, V=null, view="flow", team="", q="", fStatus="active", sel=null, prevTickets={};
+let callSession=null, callPublisher=null;
 const C={amber:["bg-amber-100","text-amber-800","bg-amber-500"],sky:["bg-sky-100","text-sky-800","bg-sky-500"],violet:["bg-violet-100","text-violet-800","bg-violet-500"],
   emerald:["bg-emerald-100","text-emerald-800","bg-emerald-500"],rose:["bg-rose-100","text-rose-800","bg-rose-500"],
   indigo:["bg-indigo-100","text-indigo-800","bg-indigo-500"],slate:["bg-slate-200","text-slate-800","bg-slate-500"]};
@@ -137,6 +149,50 @@ async function sendHuman(rid){ const t=document.getElementById("cpReply").value.
 async function resetDemo(){ sel=null; await api("/api/reset","POST"); }
 function go(v){ view=v; render(); }
 function pick(id){ sel=id; render(); }
+function leaveCall(){
+  if(callSession) callSession.disconnect();
+  if(callPublisher) callPublisher.destroy();
+  callSession=null;callPublisher=null;
+  document.getElementById("guestVideo").replaceChildren();
+  document.getElementById("opsVideo").replaceChildren();
+  document.getElementById("callPanel").classList.add("hidden");
+}
+async function joinCall(reservationId){
+  if(!window.OT){ alert("Vonage Video SDK is unavailable"); return; }
+  leaveCall();
+  const panel=document.getElementById("callPanel"); panel.classList.remove("hidden");
+  document.getElementById("callTitle").textContent=`Call with ${S.reservations[reservationId].guest_name}`;
+  const status=document.getElementById("callStatus"); status.textContent="Connecting…";
+  try{
+    const response=await fetch("/api/call/join",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reservation_id:reservationId})});
+    if(!response.ok) throw Error(response.status===503?"Vonage is not configured":"The guest call is unavailable");
+    const {applicationId,sessionId,token}=await response.json();
+    const session=OT.initSession(applicationId,sessionId); callSession=session;
+    session.on("streamCreated",event=>{
+      const target=document.getElementById("guestVideo"); target.replaceChildren();
+      session.subscribe(event.stream,target,{insertMode:"append",width:"100%",height:"100%"},error=>{
+        if(error) status.textContent="Could not receive guest media";
+      });
+    });
+    session.on("streamDestroyed",()=>{document.getElementById("guestVideo").textContent="Guest left the call";});
+    await new Promise((resolve,reject)=>session.connect(token,error=>error?reject(error):resolve()));
+    if(callSession!==session) throw Error("Call closed");
+    const publisher=await new Promise((resolve,reject)=>{
+      const p=OT.initPublisher("opsVideo",{insertMode:"append",width:"100%",height:"100%",publishAudio:true,publishVideo:true},
+        error=>error?reject(error):resolve(p));
+    });
+    if(callSession!==session){publisher.destroy();throw Error("Call closed");}
+    callPublisher=publisher;
+    await new Promise((resolve,reject)=>session.publish(publisher,error=>error?reject(error):resolve()));
+    status.textContent="Connected · guest and ops can see and hear each other";
+  }catch(error){
+    console.warn("Could not join Vonage call",error);
+    status.textContent=error.message||"Could not join call";
+    if(callSession) callSession.disconnect();
+    if(callPublisher) callPublisher.destroy();
+    callSession=null;callPublisher=null;
+  }
+}
 
 function render(){
   if(!S) return;
@@ -208,6 +264,7 @@ function conversations(){
       ${ch&&ch!=="chat"?`<span class="text-[11px] px-2 py-0.5 rounded-full bg-red-100 text-red-700">● live ${ch} call</span>`:""}
       <span class="ml-auto text-[11px] px-2 py-0.5 rounded-full ${c.status==="resolved"?"bg-emerald-100 text-emerald-700":c.status==="escalated"?"bg-amber-100 text-amber-700":"bg-sky-100 text-sky-700"}">${c.status==="self_serve"?"AI solving":c.status}</span></div>
       <div class="text-xs text-slate-500 mt-0.5">${c.id} · ${esc(c.label)} · <span class="${PRIO[c.priority]} px-1.5 rounded">${c.priority}</span></div>
+      ${S.live_calls?.includes(c.reservation_id)?`<button onclick="joinCall('${c.reservation_id}')" class="mt-2 px-3 py-1.5 rounded-md bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">Join call</button>`:""}
       <div class="mt-3 space-y-1.5">${m.map(x=>`<div class="text-xs ${x.from==="guest"?"text-slate-800":"text-emerald-700"}"><span class="text-slate-400">${tm(x.at)}</span> <b>${x.from==="guest"?"Guest":"AI"}</b> ${esc(x.text.replace(/\*\*/g,"").replace(/\n?\[CAMERA\]/,"  👁 "))}</div>`).join("")}</div>
       ${c.diagnosis&&c.diagnosis.hypotheses&&c.diagnosis.hypotheses[0]?`<div class="mt-2 text-[11px] text-indigo-700">🔎 Diagnosis R${c.diagnosis.rounds}: ${esc(c.diagnosis.hypotheses[0].cause)} (${Math.round(c.diagnosis.hypotheses[0].likelihood*100)}%)${c.diagnosis.next_test?` · next: ${esc(c.diagnosis.next_test.slice(0,90))}`:""}</div>`:""}
       ${c.routing&&c.routing.steps?`<div class="mt-1 text-[11px] text-amber-700">🧭 ${c.routing.steps.map(s=>esc(s.team_label.split(" ")[0])+": "+esc(s.person.split(" ")[0])).join(" → ")}</div>`:""}

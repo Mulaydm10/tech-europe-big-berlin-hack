@@ -15,3 +15,16 @@ Format: `## YYYY-MM-DD HH:MM CET - author - short title` then bullets with IDs.
 
 ## 2026-11-28 14:15 CET
 - ADR-0003 accepted: team takes the **Arbio** track. Q-0002 resolved. Next: pick the Arbio idea (ideas/candidates.md).
+
+## 2026-11-28 15:17 CET - Codex - integrate Vonage call work (Issue #1, EXP-0011)
+- Original Vonage branch `ali/vonage-video` and PR #2 remain discoverable. `main` independently used `EXP-0008` and added `EXP-0009`/`EXP-0010`; the original PR conflicts with it.
+- Rebuilt the Vonage change on `ali/vonage-video-integrated` from current `main` with new ID `EXP-0011`, retaining the Arbio world, diagnosis, routing, watcher and dashboard additions. Both versions are preserved for Dhruv's review.
+- Added session/token endpoints, guest publisher, ops join panel and fallback tests; `uv run pytest -q` passed 25 tests, JS syntax passed, and headless Chrome confirmed the no-key browser fallback. A real two-browser Vonage media test is pending application credentials.
+
+## 2026-11-28 15:27 CET - Codex - Vonage live verification (Issue #1, EXP-0011)
+- Local ignored `.env` configured with the team's Application ID and path to `private.key`; restricted key file permissions to the owner. No key content or token was logged or committed.
+- Real Vonage API created a session and issued separate guest/ops tokens. Two local headless Chrome windows connected with test camera/microphone; both received 640px remote video, and both publishers connected. Manual audible sound check by Ali remains.
+- Updated PR #3 and asked Dhruv to resolve the concurrently reused `EXP-0011` ID. Latest merged `main` includes the flow dashboard (`EXP-0012`); 27 tests passed.
+
+## 2026-11-28 15:30 CET - Codex - Vonage user check (Issue #1, EXP-0011)
+- Ali tested the local call preview and reported that it works. PR #3 remains open for Dhruv's review and the duplicate-ID decision; released the Vonage work claim.
