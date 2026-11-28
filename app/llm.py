@@ -12,8 +12,38 @@ from dataclasses import dataclass, field
 _client = None
 
 
+FALLBACKS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+_sticky: str | None = None  # last model that answered; tried first next time
+
+
 def model() -> str:
-    return os.environ.get("FIXFLOW_MODEL", "gemini-2.5-flash")
+    return os.environ.get("FIXFLOW_MODEL", "gemini-3.8-flash")
+
+
+def _chain() -> list[str]:
+    seen, out = set(), []
+    for m in [_sticky, model(), *FALLBACKS]:
+        if m and m not in seen:
+            seen.add(m)
+            out.append(m)
+    return out
+
+
+def generate(contents, config):
+    """generate_content across a model chain: a busy (429/503/504) or slow model never blocks the demo."""
+    global _sticky
+    last = None
+    for m in _chain():
+        try:
+            resp = _get().models.generate_content(model=m, contents=contents, config=config)
+            _sticky = m
+            return resp
+        except Exception as ex:  # noqa: BLE001
+            last = ex
+            code = getattr(ex, "code", None) or getattr(ex, "status_code", None)
+            if code not in (408, 429, 500, 503, 504, None) and "DEADLINE" not in str(ex):
+                raise
+    raise last
 
 
 def enabled() -> bool:
@@ -24,7 +54,9 @@ def _get():
     global _client
     if _client is None:
         from google import genai
-        _client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
+        from google.genai import types
+        _client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"),
+                               http_options=types.HttpOptions(timeout=15000, retry_options=types.HttpRetryOptions(attempts=1)))
     return _client
 
 
@@ -65,9 +97,9 @@ class ToolChat:
         from google.genai import types
         decls = [types.FunctionDeclaration(name=t["name"], description=t["description"],
                                            parameters_json_schema=t["input_schema"]) for t in self.tools]
-        resp = _get().models.generate_content(
-            model=model(), contents=self.history,
-            config=types.GenerateContentConfig(
+        resp = generate(
+            self.history,
+            types.GenerateContentConfig(
                 system_instruction=self.system, temperature=0.3,
                 tools=[types.Tool(function_declarations=decls)],
                 automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True)))
@@ -97,9 +129,8 @@ def _ask(system: str, user: str, max_tokens: int = 300, image_jpeg: bytes | None
         parts = [types.Part.from_text(text=user)]
         if image_jpeg:
             parts.append(types.Part.from_bytes(data=image_jpeg, mime_type="image/jpeg"))
-        resp = _get().models.generate_content(
-            model=model(), contents=[types.Content(role="user", parts=parts)],
-            config=types.GenerateContentConfig(system_instruction=system, max_output_tokens=max_tokens, temperature=0.3))
+        resp = generate([types.Content(role="user", parts=parts)],
+                        types.GenerateContentConfig(system_instruction=system, max_output_tokens=max_tokens, temperature=0.3))
         return (resp.text or "").strip() or None
     except Exception:  # noqa: BLE001  network, quota, bad key: fall back
         return None
