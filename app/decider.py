@@ -20,6 +20,8 @@ URL = os.environ.get("OPENJEV_URL", "http://127.0.0.1:8098")
 CONF = float(os.environ.get("OPENJEV_MIN_CONFIDENCE", "0.6"))
 _results: dict[tuple[str, int], dict] = {}
 _events: dict[tuple[str, int], threading.Event] = {}
+_newest: dict[str, int] = {}
+_gate = threading.Lock()
 stats = {"decided": 0, "fallback": 0, "errors": 0, "last_ms": None}
 
 
@@ -96,8 +98,16 @@ def pick_case(answers):
 
 
 
+PAUSE_FILE = os.environ.get("OPENJEV_PAUSE_FILE", "")  # e.g. set while a live voice model owns the GPU
+
+
+def paused() -> bool:
+    """A real-time voice model on the same GPU (live Haru call) has priority: OpenJev steps aside, Gemini decides."""
+    return bool(PAUSE_FILE) and os.path.exists(PAUSE_FILE)
+
+
 def enabled() -> bool:
-    return os.environ.get("OPENJEV", "1") != "0"
+    return os.environ.get("OPENJEV", "1") != "0" and not paused()
 
 
 def _decide(state: str) -> dict | None:
@@ -123,9 +133,16 @@ def prefetch(rid: str, n: int, state: str) -> None:
         return
     ev = _events[key] = threading.Event()
 
+    _newest[rid] = n
+
     def run():
         try:
-            _results[key] = _decide(state)
+            with _gate:  # one OpenJev decision at a time; queued older ones are dropped (latest-only)
+                if _newest.get(rid) != n:
+                    _results[key] = None
+                    stats["skipped"] = stats.get("skipped", 0) + 1
+                    return
+                _results[key] = _decide(state)
             stats["decided"] += 1
         except Exception:  # noqa: BLE001
             stats["errors"] += 1
@@ -144,8 +161,14 @@ def get(rid: str, n: int, wait: float = 12.0) -> dict | None:
 
 
 def latest(rid: str, wait: float = 12.0) -> dict | None:
-    keys = [k for k in _events if k[0] == rid]
-    return get(*max(keys, key=lambda k: k[1]), wait=wait) if keys else None
+    """Newest decision for this guest; if it isn't ready (or was dropped), the newest finished one."""
+    keys = sorted((k for k in _events if k[0] == rid), key=lambda k: k[1], reverse=True)
+    if not keys:
+        return None
+    r = get(*keys[0], wait=wait)
+    if r is not None:
+        return r
+    return next((_results[k] for k in keys[1:] if _events[k].is_set() and _results.get(k)), None)
 
 
 def signal(d: dict | None, name: str) -> bool | None:

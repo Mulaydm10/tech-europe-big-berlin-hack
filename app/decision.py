@@ -78,7 +78,7 @@ def assess(engine, case, latest_text: str, now: datetime, wait: float | None = N
         if v is not None:
             src[name] = "openjev"
             return v
-        g = _gemini_yes_no(name, latest_text) if jd is not None else None  # OpenJev unsure -> Gemini
+        g = _gemini_yes_no(name, latest_text) if wait is not None else None  # OpenJev unsure/unavailable -> Gemini
         if g is not None:
             src[name] = "gemini"
             return g
