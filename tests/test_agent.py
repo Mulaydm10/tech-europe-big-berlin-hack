@@ -1,0 +1,91 @@
+"""The AI agent loop, driven by a scripted fake model (no network, no key)."""
+import os
+from types import SimpleNamespace as NS
+
+from fastapi.testclient import TestClient
+
+from app import llm
+from app.main import app, engine
+
+c = TestClient(app)
+
+
+def block_tool(i, name, inp):
+    return NS(type="tool_use", id=f"tu{i}", name=name, input=inp)
+
+
+class FakeClient:
+    def __init__(self, script):
+        self.script = list(script)
+        self.messages = self
+        self.seen = []
+
+    def create(self, **kw):
+        self.seen.append(kw)
+        blocks = self.script.pop(0) if self.script else []
+        return NS(content=blocks, stop_reason="tool_use" if blocks else "end_turn")
+
+
+def run(monkeypatch, script, text, rid="R-5003"):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    fake = FakeClient(script)
+    monkeypatch.setattr(llm, "_get", lambda: fake)
+    monkeypatch.setattr(llm, "_ask", lambda *a, **k: None)  # copilot/polish fall back
+    c.post("/api/reset")
+    r = c.post("/api/message", json={"reservation_id": rid, "text": text})
+    assert r.status_code == 200
+    return fake, c.get("/api/state").json()
+
+
+def test_agent_opens_case_tickets_and_replies(monkeypatch):
+    script = [
+        [block_tool(1, "open_case", {"case_type": "leak", "priority": "emergency", "summary": "ceiling leak"})],
+        [block_tool(2, "create_ticket", {"case_id": "C-001", "team": "maintenance", "scope": "unit",
+                                         "title": "Leak", "priority": "emergency", "due_in_hours": 1, "reason": "water"}),
+         block_tool(3, "create_ticket", {"case_id": "C-001", "team": "field", "scope": "building",
+                                         "title": "Check neighbours", "priority": "high", "due_in_hours": 2, "reason": "upstairs"})],
+        [block_tool(4, "reply_to_guest", {"text": "A plumber is on the way.", "kind": "escalated"})],
+    ]
+    fake, s = run(monkeypatch, script, "Water is pouring from the ceiling")
+    assert len(s["tickets"]) == 2
+    assert s["messages"]["R-5003"][-1]["by"] == "ai"
+    assert s["cases"]["C-001"]["status"] == "escalated"
+    sys_text = " ".join(b["text"] for b in fake.seen[0]["system"])
+    assert "Amir Haddad" in sys_text and "PLAYBOOK" in sys_text  # live context + knowledge reach the model
+
+
+def test_agent_guardrails_dedupe_and_bad_ids(monkeypatch):
+    script = [
+        [block_tool(1, "open_case", {"case_type": "noise", "priority": "normal", "summary": "party"})],
+        [block_tool(2, "create_ticket", {"case_id": "C-404", "team": "field", "scope": "building",
+                                         "title": "x", "priority": "normal", "due_in_hours": 2, "reason": "r"})],
+        [block_tool(3, "reply_to_guest", {"text": "On it.", "kind": "info"})],
+    ]
+    _, s = run(monkeypatch, script, "loud music next door")
+    assert s["tickets"] == {}  # bad case id was refused, not crashed
+    tr = s["agent_traces"]["R-5003"][-1]
+    assert "error" in tr[1]["result"]
+
+
+def test_checkout_policy_enforced(monkeypatch):
+    # R-5001's next guest (R-5002) arrives ~6h after checkout: 5h later must be refused
+    script = [
+        [block_tool(1, "change_checkout", {"hours_later": 5})],
+        [block_tool(2, "reply_to_guest", {"text": "Sorry, not possible.", "kind": "info"})],
+    ]
+    _, s = run(monkeypatch, script, "Can I leave 5 hours later?", rid="R-5001")
+    assert s["agent_traces"]["R-5001"][-1][0]["result"]["ok"] is False
+
+
+def test_model_failure_falls_back_to_rules(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+
+    class Boom:
+        messages = property(lambda self: (_ for _ in ()).throw(RuntimeError("down")))
+    monkeypatch.setattr(llm, "_get", lambda: NS(messages=NS(create=lambda **k: (_ for _ in ()).throw(RuntimeError("down")))))
+    monkeypatch.setattr(llm, "_ask", lambda *a, **k: None)
+    c.post("/api/reset")
+    c.post("/api/message", json={"reservation_id": "R-5001", "text": "the wifi isn't working"})
+    s = c.get("/api/state").json()
+    assert "sunny-river-42" in s["messages"]["R-5001"][-1]["text"]
+    os.environ.pop("ANTHROPIC_API_KEY", None)

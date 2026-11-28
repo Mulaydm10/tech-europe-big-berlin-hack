@@ -103,3 +103,12 @@ cases:
     tickets:
       - {team: revenue, scope: reservation, title: "Late checkout request for {guest_name}", sla_hours: 2}
     guest_update: "I've passed this to our reservations team, they'll confirm shortly."
+
+  other:
+    label: Other request
+    keywords: []
+    severity: normal
+    self_serve: []
+    tickets:
+      - {team: guest_comms, scope: reservation, title: "Follow up with {guest_name}", sla_hours: 2}
+    guest_update: "Thanks, a colleague from our guest team will get back to you within {sla_hours} hours."

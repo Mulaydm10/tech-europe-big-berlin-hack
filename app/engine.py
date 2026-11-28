@@ -11,6 +11,7 @@ from pathlib import Path
 import yaml
 
 from . import data, llm
+from .agent import Agent
 
 PLAYBOOK = yaml.safe_load((Path(__file__).parent / "playbook.yaml").read_text())
 SEVERITY_RANK = {"low": 0, "normal": 1, "high": 2, "urgent": 3, "emergency": 4}
@@ -62,8 +63,16 @@ class Case:
 
 
 class Engine:
+    playbook = PLAYBOOK
+    now = staticmethod(now)
+
     def __init__(self) -> None:
+        self.agent = Agent(self)
         self.reset()
+
+    def playbook_for_agent(self) -> dict:
+        return {"teams": {k: v["label"] for k, v in PLAYBOOK["teams"].items()},
+                "cases": {k: {kk: vv for kk, vv in v.items() if kk != "keywords"} for k, v in PLAYBOOK["cases"].items()}}
 
     # ---------- state ----------
     def reset(self) -> None:
@@ -71,6 +80,8 @@ class Engine:
         self.cases: dict[str, Case] = {}
         self.tickets: dict[str, Ticket] = {}
         self.messages: dict[str, list[dict]] = {r: [] for r in self.reservations}
+        self.agent_traces: dict[str, list] = {}
+        self.copilot_cache: dict[str, tuple] = {}
         self._case_ids = itertools.count(1)
         self._ticket_ids = itertools.count(1)
         for rid, r in self.reservations.items():
@@ -125,6 +136,13 @@ class Engine:
     def guest_message(self, rid: str, text: str) -> list[dict]:
         self._say(rid, "guest", text)
         start = len(self.messages[rid])
+        if self.agent.enabled() and self.agent.handle(rid):
+            return self.messages[rid][start:]
+        self._rule_path(rid, text)
+        return self.messages[rid][start:]
+
+    def _rule_path(self, rid: str, text: str) -> None:
+        """Deterministic fallback: same playbook, no model. Used without an API key or if the model fails."""
         case = self.open_case(rid)
         new_type = self.classify(text)
 
@@ -154,15 +172,48 @@ class Engine:
                 for tid in case.tickets:
                     self.tickets[tid].log(f"Guest update: {text}", "guest")
                 self._host(rid, "Thanks, I've added that to the ticket so the team has it.")
-        return self.messages[rid][start:]
 
     # ---------- flows ----------
+    def new_case(self, rid: str, ctype: str, priority: str, note: str) -> Case:
+        case = Case(id=f"C-{next(self._case_ids):03d}", reservation_id=rid, type=ctype,
+                    status="self_serve", priority=priority)
+        self.cases[case.id] = case
+        case.log(note)
+        return case
+
+    def add_ticket(self, case: Case, team: str, scope: str, title: str, priority: str,
+                   sla_hours: float, reason: str) -> tuple[Ticket, bool]:
+        """Create a ticket, or link to an open one for the same problem and place. Returns (ticket, linked)."""
+        if team not in PLAYBOOK["teams"] or scope not in {"reservation", "unit", "building"}:
+            raise ValueError("invalid team or scope")
+        r = self.reservations[case.reservation_id]
+        unit = self.units[r["unit_id"]]
+        existing = self._find_duplicate(team, scope, unit, case.type)
+        if existing:
+            if case.id not in existing.linked_cases:
+                existing.linked_cases.append(case.id)
+            existing.log(f"Same problem reported by {r['guest_name']} ({case.id}): linked instead of duplicated")
+            if SEVERITY_RANK[priority] > SEVERITY_RANK[existing.priority]:
+                existing.priority = priority
+                existing.log(f"Priority raised to {priority}")
+            if existing.id not in case.tickets:
+                case.tickets.append(existing.id)
+            return existing, True
+        due, note = self._due(scope, unit["id"], sla_hours)
+        tk = Ticket(id=f"T-{next(self._ticket_ids):03d}", case_id=case.id, team=team, scope=scope, title=title,
+                    unit_id=unit["id"], building_id=unit["building_id"],
+                    reservation_id=case.reservation_id if scope == "reservation" else None,
+                    priority=priority, due=due, linked_cases=[case.id])
+        tk.log(f"Created from {case.id}, owner: {PLAYBOOK['teams'][team]['label']}. {reason}")
+        if note:
+            tk.log(note)
+        self.tickets[tk.id] = tk
+        case.tickets.append(tk.id)
+        return tk, False
+
     def _start_case(self, rid: str, ctype: str) -> Case:
         spec = PLAYBOOK["cases"][ctype]
-        case = Case(id=f"C-{next(self._case_ids):03d}", reservation_id=rid, type=ctype,
-                    status="self_serve", priority=spec["severity"])
-        self.cases[case.id] = case
-        case.log(f"Opened: {spec['label']}")
+        case = self.new_case(rid, ctype, spec["severity"], f"Opened: {spec['label']}")
         ctx = self._ctx(rid)
 
         if spec.get("policy") == "late_checkout":
@@ -187,6 +238,9 @@ class Engine:
             case.log("Self-serve exhausted, escalating")
             self._escalate(case)
 
+    def due_for(self, scope: str, unit_id: str, sla_hours: float):
+        return self._due(scope, unit_id, sla_hours)
+
     def _due(self, scope: str, unit_id: str, sla_hours: float) -> tuple[datetime, str | None]:
         due = now() + timedelta(hours=sla_hours)
         note = None
@@ -200,29 +254,11 @@ class Engine:
     def _escalate(self, case: Case) -> None:
         spec = PLAYBOOK["cases"][case.type]
         rid = case.reservation_id
-        r = self.reservations[rid]
-        unit = self.units[r["unit_id"]]
         ctx = self._ctx(rid)
         case.status = "escalated"
         for t in spec["tickets"]:
-            existing = self._find_duplicate(t["team"], t["scope"], unit, case.type)
-            if existing:
-                existing.linked_cases.append(case.id)
-                existing.log(f"Same problem reported again by {r['guest_name']} ({case.id}), linked instead of duplicated")
-                if SEVERITY_RANK[case.priority] > SEVERITY_RANK[existing.priority]:
-                    existing.priority = case.priority
-                case.tickets.append(existing.id)
-                continue
-            due, note = self._due(t["scope"], unit["id"], t["sla_hours"])
-            tk = Ticket(id=f"T-{next(self._ticket_ids):03d}", case_id=case.id, team=t["team"],
-                        scope=t["scope"], title=t["title"].format(**ctx), unit_id=unit["id"],
-                        building_id=unit["building_id"], reservation_id=rid if t["scope"] == "reservation" else None,
-                        priority=case.priority, due=due, linked_cases=[case.id])
-            tk.log(f"Created from {case.id} ({spec['label']}), owner: {PLAYBOOK['teams'][t['team']]['label']}")
-            if note:
-                tk.log(note)
-            self.tickets[tk.id] = tk
-            case.tickets.append(tk.id)
+            self.add_ticket(case, t["team"], t["scope"], t["title"].format(**ctx), case.priority,
+                            t["sla_hours"], f"Playbook: {spec['label']}")
         case.log(f"Escalated: {len(case.tickets)} ticket(s)")
         sla = min(t["sla_hours"] for t in spec["tickets"])
         self._host(rid, spec["guest_update"].format(**ctx, sla_hours=sla), {"tag": "escalated"})
@@ -338,8 +374,23 @@ class Engine:
         else:
             nxt_step = "All tickets done: confirm with the guest and close."
             reply = "Is everything working now?"
+        facts = {"Door": f"{u['door']} · {u['door_code']}", "Wi-Fi": f"{u['wifi_ssid']} / {u['wifi_password']}",
+                 "Heating": u["heating"], "Boiler": u["boiler"], "Check-out": f"{r['check_out']:%a %d %b %H:%M}",
+                 "Channel": r["channel"]}
+        if llm.enabled():
+            key = (len(self.messages[c.reservation_id]), len(c.timeline),
+                   sum(len(self.tickets[t].history) for t in c.tickets))
+            hit = self.copilot_cache.get(case_id)
+            if hit and hit[0] == key:
+                return hit[1]
+            ai = llm.copilot(self.agent._context(c.reservation_id) + "\nFOCUS CASE: " + case_id +
+                             "\nCONVERSATION:\n" + "\n".join(f"{m['from']}: {m['text']}" for m in self.messages[c.reservation_id][-12:]))
+            if ai:
+                ai.update(case=case_id, facts=facts, ai=True, flags=flags + [f for f in ai["flags"] if f not in flags])
+                self.copilot_cache[case_id] = (key, ai)
+                return ai
         return {
-            "case": case_id, "summary": f"{r['guest_name']} in {u['name']}: {spec['label']} ({c.status.replace('_', ' ')}).",
+            "case": case_id, "ai": False, "summary": f"{r['guest_name']} in {u['name']}: {spec['label']} ({c.status.replace('_', ' ')}).",
             "facts": {"Door": f"{u['door']} · {u['door_code']}", "Wi-Fi": f"{u['wifi_ssid']} / {u['wifi_password']}",
                       "Heating": u["heating"], "Boiler": u["boiler"], "Check-out": f"{r['check_out']:%a %d %b %H:%M}",
                       "Channel": r["channel"]},
@@ -353,6 +404,7 @@ class Engine:
         return {
             "now": now().isoformat(),
             "llm": llm.enabled(),
+            "agent_traces": self.agent_traces,
             "teams": PLAYBOOK["teams"],
             "reservations": {k: {kk: iso(vv) for kk, vv in r.items()} | {"unit_name": self.units[r["unit_id"]]["name"]}
                              for k, r in self.reservations.items()},

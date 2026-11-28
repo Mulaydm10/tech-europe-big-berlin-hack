@@ -78,3 +78,25 @@ def polish(draft: str, guest_name: str, language: str) -> str:
         f"Guest first name: {guest_name}\nDraft: {draft}",
     )
     return out or draft
+
+
+def copilot(context_json: str) -> dict | None:
+    """Live assist for the human agent who took over: summary, next move, reply, risk flags."""
+    out = _ask(
+        "You are a copilot for a guest-communication agent at a short-stay apartment operator. "
+        "From the live case context, return JSON only: {\"summary\": one sentence, \"next_step\": "
+        "the single most useful action for the human now, \"suggested_reply\": a message they can send "
+        "the guest as-is (guest's language, concrete times, no internal IDs), \"flags\": [short risk "
+        "warnings, e.g. next guest arriving, guest checking out, repeat issue, safety]}.",
+        context_json, 500,
+    )
+    if not out:
+        return None
+    try:
+        v = json.loads(out[out.find("{"): out.rfind("}") + 1])
+    except ValueError:
+        return None
+    if not all(k in v for k in ("summary", "next_step", "suggested_reply")):
+        return None
+    v["flags"] = [str(f) for f in v.get("flags", [])][:4]
+    return v

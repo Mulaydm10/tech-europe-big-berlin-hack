@@ -50,6 +50,10 @@
     </div>
     <div id="cases" class="p-3 flex gap-2 flex-wrap border-b border-slate-100"></div>
     <div id="copilot" class="flex-1 overflow-y-auto p-4"></div>
+    <div class="border-t border-slate-100 p-3 max-h-[38%] overflow-y-auto">
+      <div class="text-xs uppercase tracking-wide text-slate-400 font-semibold mb-2">AI actions <span class="normal-case font-normal">(last guest message)</span></div>
+      <div id="trace" class="space-y-1"></div>
+    </div>
   </section>
 
   <!-- Tickets -->
@@ -100,13 +104,13 @@ function render(){
   const st=S.stats;
   document.getElementById("stats").innerHTML=[["Cases",st.cases],["Resolved",st.resolved],["Solved with no human",st.resolved_without_human],["Open tickets",st.open_tickets]]
     .map(([k,v])=>`<div class="px-3 py-1 rounded-lg bg-slate-50 border border-slate-200"><span class="font-semibold">${v}</span> <span class="text-slate-500">${k}</span></div>`).join("");
-  const l=document.getElementById("llm"); l.textContent=S.llm?"AI on":"Rule engine (no API key)"; l.className="px-2 py-1 rounded-full "+(S.llm?"bg-emerald-100 text-emerald-700":"bg-slate-100 text-slate-600");
+  const l=document.getElementById("llm"); l.textContent=S.llm?"AI agent on":"AI off: rule fallback (no API key)"; l.className="px-2 py-1 rounded-full "+(S.llm?"bg-emerald-100 text-emerald-700":"bg-slate-100 text-slate-600");
 
   // chat
   const chat=document.getElementById("chat");
   const msgs=(S.messages[rid]||[]);
   chat.innerHTML=`<div class="text-center text-xs text-slate-400 mb-2">${esc(r.guest_name)} · ${esc(r.unit_name)} · check-out ${dt(r.check_out)}</div>`+
-    msgs.map(m=>{const g=m.from==="guest";const tag=m.tag?`<div class="text-[10px] uppercase tracking-wide mt-1 ${g?"text-emerald-100":"text-slate-400"}">${esc(m.tag.replace("_"," "))}</div>`:"";
+    msgs.map(m=>{const g=m.from==="guest";const tag=(m.tag||m.by)?`<div class="text-[10px] uppercase tracking-wide mt-1 ${g?"text-emerald-100":"text-slate-400"}">${m.by==="ai"?"✦ AI · ":""}${esc((m.tag||"").replace("_"," "))}</div>`:"";
       return `<div class="flex ${g?"justify-end":""} fade"><div class="bubble max-w-[85%] px-3 py-2 rounded-2xl text-sm ${g?"bg-emerald-500 text-white rounded-br-sm":m.tag==="safety"?"bg-red-50 border border-red-200 rounded-bl-sm":"bg-white border border-slate-200 rounded-bl-sm"}">${md(m.text)}${tag}<div class="text-[10px] mt-0.5 ${g?"text-emerald-100":"text-slate-400"}">${t(m.at)}</div></div></div>`}).join("");
   chat.scrollTop=chat.scrollHeight;
 
@@ -117,6 +121,13 @@ function render(){
      <span class="font-semibold">${c.id}</span> ${esc(c.label)} <span class="ml-1 px-1.5 rounded ${c.status==="resolved"?"bg-emerald-100 text-emerald-700":c.status==="escalated"?"bg-amber-100 text-amber-700":"bg-sky-100 text-sky-700"}">${c.status.replace("_"," ")}</span></button>`).join("")
      :`<div class="text-sm text-slate-400">No cases yet. Send a guest message.</div>`;
   renderCopilot();
+  const tr=(S.agent_traces[rid]||[]).slice(-1)[0]||[];
+  const ICON={reply_to_guest:"💬",open_case:"📂",create_ticket:"🎫",update_ticket:"✏️",resolve_case:"✅",change_checkout:"🕑"};
+  document.getElementById("trace").innerHTML=tr.length?tr.map(x=>x.error?`<div class="text-xs text-red-600">model error: ${esc(x.error)}</div>`:
+    `<div class="text-xs fade"><span>${ICON[x.tool]||"•"}</span> <span class="font-semibold">${esc(x.tool)}</span>
+     <span class="text-slate-500">${esc(Object.entries(x.input).filter(([k])=>k!=="text").map(([k,v])=>k+"="+v).join(" · ").slice(0,220))}</span>
+     ${x.result&&x.result.linked_to_existing?'<span class="text-violet-600"> linked to existing</span>':""}${x.result&&x.result.refused?`<span class="text-red-600"> refused: ${esc(x.result.refused)}</span>`:""}</div>`).join("")
+    :`<div class="text-xs text-slate-400">${S.llm?"No AI actions yet for this guest.":"AI is off. Add ANTHROPIC_API_KEY to .env to let the agent decide."}</div>`;
 
   // board
   const f=document.getElementById("teamFilter").value;
@@ -152,7 +163,7 @@ async function renderCopilot(){
   const c=await (await fetch(`/api/cases/${selCase}/copilot`)).json();
   const k=S.cases[selCase];
   el.innerHTML=`<div class="space-y-4 fade">
-    <div><div class="text-xs font-semibold text-slate-400 uppercase">Summary</div><div class="text-sm font-medium mt-1">${esc(c.summary)}</div></div>
+    <div><div class="text-xs font-semibold text-slate-400 uppercase">Summary ${c.ai?'<span class="ml-1 normal-case px-1.5 rounded bg-emerald-100 text-emerald-700">AI</span>':""}</div><div class="text-sm font-medium mt-1">${esc(c.summary)}</div></div>
     ${c.flags.length?`<div class="space-y-1">${c.flags.map(f=>`<div class="text-xs bg-amber-50 border border-amber-200 text-amber-800 rounded-md px-2 py-1.5">⚠ ${esc(f)}</div>`).join("")}</div>`:""}
     <div><div class="text-xs font-semibold text-slate-400 uppercase">Next move</div><div class="text-sm mt-1">${esc(c.next_step)}</div></div>
     <div><div class="text-xs font-semibold text-slate-400 uppercase">Suggested reply</div>
