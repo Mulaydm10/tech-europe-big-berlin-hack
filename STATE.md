@@ -31,7 +31,7 @@ Add a row before starting; delete it the moment you stop. Rules are in `AGENTS.m
 
 | Surface / task | Claimed by (human or agent) | Since (CET) | Refs |
 |---|---|---|---|
-| _none_ | | | |
+| Guest issue-report widget and preview | Codex (Ali) | 2026-11-28 15:31 CET | `ali/report-widget`, user-requested preview |
 
 ---
-Last updated: 2026-11-28 13:46 CET by hackathon-setup agent
+Last updated: 2026-11-28 15:31 CET by Codex (widget claim)
