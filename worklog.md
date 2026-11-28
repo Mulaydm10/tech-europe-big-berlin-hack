@@ -28,3 +28,10 @@ Format: `## YYYY-MM-DD HH:MM CET - author - short title` then bullets with IDs.
 
 ## 2026-11-28 15:30 CET - Codex - Vonage user check (Issue #1, EXP-0011)
 - Ali tested the local call preview and reported that it works. PR #3 remains open for Dhruv's review and the duplicate-ID decision; released the Vonage work claim.
+## 2026-11-28 15:39 CET - Codex (Ali) - Guest issue-report widget preview
+- Added `app/static/report-widget.js`: floating issue-report button, isolated chat panel, common issue prompts, reservation context, polling, and message submission through the existing Concierge API.
+- Added `app/static/stay.html`: normal stay-page preview with the widget embedded.
+- Verified JavaScript syntax, 24 repository tests, and a headless-browser flow that opened the widget, sent a WLAN issue and displayed the Concierge reply.
+- Preview server started at `http://localhost:8768/static/stay.html?r=R-5001`. Live model replies require `GEMINI_API_KEY`; the tested preview used the existing deterministic fallback.
+- Released the widget claim. Next: review/merge branch and configure the live model plus reservation binding for the actual host page.
+- Opened draft PR #4: `https://github.com/Mulaydm10/tech-europe-big-berlin-hack/pull/4`.

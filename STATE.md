@@ -10,13 +10,11 @@
 
 ## Done
 - Repo scaffolded (`ADR-0001`); Arbio track selected (`ADR-0003`).
-- Current Arbio world, diagnosis, routing and watcher loops are on `main` (`EXP-0008` to `EXP-0010`).
-- Vonage Video guest/ops call integration is on `ali/vonage-video-integrated` (`EXP-0011`).
-  `uv run pytest -q`: 27 passed at 15:23 CET; browser fallback, JS syntax and local SDK signing checked.
+- Arbio world, diagnosis/routing/watcher loops, conflict detector, live agent map and decision flowchart are on `main` (`EXP-0008` to `EXP-0014`).
+- Vonage Video guest/ops calls merged from PR #3 (Ali). Guest report widget + stay preview merged from PR #4 (Ali); preview at `/static/stay.html?r=<reservation>`.
 
 ## In flight
-- Issue #1: PR #3 open with Dhruv requested as reviewer. Real Vonage session/token creation and
-  two-browser media with test devices passed; Ali tested the local preview and reported that it works.
+- Vonage live credentials: set `VONAGE_APPLICATION_ID` and `VONAGE_PRIVATE_KEY_PATH` in `.env` on the demo host; without them calls fall back to browser + Gradium voice.
 
 ## Blocked
 - Public deployment needs access control; the app and Vonage call endpoints currently use demo-only reservation IDs.
@@ -25,9 +23,9 @@
   version. Dhruv was asked in PR #3 to decide how to handle the duplicate IDs before merge.
 
 ## Next intended step
-1. Dhruv reviews PR #3 and resolves the duplicate EXP IDs before merge.
-2. Confirm official rules, partner technologies and submission method (`Q-0004`, `Q-0005`, `Q-0007`).
-3. Align `README.md`, `DEMO.md`, `ADR-0002`, `CLAUDE.md` and submission evidence with the current prototype.
+1. Renumber the duplicate experiment ID in `experiments/experiment_log.md` (EXP-0011 was used twice).
+2. Confirm official rules and submission method (`Q-0004`, `Q-0005`, `Q-0007`); make the repo public before submission (secret scan first).
+3. Align `README.md`, `DEMO.md`, `CLAUDE.md` with the current prototype; record the 2-minute video.
 
 ## Latest experiment
 - `EXP-0011`: Vonage integration passed real session/token and two-browser test-device media checks;
@@ -38,7 +36,6 @@ Add a row before starting; delete it the moment you stop. Rules are in `AGENTS.m
 
 | Surface / task | Claimed by (human or agent) | Since (CET) | Refs |
 |---|---|---|---|
-| _none_ | | | |
 
 ---
-Last updated: 2026-11-28 15:30 CET by Codex (Issue #1 claim released after Ali's test)
+Last updated: 2026-11-28 15:50 CET by Claude (merged PR #3 and PR #4)
