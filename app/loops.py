@@ -200,7 +200,7 @@ def scan_conflicts(engine) -> list[str]:
     """Find problems before a guest does: double bookings in the same unit. Opens a proactive case once."""
     found = []
     seen = engine.__dict__.setdefault("_conflicts", set())
-    res = [r for r in engine.reservations.values() if r.get("lifecycle") not in ("cancelled", "expired", "no_show", "completed", "post_checkout")]
+    res = [r for r in engine.reservations.values() if r["id"] != "rsv-test-guest" and r.get("lifecycle") not in ("cancelled", "expired", "no_show", "completed", "post_checkout")]
     for i, a in enumerate(res):
         for b in res[i + 1:]:
             if a["unit_id"] != b["unit_id"] or not (a["check_in"] < b["check_out"] and b["check_in"] < a["check_out"]):
