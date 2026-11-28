@@ -22,3 +22,4 @@ Format: `## YYYY-MM-DD HH:MM CET - author - short title` then bullets with IDs.
 - Verified JavaScript syntax, 24 repository tests, and a headless-browser flow that opened the widget, sent a WLAN issue and displayed the Concierge reply.
 - Preview server started at `http://localhost:8768/static/stay.html?r=R-5001`. Live model replies require `GEMINI_API_KEY`; the tested preview used the existing deterministic fallback.
 - Released the widget claim. Next: review/merge branch and configure the live model plus reservation binding for the actual host page.
+- Opened draft PR #4: `https://github.com/Mulaydm10/tech-europe-big-berlin-hack/pull/4`.

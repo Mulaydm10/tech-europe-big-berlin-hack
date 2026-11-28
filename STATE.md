@@ -14,7 +14,7 @@
 - Guest issue-report widget and stay-page preview implemented on `ali/report-widget`; browser smoke sent a WLAN issue through `/api/message` and displayed the Concierge reply. Local preview: `http://localhost:8768/static/stay.html?r=R-5001`.
 
 ## In flight
-- Widget branch awaiting review/merge. The local preview server runs on port 8768.
+- Widget draft PR #4 (`ali/report-widget`) awaits review/merge. The local preview server runs on port 8768.
 
 ## Blocked
 - Nothing recorded as blocked. Build work cannot sensibly start until `Q-0001` to `Q-0003` close.
