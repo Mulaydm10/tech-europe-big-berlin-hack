@@ -230,7 +230,9 @@ class Agents:
         self._seed(chat, rid)
         if ops_update:
             chat.add_user("[OPS UPDATE - not from the guest, the guest has not seen this] " + ops_update +
-                          "\nDecide: does the guest need to know something now? If yes, reply_to_guest with only what "
+                          "\nPROACTIVE: if this update means the guest WILL hit a problem (lock battery low before arrival, building works, "
+                          "a code change, cleaning not really done, a broken item they were promised, a double booking), open_case now and "
+                          "hand_off_to_dispatch before the guest notices.\nDecide: does the guest need to know something now? If yes, reply_to_guest with only what "
                           "matters to them. If a decision is needed (e.g. pay a surcharge, book a hotel), hand_off_to_dispatch "
                           "with the event. If nothing changes for the guest, do not message them.")
         elif not self.e.messages[rid] or self.e.messages[rid][-1]["from"] != "guest":

@@ -12,8 +12,12 @@ from dataclasses import dataclass, field
 _client = None
 
 
-FALLBACKS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
-_sticky: str | None = None  # last model that answered; tried first next time
+# Best first. Quota (429) rejections come back in ~0.1 s, so trying the strong models first costs nothing and
+# upgrades automatically when quota/billing allows. Models that tend to time out (504) are left out of the chain.
+FALLBACKS = ["gemini-4-neon", "gemini-4-argon", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash-lite",
+             "gemini-3.1-flash-lite"]
+_sticky: str | None = None  # last model that answered
+_sticky_until = 0.0         # retry the stronger models after this
 
 
 def model() -> str:
@@ -21,12 +25,18 @@ def model() -> str:
 
 
 def _chain() -> list[str]:
+    import time
     seen, out = set(), []
-    for m in [_sticky, model(), *FALLBACKS]:
+    first = [_sticky] if _sticky and time.time() < _sticky_until else []
+    for m in [*first, model(), *FALLBACKS]:
         if m and m not in seen:
             seen.add(m)
             out.append(m)
     return out
+
+
+def active_model() -> str | None:
+    return _sticky
 
 
 def generate(contents, config):
@@ -36,7 +46,9 @@ def generate(contents, config):
     for m in _chain():
         try:
             resp = _get().models.generate_content(model=m, contents=contents, config=config)
-            _sticky = m
+            global _sticky_until
+            import time
+            _sticky, _sticky_until = m, time.time() + 90  # reuse for 90 s, then try the strong models again
             return resp
         except Exception as ex:  # noqa: BLE001
             last = ex

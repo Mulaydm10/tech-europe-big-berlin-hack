@@ -65,3 +65,11 @@ def test_rule_diagnosis_runs_on_self_serve():
     msg("R-5003", "wifi is not working")
     d = engine.cases["C-001"].diagnosis
     assert d and d["rounds"] == 1 and d["hypotheses"]
+
+
+def test_conflict_detector_finds_double_booking_in_arbio_data(monkeypatch):
+    monkeypatch.setenv("FIXFLOW_DATA", "arbio")
+    from app.engine import Engine
+    e = Engine()
+    dbl = [c for c in e.cases.values() if c.type == "double_booking"]
+    assert len(dbl) == 1 and any(e.tickets[t].team == "central_ops" for t in dbl[0].tickets)

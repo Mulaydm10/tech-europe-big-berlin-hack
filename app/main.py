@@ -89,6 +89,8 @@ def state(v: int | None = None):
     snap = engine.snapshot()
     snap["voice"] = voice.enabled()
     snap["live_calls"] = video_calls.active()
+    from . import llm
+    snap["model"] = llm.active_model()
     return snap
 
 

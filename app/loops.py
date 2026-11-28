@@ -69,6 +69,10 @@ ROUTES: dict[str, list[tuple[str, str, str]]] = {
              ("finops", "pet fee / deposit", "if allowed")],
     "parking": [("guest_comm", "check parking calendar, hold space, payment link", "same day"),
                 ("finops", "payment before access instructions", "always")],
+    "double_booking": [("central_ops", "confirm both paid, hold replacement: same building & type > same building equal/better > nearby same category > city", "at once"),
+                       ("guest_comm", "one option, honest apology, downgrade said clearly; closes only when guest confirms", "after hold"),
+                       ("cleaning", "fix cleanings of both flats", "after move"),
+                       ("guest_experience", "compensation / free cancellation of unused nights", "if no flat or guest says no")],
     "other": [("guest_comm", "answer or find the owner of the question", "first")],
 }
 
@@ -185,3 +189,44 @@ def tick(engine) -> list[str]:
                                 "input": {"actions": ", ".join(acted)}, "result": {}})
         engine.version += 1
     return acted
+
+
+# ---------------------------------------------------------------- conflict detector (proactive, cross-booking)
+def scan_conflicts(engine) -> list[str]:
+    """Find problems before a guest does: double bookings in the same unit. Opens a proactive case once."""
+    found = []
+    seen = engine.__dict__.setdefault("_conflicts", set())
+    res = [r for r in engine.reservations.values() if r.get("lifecycle") not in ("cancelled", "expired", "no_show", "completed", "post_checkout")]
+    for i, a in enumerate(res):
+        for b in res[i + 1:]:
+            if a["unit_id"] != b["unit_id"] or not (a["check_in"] < b["check_out"] and b["check_in"] < a["check_out"]):
+                continue
+            key = tuple(sorted((a["id"], b["id"])))
+            if key in seen:
+                continue
+            seen.add(key)
+            later = max(a, b, key=lambda r: r["check_in"])
+            earlier = a if later is b else b
+            for rid in (a["id"], b["id"]):
+                if rid not in engine.focus:
+                    engine.focus.append(rid)
+                    engine.messages.setdefault(rid, [])
+            unit = engine.units[later["unit_id"]]
+            case = engine.new_case(later["id"], "double_booking", "urgent",
+                                   f"Conflict detector: {unit['name']} is double-booked: {earlier['guest_name']} "
+                                   f"({earlier['channel']}, {earlier['check_in']:%d %b}-{earlier['check_out']:%d %b}) overlaps "
+                                   f"{later['guest_name']} ({later['channel']}, {later['check_in']:%d %b}-{later['check_out']:%d %b})")
+            case.status = "escalated"
+            engine.add_ticket(case, "central_ops", "unit", f"Double booking {unit['name']}: hold a replacement flat for "
+                              f"{later['guest_name']} before telling anyone", "urgent", 4,
+                              "Arbio process 10: check both are paid, hold the best replacement (same building first), one honest offer")
+            engine.add_ticket(case, "guest_comm", "reservation", f"Offer {later['guest_name']} the held flat (one option, apology, "
+                              "downgrade said clearly); case closes only when the guest confirms", "high", 24,
+                              "Arbio process 10: no answer is not a yes")
+            route_plan(engine, case)
+            found.append(f"double booking {unit['name']}")
+    if found:
+        engine.activity.append({"at": engine.now().isoformat(), "rid": None, "agent": "watcher", "tool": "conflict_scan",
+                                "input": {"actions": ", ".join(found)}, "result": {}})
+        engine.version += 1
+    return found
