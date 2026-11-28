@@ -112,6 +112,14 @@ class Engine:
         if self.arbio:  # Arbio's real conversation history, up to the snapshot
             for rid in self.focus:
                 self.messages[rid] = world.conversation_history(rid)
+            # a blank guest for live testing (no history, no situation)
+            u = next(iter(self.units))
+            self.reservations["rsv-test-guest"] = {"id": "rsv-test-guest", "unit_id": u, "guest_name": "Test Guest",
+                "guest_phone": None, "language": "en", "guests": 1, "check_in": now() - timedelta(days=1),
+                "check_out": now() + timedelta(days=2), "channel": "direct", "notes": "live test guest",
+                "lifecycle": "during_stay", "payment": "paid", "door_code": "2468", "nights": 3}
+            self.focus.insert(0, "rsv-test-guest")
+            self.messages["rsv-test-guest"] = []
             self._conflicts = set()
             loops.scan_conflicts(self)
             return
