@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-ink: #121212;
+  --color-quiet: #3f3f3f;
+  --color-muted: #939393;
+  --color-paper: #ffffff;
+  --color-mist: #f3f3f3;
+  --color-line: #e2e2e2;
+  --color-lime: #ddf299;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-plex), ui-monospace, monospace;
+  --radius-card: 1.25rem;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: #fff;
+  color: #121212;
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: #ddf299;
+  color: #121212;
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.marquee-track {
+  animation: marquee 56s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
+}
+
+.mono {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.desk {
+  font-family: var(--font-sans);
+  font-synthesis: none;
+}
+
+.desk .code {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.pill-lime {
+  display: inline-flex;
+  border-radius: 0.375rem;
+  background: #ddf299;
+  padding: 0.25rem 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}

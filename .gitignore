@@ -42,3 +42,9 @@ data/contacts.local.yaml
 # rulebook runtime state (answers + card edits are per-deployment)
 data/ledger_amendments.json
 data/team_card_edits.json
+
+# Next.js frontend
+web/node_modules/
+web/.next/
+web/.vercel/
+web/next-env.d.ts

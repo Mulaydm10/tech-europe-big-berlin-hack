@@ -1,0 +1,55 @@
+// The FixFlow engine (multi-agent AI, Playbook Ledger, live ops) runs as a FastAPI service.
+// Set NEXT_PUBLIC_FIXFLOW_API to its public URL; in development it defaults to the local one.
+export const FIXFLOW_API =
+  process.env.NEXT_PUBLIC_FIXFLOW_API?.replace(/\/$/, "") ?? "http://127.0.0.1:8077";
+
+export type Capability = string;
+
+export type TeamCard = {
+  team: string;
+  label: string;
+  icon: string;
+  may: Capability[];
+  may_not: Capability[];
+  limits: { spend_eur: number; compensation_eur: number };
+  note?: string;
+  edited?: boolean;
+  edited_by?: string;
+  sources?: Record<string, { rule: string; quote: string; doc: string; section: string; status: string }>;
+};
+
+export type Rule = {
+  id: string;
+  if: string;
+  then: string;
+  because: string;
+  status: "settled" | "contested" | "stale" | "gap";
+  scope?: "guest" | "internal";
+  note?: string | null;
+  case_types?: string[];
+  decider?: string | null;
+  debt: number;
+  amendments: { at: string; by: string; answer: string }[];
+  source: { doc: string; section: string; quote: string; written?: string; author?: string };
+};
+
+export type Rulebook = {
+  teams: Record<string, TeamCard>;
+  capabilities: Record<string, string>;
+  ledger: {
+    built_at: string;
+    sources: string[];
+    counts: Record<string, number>;
+    rules: Rule[];
+  };
+};
+
+export async function getRulebook(): Promise<Rulebook | null> {
+  try {
+    const r = await fetch(`${FIXFLOW_API}/api/rulebook`, { cache: "no-store" });
+    if (!r.ok) return null;
+    return (await r.json()) as Rulebook;
+  } catch {
+    return null; // the engine is not reachable from this deployment
+  }
+}

@@ -1,6 +1,6 @@
 // Context graph view: d3 force layout of everything FixFlow retrieved around one guest.
 (function(){
-const COLORS={guest:"#34d399",unit:"#10b981",building:"#14b8a6",property:"#0ea5e9",city:"#6366f1",notes:"#a78bfa",
+const COLORS={guest:"#34d399",unit:"#8fbf2f",building:"#14b8a6",property:"#0ea5e9",city:"#6366f1",notes:"#a78bfa",
   knowledge:"#c084fc",equipment:"#f59e0b",lock:"#fb923c",job:"#facc15",email:"#60a5fa",contact:"#94a3b8",
   case:"#f43f5e",diagnosis:"#e879f9",decision:"#fbbf24",ticket:"#fb7185",person:"#f97316",team:"#fdba74"};
 const LABEL={guest:"Guest",unit:"Apartment",building:"Building",property:"Property",city:"City",notes:"Notes",knowledge:"Knowledge",
