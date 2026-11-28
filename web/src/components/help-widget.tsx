@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { LiveHelp } from "@/components/live-help";
 import type { GuestSnapshot } from "@/lib/types";
 import { prettyDate } from "@/lib/time";
 
@@ -53,6 +54,9 @@ export function HelpWidget() {
   const [voice, setVoice] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceNote, setVoiceNote] = useState("");
+  // The button leads with the live agents; the sample playbook is the fallback when the engine
+  // is not reachable, or when the visitor asks for it.
+  const [mode, setMode] = useState<"live" | "sample">("live");
   const scroller = useRef<HTMLDivElement>(null);
   const spoken = useRef<string>("");
 
@@ -188,6 +192,10 @@ export function HelpWidget() {
           className="fixed inset-0 z-50 flex flex-col bg-white sm:inset-auto sm:right-6 sm:bottom-20 sm:h-[min(720px,calc(100dvh-7rem))] sm:w-[400px] sm:overflow-hidden sm:rounded-3xl sm:border sm:border-ink/10"
           aria-label="Help"
         >
+          {mode === "live" ? (
+            <LiveHelp onFallback={() => setMode("sample")} />
+          ) : (
+          <>
           <header className="flex items-start justify-between gap-3 border-b border-ink/10 px-4 py-4">
             <div>
               <p className="text-sm text-quiet">Sample stay</p>
@@ -293,8 +301,13 @@ export function HelpWidget() {
                 {listening ? "Listening" : "Dictate"}
               </button>
               {voiceNote ? <span className="normal-case tracking-normal">{voiceNote}</span> : null}
+              <button type="button" className="ml-auto" onClick={() => setMode("live")}>
+                Live agents
+              </button>
             </div>
           </form>
+          </>
+          )}
         </section>
       ) : null}
     </>
