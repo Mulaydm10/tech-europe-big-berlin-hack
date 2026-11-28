@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Arbio Stay · Help</title>
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script defer src="https://static.opentok.com/v2.35.1/js/opentok.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   body{font-family:Inter,system-ui,sans-serif}
@@ -46,6 +47,7 @@
   <!-- Call overlay -->
   <div id="call" class="hidden absolute inset-0 bg-slate-900 text-white flex flex-col">
     <video id="cam" autoplay playsinline muted class="hidden absolute inset-0 w-full h-full object-cover"></video>
+    <div id="remote" class="hidden absolute top-4 right-4 z-10 w-28 h-36 rounded-xl overflow-hidden border-2 border-white/70 bg-slate-700 shadow-lg"></div>
     <div class="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/70"></div>
     <div class="relative flex-1 flex flex-col items-center pt-14 px-6 text-center">
       <div id="avatar" class="w-24 h-24 rounded-full bg-emerald-500 grid place-items-center text-3xl font-bold">A</div>
@@ -69,6 +71,7 @@
 <script>
 const P = new URLSearchParams(location.search);
 let S=null, rid=P.get("r")||"R-5001", seen=0, mode=null, rec=null, stream=null, muted=false, speaking=false, busy=false;
+let vSession=null, vPublisher=null;
 const CHIPS=["My wifi doesn't work","It's freezing, heating is off","No hot water","I can't open the door","Water is leaking!","Can I check out later?","It works now, thank you!","Still waiting, nobody came"];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const md=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\n\[CAMERA\][^\n]*/,"");
@@ -137,16 +140,57 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let actx=null, proc=null, chunks=[], speechMs=0, silenceMs=0, player=null;
 const lang=()=>S.reservations[rid].language||"en";
 function setState(t){ document.getElementById("callState").textContent=t; }
+async function connectVonage(kind){
+  if(!window.OT) return false;
+  let issued=false;
+  try{
+    const response=await fetch("/api/call/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reservation_id:rid})});
+    if(!response.ok) return false;
+    issued=true;
+    const {applicationId,sessionId,token}=await response.json();
+    const session=OT.initSession(applicationId,sessionId);
+    vSession=session;
+    session.on("streamCreated",event=>{
+      if(!mode) return;
+      const remote=document.getElementById("remote"); remote.replaceChildren();
+      remote.classList.toggle("hidden",kind!=="video");
+      session.subscribe(event.stream,remote,{insertMode:"append",width:"100%",height:"100%",subscribeToAudio:true,subscribeToVideo:kind==="video"},error=>{
+        if(error) setState("The colleague's media could not connect");
+      });
+    });
+    session.on("streamDestroyed",()=>{const remote=document.getElementById("remote");remote.replaceChildren();remote.classList.add("hidden");});
+    await new Promise((resolve,reject)=>session.connect(token,error=>error?reject(error):resolve()));
+    if(!mode) throw Error("call ended");
+    const publisher=await new Promise((resolve,reject)=>{
+      const p=OT.initPublisher(null,{insertDefaultUI:false,audioSource:stream.getAudioTracks()[0],
+        videoSource:kind==="video"?stream.getVideoTracks()[0]:false,publishAudio:true,publishVideo:kind==="video"},
+        error=>error?reject(error):resolve(p));
+    });
+    vPublisher=publisher;
+    await new Promise((resolve,reject)=>session.publish(publisher,error=>error?reject(error):resolve()));
+    return true;
+  }catch(error){
+    console.warn("Vonage call unavailable; using browser call",error);
+    if(vSession) vSession.disconnect();
+    if(vPublisher) vPublisher.destroy();
+    vSession=null;vPublisher=null;
+    if(issued) await post("/api/call/end",{reservation_id:rid});
+    return false;
+  }
+}
 async function startCall(kind){
-  mode=kind; post("/api/channel",{reservation_id:rid,channel:kind});
+  mode=kind; muted=false; await post("/api/channel",{reservation_id:rid,channel:kind});
   document.getElementById("call").classList.remove("hidden");
   const cam=document.getElementById("cam");
   try{
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:kind==="video"?{facingMode:"environment"}:false});
     if(kind==="video"){ cam.srcObject=stream; cam.classList.remove("hidden"); document.getElementById("avatar").classList.add("hidden"); }
     document.getElementById("camBtn").classList.toggle("hidden",kind!=="video");
-  }catch(e){ setState(window.isSecureContext?"Camera/mic blocked: allow access":"Calls need https or localhost"); return; }
-  document.getElementById("sub").textContent=S.voice?"Voice by Gradium":"Browser voice";
+  }catch(e){ mode=null; post("/api/channel",{reservation_id:rid,channel:"chat"});
+    setState(window.isSecureContext?"Camera/mic blocked: allow access":"Calls need https or localhost"); return; }
+  const live=await connectVonage(kind);
+  if(!mode) return;
+  document.getElementById("sub").textContent=live?"Live call + AI concierge":S.voice?"Voice by Gradium":"Browser voice";
   if(S.voice) startCapture(); else startBrowserSR();
   speak(kind==="video"?"Hi, this is Arbio. I can see your camera now. What's going on?":"Hi, this is Arbio. How can I help?");
 }
@@ -211,14 +255,21 @@ async function speak(text){
   const u=new SpeechSynthesisUtterance(text); u.lang=lang()==="de"?"de-DE":"en-GB"; u.rate=1.05; u.onend=done;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
-function toggleMute(){ muted=!muted; document.getElementById("muteBtn").textContent=muted?"Unmute":"Mute"; if(muted){try{rec&&rec.abort()}catch(_){} setState("Muted");} else listen(); }
+function toggleMute(){ muted=!muted; document.getElementById("muteBtn").textContent=muted?"Unmute":"Mute";
+  if(vPublisher) vPublisher.publishAudio(!muted);
+  if(muted){try{rec&&rec.abort()}catch(_){} setState("Muted");} else listen(); }
 function endCall(){ mode=null; speechSynthesis.cancel(); if(player) player.pause(); try{rec&&rec.abort()}catch(_){} rec=null;
+  if(vSession) vSession.disconnect(); if(vPublisher) vPublisher.destroy(); vSession=null;vPublisher=null;
+  const remote=document.getElementById("remote");remote.replaceChildren();remote.classList.add("hidden");
   if(proc){proc.disconnect(); proc=null;} if(actx){actx.close(); actx=null;}
   if(stream) stream.getTracks().forEach(t=>t.stop()); stream=null;
   const cam=document.getElementById("cam"); cam.srcObject=null; cam.classList.add("hidden"); document.getElementById("avatar").classList.remove("hidden");
-  document.getElementById("call").classList.add("hidden"); post("/api/channel",{reservation_id:rid,channel:"chat"}); render(); }
+  document.getElementById("call").classList.add("hidden"); post("/api/call/end",{reservation_id:rid}); post("/api/channel",{reservation_id:rid,channel:"chat"}); render(); }
 
 load(); setInterval(()=>{ if(!busy) load(); }, 2500);
+window.addEventListener("pagehide",()=>{
+  if(mode) navigator.sendBeacon("/api/call/end",new Blob([JSON.stringify({reservation_id:rid})],{type:"application/json"}));
+});
 </script>
 </body>
 </html>
