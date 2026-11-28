@@ -164,7 +164,7 @@ function drawer(){
     <h2 class="text-lg font-semibold mt-2 leading-snug">${esc(t.title)}</h2>
     <div class="text-sm mt-1" data-sla="${t.id}">${sla(t)}</div>
     <div class="grid grid-cols-2 gap-3 mt-4 text-xs">
-      <label class="block"><span class="text-slate-400">Owner</span><select onchange="patch('${t.id}',{assignee:this.value})" class="mt-1 w-full border border-slate-300 rounded-md px-2 py-1.5">${S.teams[t.team].members.map(m=>`<option ${m===t.assignee?"selected":""}>${esc(m)}</option>`).join("")}</select></label>
+      <label class="block"><span class="text-slate-400">Owner</span><select onchange="patch('${t.id}',{assignee:this.value})" class="mt-1 w-full border border-slate-300 rounded-md px-2 py-1.5">${S.teams[t.team].members.map(m=>`<option value="${esc(m.name)}" ${m.name===t.assignee?"selected":""}>${esc(m.name)} · ${esc((m.skills||[]).join(", "))}</option>`).join("")}</select></label>
       <label class="block"><span class="text-slate-400">Priority</span><select onchange="patch('${t.id}',{priority:this.value})" class="mt-1 w-full border border-slate-300 rounded-md px-2 py-1.5">${PR.map(p=>`<option ${p===t.priority?"selected":""}>${p}</option>`).join("")}</select></label>
       <div><span class="text-slate-400">Scope</span><div class="mt-1 font-medium">${SCOPE[t.scope]}</div></div>
       <div><span class="text-slate-400">Due</span><div class="mt-1 font-medium">${dt(t.due)}</div></div>
@@ -176,6 +176,11 @@ function drawer(){
       <div class="text-sm font-medium mt-1">${esc(r.guest_name)} · ${esc(r.unit_name)}</div>
       <div class="text-xs text-slate-500">${c.id} · ${esc(c.label)} · check-out ${dt(r.check_out)}</div>
       ${t.linked_cases.length>1?`<div class="text-xs text-violet-700 mt-1">Also reported in ${t.linked_cases.filter(x=>x!==t.case_id).map(x=>`${x} (${esc(S.reservations[S.cases[x].reservation_id].guest_name)})`).join(", ")}</div>`:""}
+      ${(()=>{const v=S.verdicts[t.case_id]; if(!v) return ""; const col={auto:"bg-emerald-100 text-emerald-800",assist:"bg-sky-100 text-sky-800",escalate:"bg-amber-100 text-amber-800",emergency:"bg-red-600 text-white"}[v.mode];
+        return `<div class="mt-3 rounded-md bg-white border border-slate-200 p-2"><div class="flex items-center gap-2"><span class="text-[11px] uppercase tracking-wide font-semibold text-slate-400">Decision engine</span><span class="text-[11px] px-2 py-0.5 rounded-full ${col}">${v.mode}</span><span class="ml-auto text-xs font-semibold">score ${v.score}/100</span></div>
+        <div class="mt-1.5 h-1.5 rounded bg-slate-100"><div class="h-1.5 rounded ${v.score>=70?"bg-red-500":v.score>=50?"bg-orange-500":v.score>=32?"bg-amber-400":"bg-emerald-500"}" style="width:${v.score}%"></div></div>
+        <div class="mt-1.5 text-[11px] text-slate-500">can solve remotely: <b>${v.can_ground?"yes":"no"}</b> · safe to automate: <b>${v.should_automate?"yes":"no"}</b></div>
+        <ul class="mt-1 text-[11px] text-slate-600 list-disc pl-4">${v.reasons.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`})()}
       <div id="cp" class="mt-3 text-xs text-slate-400">Loading copilot…</div>
     </div>
     <div class="mt-5 text-[11px] uppercase tracking-wide font-semibold text-slate-400 mb-2">History</div>

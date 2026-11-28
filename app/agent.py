@@ -90,6 +90,7 @@ The guest is in the apartment and something is wrong. Solve as much as you can y
 - When remote fixing is exhausted or it needs someone on site: hand_off_to_dispatch, then tell the guest what was arranged and when.
 - New info on a handed-off case (worse, still waiting, new detail): hand_off_to_dispatch again with event set.
 - When the guest confirms it works: resolve_case.
+DECISION ENGINE: live context carries decision_engine_verdicts per case. It is binding: "emergency" -> safety instruction then hand_off_to_dispatch now; "escalate" -> hand off / update dispatch; "assist" -> keep the reply short and say a colleague is joining (a human reviews); "auto" -> keep solving yourself.
 Always end your turn with reply_to_guest (or show_guide/ask_to_see, which also message the guest). Never invent apartment facts. Never mention ticket IDs or internal teams by codename. Write in the guest's language (reservation.language).
 CHANNEL tells you if the guest is in chat, on a voice call or on a video call: on calls be brief and conversational."""
 
@@ -151,6 +152,8 @@ class Agents:
             "reservation": {k: _iso(v) for k, v in r.items()}, "unit": u, "building": b,
             "next_guest_in_this_unit": {"name": nxt["guest_name"], "check_in": _iso(nxt["check_in"]),
                                         "guests": nxt["guests"], "notes": nxt["notes"]} if nxt else None,
+            "decision_engine_verdicts": {cid: {k: v[k] for k in ("mode", "priority", "score", "reasons")}
+                                         for cid, v in e.verdicts.items() if e.cases[cid].reservation_id == rid},
             "this_guest_cases": [{"id": c.id, "type": c.type, "status": c.status, "priority": c.priority,
                                   "tickets": c.tickets, "timeline": [x["text"] for x in c.timeline][-6:]}
                                  for c in e.cases.values() if c.reservation_id == rid],

@@ -5,11 +5,11 @@
 # Placeholders like {wifi_password} are filled from the unit / reservation record.
 
 teams:
-  maintenance: {label: Maintenance, color: amber, members: [Marco (plumber), Lena (electrician), Yusuf (handyman)]}
-  cleaning: {label: Cleaning, color: sky, members: [Ana, Piotr]}
-  field: {label: Local Field Team, color: violet, members: [Tom (Berlin), Sara (Munich)]}
-  guest_comms: {label: Guest Communication, color: emerald, members: [Julia, Ben]}
-  revenue: {label: Reservations, color: rose, members: [Clara]}
+  maintenance: {label: Maintenance, color: amber, members: [{name: Marco, skills: [plumbing, heating], city: Berlin}, {name: Lena, skills: [internet, electrics, appliances]}, {name: Yusuf, skills: [appliances, access, heating], city: Munich}]}
+  cleaning: {label: Cleaning, color: sky, members: [{name: Ana, skills: [cleaning], city: Berlin}, {name: Piotr, skills: [cleaning], city: Munich}]}
+  field: {label: Local Field Team, color: violet, members: [{name: Tom, skills: [access, neighbours, inspection], city: Berlin}, {name: Sara, skills: [access, neighbours, inspection], city: Munich}]}
+  guest_comms: {label: Guest Communication, color: emerald, members: [{name: Julia, skills: [guest, refunds]}, {name: Ben, skills: [guest]}]}
+  revenue: {label: Reservations, color: rose, members: [{name: Clara, skills: [reservations, refunds]}]}
 
 cases:
   wifi:
@@ -60,7 +60,7 @@ cases:
 
   leak:
     label: Water leak
-    keywords: [leak, leaking, flood, flooding, water on the floor, dripping, pipe burst]
+    keywords: [leak, leaking, flood, flooding, water on the floor, dripping, pipe burst, pouring, water from the ceiling, wet ceiling]
     severity: emergency
     self_serve: []
     guest_safety: "If water is near sockets, switch off the power at the breaker box ({breaker_box}). If you can, close the water tap under the sink."

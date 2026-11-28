@@ -12,6 +12,7 @@ import yaml
 
 from . import data, llm
 from .agent import Agents
+from . import decision
 
 PLAYBOOK = yaml.safe_load((Path(__file__).parent / "playbook.yaml").read_text())
 SEVERITY_RANK = {"low": 0, "normal": 1, "high": 2, "urgent": 3, "emergency": 4}
@@ -85,6 +86,7 @@ class Engine:
         self.tickets: dict[str, Ticket] = {}
         self.messages: dict[str, list[dict]] = {r: [] for r in self.reservations}
         self.activity: list[dict] = []
+        self.verdicts: dict[str, dict] = {}
         self.version = 0
         self.channel: dict[str, str] = {}
         self.copilot_cache: dict[str, tuple] = {}
@@ -145,15 +147,37 @@ class Engine:
             self.channel[rid] = channel
         self._say(rid, "guest", text, {"channel": self.channel.get(rid, "chat"), "image": bool(image_b64)})
         start = len(self.messages[rid])
+        self._assess(rid, text)
         if self.agent.enabled():
             if image_b64:
                 seen = self.agent.look(rid, image_b64)
                 if seen:
                     self.messages[rid][start - 1]["text"] += f"\n[CAMERA] {seen}"
             if self.agent.concierge(rid):
+                self._enforce(rid, text)
                 return self.messages[rid][start:]
         self._rule_path(rid, text)
+        self._enforce(rid, text)
         return self.messages[rid][start:]
+
+    def _assess(self, rid: str, text: str) -> None:
+        c = self.open_case(rid)
+        if c:
+            v = decision.assess(self, c, text, now())
+            self.verdicts[c.id] = v.as_dict()
+            c.log(f"Decision engine: {v.mode.upper()} · score {v.score} · {v.priority}")
+            self.version += 1
+
+    def _enforce(self, rid: str, text: str) -> None:
+        """Hard guardrail: an emergency verdict must end with a team dispatched, whatever the model did."""
+        for c in self.cases.values():
+            if c.reservation_id != rid or c.status == "resolved":
+                continue
+            v = decision.assess(self, c, text, now())
+            self.verdicts[c.id] = v.as_dict()
+            if v.mode == "emergency" and not c.tickets:
+                c.log("Decision engine override: emergency without a dispatch -> playbook tickets")
+                self._escalate(c)
 
     def _rule_path(self, rid: str, text: str) -> None:
         """Deterministic fallback: same playbook, no model. Used without an API key or if the model fails."""
@@ -213,26 +237,22 @@ class Engine:
             if existing.id not in case.tickets:
                 case.tickets.append(existing.id)
             return existing, True
+        floor = self.verdicts.get(case.id, {}).get("priority")
+        if floor and SEVERITY_RANK[floor] > SEVERITY_RANK[priority]:
+            reason += f" [decision engine raised priority {priority} -> {floor}]"
+            priority = floor
         due, note = self._due(scope, unit["id"], sla_hours)
         tk = Ticket(id=f"T-{next(self._ticket_ids):03d}", case_id=case.id, team=team, scope=scope, title=title,
                     unit_id=unit["id"], building_id=unit["building_id"],
                     reservation_id=case.reservation_id if scope == "reservation" else None,
                     priority=priority, due=due, linked_cases=[case.id])
-        tk.assignee = self._least_loaded(team, unit["building_id"])
-        tk.log(f"Created from {case.id}, owner: {PLAYBOOK['teams'][team]['label']} -> {tk.assignee}. {reason}")
+        tk.assignee, why = decision.pick_assignee(self, team, case.type, unit["building_id"])
+        tk.log(f"Created from {case.id}, owner: {PLAYBOOK['teams'][team]['label']} -> {tk.assignee} ({why}). {reason}")
         if note:
             tk.log(note)
         self.tickets[tk.id] = tk
         case.tickets.append(tk.id)
         return tk, False
-
-    def _least_loaded(self, team: str, building_id: str) -> str:
-        """Route to the team member with the fewest open tickets (local field staff by city first)."""
-        members = PLAYBOOK["teams"][team]["members"]
-        city = self.buildings[building_id]["city"]
-        local = [m for m in members if city in m] or members
-        load = {m: sum(t.assignee == m and t.status != "done" for t in self.tickets.values()) for m in local}
-        return min(local, key=lambda m: (load[m], local.index(m)))
 
     def update_ticket(self, tid: str, *, status: str | None = None, priority: str | None = None,
                       assignee: str | None = None, note: str | None = None, by: str = "ops") -> Ticket:
@@ -243,7 +263,7 @@ class Engine:
             tk.log(f"Priority {tk.priority} -> {priority} ({by})", "team")
             tk.priority = priority
         if assignee and assignee != tk.assignee:
-            if assignee not in PLAYBOOK["teams"][tk.team]["members"]:
+            if assignee not in [m["name"] for m in PLAYBOOK["teams"][tk.team]["members"]]:
                 raise ValueError("assignee not in team")
             tk.log(f"Reassigned {tk.assignee} -> {assignee} ({by})", "team")
             tk.assignee = assignee
@@ -452,6 +472,7 @@ class Engine:
             "now": now().isoformat(),
             "llm": llm.enabled(),
             "activity": self.activity[-80:],
+            "verdicts": self.verdicts,
             "channel": self.channel,
             "guides": {k: {"title": g["title"], "steps": g["steps"], "video": g.get("video")} for k, g in PLAYBOOK["guides"].items()},
             "teams": PLAYBOOK["teams"],

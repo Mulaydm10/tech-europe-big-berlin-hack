@@ -1,0 +1,49 @@
+from datetime import timedelta
+
+from fastapi.testclient import TestClient
+
+from app import decision
+from app.main import app, engine
+
+c = TestClient(app)
+
+
+def setup_function():
+    c.post("/api/reset")
+
+
+def msg(rid, text):
+    c.post("/api/message", json={"reservation_id": rid, "text": text})
+
+
+def test_wifi_is_auto():
+    msg("R-5003", "my wifi is not working")
+    v = c.get("/api/state").json()["verdicts"]["C-001"]
+    assert v["mode"] == "auto" and v["can_ground"]
+
+
+def test_leak_is_emergency_and_top_priority():
+    msg("R-5003", "water pouring from the ceiling")
+    case = engine.cases["C-001"]
+    v = decision.assess(engine, case, "water pouring from the ceiling", engine.now())
+    assert v.mode == "emergency" and v.priority == "emergency" and v.score >= 70
+
+
+def test_asking_for_human_forces_assist():
+    msg("R-5003", "wifi broken")
+    v = decision.assess(engine, engine.cases["C-001"], "I want to speak to a real person", engine.now())
+    assert v.mode == "assist" and not v.should_automate
+
+
+def test_next_guest_and_vulnerability_raise_score():
+    msg("R-5001", "the heating is broken")  # R-5002 (toddler) arrives in ~2 days
+    engine.reservations["R-5002"]["check_in"] = engine.now() + timedelta(hours=10)
+    v = decision.assess(engine, engine.cases["C-001"], "the heating is broken", engine.now())
+    assert any("next guest" in r for r in v.reasons)
+
+
+def test_skill_and_location_routing():
+    name, why = decision.pick_assignee(engine, "maintenance", "leak", "B-KRZ")
+    assert name == "Marco" and "plumbing" in why
+    name, _ = decision.pick_assignee(engine, "field", "access", "B-SCH")
+    assert name == "Sara"
