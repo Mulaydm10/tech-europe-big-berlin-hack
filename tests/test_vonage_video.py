@@ -54,3 +54,25 @@ def test_guest_and_ops_share_session_but_not_token(monkeypatch):
     assert client.post("/api/call/end", json={"reservation_id": "R-5001"}).status_code == 200
     assert client.post("/api/call/join", json={"reservation_id": "R-5001"}).status_code == 404
     assert client.get("/api/state").json()["live_calls"] == []
+
+
+def test_vonage_sdk_signs_distinct_publisher_tokens_without_network(monkeypatch, tmp_path):
+    """Exercise the actual SDK/auth path while replacing only the network session call."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from vonage_video.video import Video
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    private_key = tmp_path / "private.key"
+    private_key.write_bytes(key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    monkeypatch.setenv("VONAGE_APPLICATION_ID", "11111111-1111-1111-1111-111111111111")
+    monkeypatch.setenv("VONAGE_PRIVATE_KEY_PATH", str(private_key))
+    monkeypatch.setattr(Video, "create_session", lambda self, options=None: SimpleNamespace(session_id="test-session"))
+
+    guest = client.post("/api/call/start", json={"reservation_id": "R-5001"})
+    ops = client.post("/api/call/join", json={"reservation_id": "R-5001"})
+    assert guest.status_code == ops.status_code == 200
+    assert guest.json()["sessionId"] == ops.json()["sessionId"] == "test-session"
+    assert guest.json()["token"] != ops.json()["token"]
+    assert len(guest.json()["token"].split(".")) == 3
