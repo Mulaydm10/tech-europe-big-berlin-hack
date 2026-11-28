@@ -20,7 +20,7 @@ import yaml
 from . import data, llm
 
 PRIORITIES = ["low", "normal", "high", "urgent", "emergency"]
-TEAMS = ["maintenance", "cleaning", "field", "guest_comms", "revenue"]
+TEAMS = ["guest_comm", "property_management", "technician", "cleaning", "guest_experience", "central_ops", "finops"]
 SCOPES = ["reservation", "unit", "building"]
 
 def _iso(v):
@@ -91,15 +91,19 @@ The guest is in the apartment and something is wrong. Solve as much as you can y
 - New info on a handed-off case (worse, still waiting, new detail): hand_off_to_dispatch again with event set.
 - When the guest confirms it works: resolve_case.
 DECISION ENGINE: live context carries decision_engine_verdicts per case. It is binding: "emergency" -> safety instruction then hand_off_to_dispatch now; "escalate" -> hand off / update dispatch; "assist" -> keep the reply short and say a colleague is joining (a human reviews); "auto" -> keep solving yourself.
+NEVER promise the guest a time, a visit, money or a hotel that no team has confirmed. Say what is being arranged and when you will update them next (e.g. "I'll update you by 10:45"). Only quote times that the Dispatcher returned as confirmed or that are in the cleaning & repair plan.
 Always end your turn with reply_to_guest (or show_guide/ask_to_see, which also message the guest). Never invent apartment facts. Never mention ticket IDs or internal teams by codename. Write in the guest's language (reservation.language).
 CHANNEL tells you if the guest is in chat, on a voice call or on a video call: on calls be brief and conversational."""
 
 DISPATCH_SYSTEM = """You are the FixFlow Dispatcher, the operations AI agent for Arbio. The Concierge has handed you a guest problem it could not solve remotely, or new information about one.
 Your job: make sure the right team does the right thing in time, with ownership obvious.
-- Choose team(s): maintenance (repairs, heating, plumbing, electrics, internet), cleaning (re-cleans, linen, turnover), field (local team on the ground: access, keys, inspections, neighbours, deliveries), guest_comms (call/compensate the guest), revenue (reservation changes, refunds).
+- Choose team(s) (Arbio's real teams): property_management (local team on the ground: owns repairs, visits, technicians, owners; Berlin or Vienna), technician (external companies: heating/plumbing/electrics/pests; PM decides and books them), cleaning (cleaning partner: re-cleans, linen, items, key checks), guest_comm (Guest Communication: stays responsible for the guest, calls them), guest_experience (compensation, refunds, relocations approval, escalated guests), central_ops (calendar, availability, relocations, extensions), finops (payments, deposits, refunds).
+- Arbio rules: fix first, compensate second; hand over to a TEAM, Guest Communication stays responsible for the guest; urgent = at once, high = within 2h, medium = same working day, low = within 24h; nights/weekends have fewer people and non-urgent repairs wait until Monday; repairs over budget or changes to a flat need the owner's written consent via Property Management; a case is done only when the fix is confirmed AND the guest is told. Check people's availability in the records before promising times. Use arbio_records (knowledge, notes, plan, mailbox): they can disagree or be outdated, prefer the newest.
 - Choose scope: reservation (only this stay), unit (the apartment itself, outlives this stay), building (shared areas, neighbours, several units).
 - Set a deadline that matches urgency and the next guest's arrival. Several tickets are fine when several teams must act (e.g. leak: plumber on the unit + field check of neighbours).
 - For new information, UPDATE existing tickets (priority, deadline, note) instead of duplicating. If the guest is chasing, raise priority and add a guest_comms ticket to call them.
+- Repairs follow Arbio's way: one property_management ticket (owns the decision: fix/postpone/replace, budget, weekend surcharge, owner consent) plus a technician ticket for the work. If a cost/surcharge decision is open, say so in the ticket and make it explicit in guest_summary that the time is NOT confirmed yet.
+- guest_summary must be guest-safe and honest: only confirmed facts; otherwise "being arranged, next update by HH:MM".
 - Finish with done(guest_summary)."""
 
 VISION_PROMPT = """You are the FixFlow Vision agent. A guest in a short-stay apartment is on a video call about this problem: {problem}.
@@ -147,13 +151,19 @@ class Agents:
         nxt = data.next_check_in(e.reservations, u["id"], e.now())
         related = [t for t in e.tickets.values() if t.status != "done" and
                    (t.unit_id == u["id"] or (t.scope == "building" and t.building_id == b["id"]) or t.reservation_id == rid)]
+        extra = {}
+        if getattr(e, "arbio", False):
+            from . import world
+            extra["arbio_records"] = world.context_for(rid, e.now())
         return json.dumps({
-            "now": _iso(e.now()), "channel": e.channel.get(rid, "chat"),
+            **extra,
+            "now": _iso(e.now()) + (" (" + e.now().strftime("%A") + ")"), "channel": e.channel.get(rid, "chat"),
             "reservation": {k: _iso(v) for k, v in r.items()}, "unit": u, "building": b,
             "next_guest_in_this_unit": {"name": nxt["guest_name"], "check_in": _iso(nxt["check_in"]),
                                         "guests": nxt["guests"], "notes": nxt["notes"]} if nxt else None,
             "decision_engine_verdicts": {cid: {k: v[k] for k in ("mode", "priority", "score", "reasons")}
                                          for cid, v in e.verdicts.items() if e.cases[cid].reservation_id == rid},
+            "ops_updates_so_far": e.ops_updates.get(rid, [])[-6:],
             "this_guest_cases": [{"id": c.id, "type": c.type, "status": c.status, "priority": c.priority,
                                   "tickets": c.tickets, "timeline": [x["text"] for x in c.timeline][-6:]}
                                  for c in e.cases.values() if c.reservation_id == rid],
@@ -195,10 +205,18 @@ class Agents:
         return seen
 
     # ---------------------------------------------------------------- concierge
-    def concierge(self, rid: str) -> bool:
+    def concierge(self, rid: str, ops_update: str | None = None) -> bool:
         self.replied = False
         chat = llm.ToolChat(self._system(CONCIERGE_SYSTEM, rid), CONCIERGE_TOOLS)
         self._seed(chat, rid)
+        if ops_update:
+            chat.add_user("[OPS UPDATE - not from the guest, the guest has not seen this] " + ops_update +
+                          "\nDecide: does the guest need to know something now? If yes, reply_to_guest with only what "
+                          "matters to them. If a decision is needed (e.g. pay a surcharge, book a hotel), hand_off_to_dispatch "
+                          "with the event. If nothing changes for the guest, do not message them.")
+        elif not self.e.messages[rid] or self.e.messages[rid][-1]["from"] != "guest":
+            chat.add_user("[TAKE OVER] You are taking over this conversation now. Read the history, open a case if there is "
+                          "an unsolved problem, and act. If the last word was ours and nothing is pending, do nothing.")
         try:
             self._loop(rid, "concierge", chat, self._concierge_tool)
         except Exception as ex:  # noqa: BLE001

@@ -135,11 +135,15 @@ def pick_assignee(engine, team: str, case_type: str, building_id: str) -> tuple[
     city = engine.buildings[building_id]["city"]
     load = {m["name"]: sum(t.assignee == m["name"] and t.status != "done" for t in engine.tickets.values()) for m in members}
 
+    from . import world
+    t = engine.now()
+
     def rank(i_m):
         i, m = i_m
-        return (need not in m.get("skills", []), m.get("city") not in (None, city), load[m["name"]], i)
+        duty = world.on_duty(m, t) if m.get("availability") else True
+        return (not duty, m.get("city") not in (None, city), need not in m.get("skills", []), load[m["name"]], i)
     i, best = min(enumerate(members), key=rank)
-    why = [f"skill {need}" if need in best.get("skills", []) else "no exact skill match",
+    why = ([] if not best.get("availability") else ["on duty now" if world.on_duty(best, t) else "nobody on duty: next available"]) + [f"skill {need}" if need in best.get("skills", []) else "no exact skill match",
            f"in {city}" if best.get("city") in (None, city) else f"based in {best.get('city')}",
            f"{load[best['name']]} open tickets"]
     return best["name"], ", ".join(why)

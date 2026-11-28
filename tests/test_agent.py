@@ -46,9 +46,9 @@ def test_agent_opens_case_tickets_and_replies(monkeypatch):
         [block_tool(2, "hand_off_to_dispatch", {"case_id": "C-001", "summary": "ceiling leak", "tried": "nothing, emergency",
                                                 "urgency": "emergency"})],
         # dispatcher turn (nested loop shares the fake client)
-        [block_tool(3, "create_ticket", {"case_id": "C-001", "team": "maintenance", "scope": "unit",
+        [block_tool(3, "create_ticket", {"case_id": "C-001", "team": "technician", "scope": "unit",
                                          "title": "Leak", "priority": "emergency", "due_in_hours": 1, "reason": "water"}),
-         block_tool(4, "create_ticket", {"case_id": "C-001", "team": "field", "scope": "building",
+         block_tool(4, "create_ticket", {"case_id": "C-001", "team": "property_management", "scope": "building",
                                          "title": "Check neighbours", "priority": "high", "due_in_hours": 2, "reason": "upstairs"})],
         [block_tool(5, "done", {"guest_summary": "Plumber within 1h"})],
         # back to concierge

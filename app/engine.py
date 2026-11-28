@@ -15,6 +15,7 @@ from .agent import Agents
 from . import decision
 
 PLAYBOOK = yaml.safe_load((Path(__file__).parent / "playbook.yaml").read_text())
+SYNTH_TEAMS = PLAYBOOK["teams"]
 SEVERITY_RANK = {"low": 0, "normal": 1, "high": 2, "urgent": 3, "emergency": 4}
 
 FIXED = re.compile(r"\b(yes|yep|works|working now|fixed|solved|that did it|it's ok|all good|perfect|great,? thanks)\b", re.I)
@@ -23,6 +24,10 @@ CHASE = re.compile(r"(still waiting|nobody came|no one came|anyone coming|when w
 
 
 def now() -> datetime:
+    """Simulated Arbio clock (starts at their snapshot) in Arbio mode, wall clock otherwise."""
+    from . import world
+    if data.arbio_mode() and world.CLOCK:
+        return world.CLOCK.now()
     return datetime.now().replace(second=0, microsecond=0)
 
 
@@ -81,17 +86,30 @@ class Engine:
 
     # ---------- state ----------
     def reset(self) -> None:
+        from . import world
+        self.arbio = data.arbio_mode()
+        if self.arbio:
+            world.CLOCK.reset()
+            PLAYBOOK["teams"] = world.teams()
+        else:
+            PLAYBOOK["teams"] = SYNTH_TEAMS
         self.buildings, self.units, self.reservations = data.build()
         self.cases: dict[str, Case] = {}
         self.tickets: dict[str, Ticket] = {}
         self.messages: dict[str, list[dict]] = {r: [] for r in self.reservations}
         self.activity: list[dict] = []
         self.verdicts: dict[str, dict] = {}
+        self.ops_updates: dict[str, list[str]] = {}
         self.version = 0
         self.channel: dict[str, str] = {}
         self.copilot_cache: dict[str, tuple] = {}
         self._case_ids = itertools.count(1)
         self._ticket_ids = itertools.count(1)
+        self.focus = world.interesting_reservations(now()) if self.arbio else list(self.reservations)
+        if self.arbio:  # Arbio's real conversation history, up to the snapshot
+            for rid in self.focus:
+                self.messages[rid] = world.conversation_history(rid)
+            return
         for rid, r in self.reservations.items():
             if r["check_in"] <= now():
                 self._say(rid, "host", f"Hi {r['guest_name'].split()[0]}, welcome to "
@@ -102,6 +120,8 @@ class Engine:
         u = self.units[r["unit_id"]]
         b = self.buildings[u["building_id"]]
         ctx = {**u, "unit_name": u["name"], "building_name": b["name"], "guest_name": r["guest_name"]}
+        if r.get("door_code"):
+            ctx["door_code"] = r["door_code"]
         ctx.update(extra or {})
         return ctx
 
@@ -158,6 +178,42 @@ class Engine:
                 return self.messages[rid][start:]
         self._rule_path(rid, text)
         self._enforce(rid, text)
+        return self.messages[rid][start:]
+
+    # ---------- situation replay (Arbio's timed events) ----------
+    def take_over(self, rid: str) -> list[dict]:
+        """Pick up a conversation that is already in flight at the snapshot (no new guest message)."""
+        start = len(self.messages[rid])
+        last_guest = next((m["text"] for m in reversed(self.messages[rid]) if m["from"] == "guest"), "")
+        self._assess(rid, last_guest)
+        if self.agent.enabled() and self.agent.concierge(rid):
+            self._enforce(rid, last_guest)
+            return self.messages[rid][start:]
+        if last_guest and not self.open_case(rid):
+            ctype = self.classify(last_guest)
+            if ctype:
+                self._start_case(rid, ctype)
+        self._enforce(rid, last_guest)
+        return self.messages[rid][start:]
+
+    def world_event(self, rid: str, kind: str, by: str, text: str) -> list[dict]:
+        """Something happens outside the chat: a technician calls back, an email, an outage, a lock battery."""
+        self.activity.append({"at": now().isoformat(), "rid": rid, "agent": "world", "tool": kind,
+                              "input": {"by": by, "text": text}, "result": {}})
+        self.version += 1
+        start = len(self.messages[rid])
+        case = self.open_case(rid)
+        if case:
+            case.log(f"{kind.replace('_', ' ')} from {by}: {text[:160]}")
+            for tid in case.tickets:
+                self.tickets[tid].log(f"{kind.replace('_', ' ')} ({by}): {text[:200]}", "world")
+        self.ops_updates.setdefault(rid, []).append(f"[{now():%H:%M}] {kind} from {by}: {text}")
+        if self.agent.enabled():
+            if case and case.status == "escalated":
+                self.agent.dispatch(rid, case, {"case_id": case.id, "summary": "new information from outside the chat",
+                                                "tried": "", "urgency": case.priority, "event": f"{kind} from {by}: {text}"})
+            self.agent.concierge(rid, ops_update=f"{kind} from {by}: {text}")
+            self._enforce(rid, "")
         return self.messages[rid][start:]
 
     def _assess(self, rid: str, text: str) -> None:
@@ -363,7 +419,7 @@ class Engine:
         for tk in open_t:
             tk.priority = case.priority
             tk.log("Guest chased: priority raised" if bumped else "Guest chased again", "guest")
-        call = Ticket(id=f"T-{next(self._ticket_ids):03d}", case_id=case.id, team="guest_comms",
+        call = Ticket(id=f"T-{next(self._ticket_ids):03d}", case_id=case.id, team="guest_comm",
                       scope="reservation", title=f"Call {self.reservations[rid]['guest_name']}: waiting on {case.id}",
                       unit_id=self.reservations[rid]["unit_id"], building_id=self.units[self.reservations[rid]["unit_id"]]["building_id"],
                       reservation_id=rid, priority="urgent", due=now() + timedelta(minutes=15), linked_cases=[case.id])
@@ -400,13 +456,13 @@ class Engine:
         team = PLAYBOOK["teams"][tk.team]["label"]
         for cid in tk.linked_cases:
             c = self.cases[cid]
-            if c.status == "resolved" or tk.team == "guest_comms":
+            if c.status == "resolved" or tk.team == "guest_comm":
                 continue
             if status == "in_progress":
                 self._host(c.reservation_id, f"Update: {team} is on it now.", {"tag": "update"})
             elif status == "done":
                 remaining = [t for t in c.tickets if self.tickets[t].status != "done"
-                             and self.tickets[t].team != "guest_comms"]
+                             and self.tickets[t].team != "guest_comm"]
                 if remaining:
                     self._host(c.reservation_id, f"Update: {team} has finished their part. Still in progress: "
                                + ", ".join(PLAYBOOK["teams"][self.tickets[t].team]["label"] for t in remaining) + ".",
@@ -476,9 +532,10 @@ class Engine:
             "channel": self.channel,
             "guides": {k: {"title": g["title"], "steps": g["steps"], "video": g.get("video")} for k, g in PLAYBOOK["guides"].items()},
             "teams": PLAYBOOK["teams"],
-            "reservations": {k: {kk: iso(vv) for kk, vv in r.items()} | {"unit_name": self.units[r["unit_id"]]["name"]}
-                             for k, r in self.reservations.items()},
-            "messages": self.messages,
+            "reservations": {k: {kk: iso(vv) for kk, vv in self.reservations[k].items()} | {"unit_name": self.units[self.reservations[k]["unit_id"]]["name"]}
+                             for k in self.focus},
+            "arbio": self.arbio,
+            "messages": {k: v for k, v in self.messages.items() if k in self.focus},
             "cases": {k: {**{kk: iso(vv) for kk, vv in vars(c).items()}, "label": PLAYBOOK["cases"][c.type]["label"]}
                       for k, c in self.cases.items()},
             "tickets": {k: {kk: iso(vv) for kk, vv in vars(t).items()} for k, t in self.tickets.items()},

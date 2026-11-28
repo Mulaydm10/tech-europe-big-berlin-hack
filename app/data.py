@@ -13,6 +13,10 @@ def _now() -> datetime:
 
 
 def build() -> tuple[dict, dict, dict]:
+    import os
+    from . import world
+    if world.available() and os.environ.get("FIXFLOW_DATA", "arbio") == "arbio":
+        return world.build()
     now = _now()
     buildings = {
         "B-KRZ": {"id": "B-KRZ", "name": "Kreuzberg Loft House", "city": "Berlin",
@@ -62,6 +66,12 @@ def build() -> tuple[dict, dict, dict]:
                    "channel": "Airbnb", "notes": "Late checkout requested before"},
     }
     return buildings, units, reservations
+
+
+def arbio_mode() -> bool:
+    import os
+    from . import world
+    return world.available() and os.environ.get("FIXFLOW_DATA", "arbio") == "arbio"
 
 
 def next_check_in(reservations: dict, unit_id: str, after: datetime) -> dict | None:

@@ -4,4 +4,4 @@
 <style>html,body{margin:0;height:100%;background:#0f172a;font-family:Inter,system-ui,sans-serif}
 .w{display:grid;grid-template-columns:440px 1fr;height:100%;gap:0}iframe{border:0;width:100%;height:100%}
 @media(max-width:900px){.w{grid-template-columns:1fr}.ops{display:none}}</style></head>
-<body><div class="w"><iframe src="/guest" allow="camera;microphone;autoplay"></iframe><iframe class="ops" src="/ops"></iframe></div></body></html>
+<body><div class="w"><iframe id="g" src="/guest" allow="camera;microphone;autoplay"></iframe><iframe class="ops" src="/ops"></iframe></div><script>addEventListener("message",e=>{const r=e.data&&e.data.fixflowGuest;if(r){const g=document.getElementById("g");if(!g.src.endsWith("r="+r))g.src="/guest?r="+encodeURIComponent(r);}});</script></body></html>

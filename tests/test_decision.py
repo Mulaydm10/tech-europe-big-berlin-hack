@@ -43,7 +43,7 @@ def test_next_guest_and_vulnerability_raise_score():
 
 
 def test_skill_and_location_routing():
-    name, why = decision.pick_assignee(engine, "maintenance", "leak", "B-KRZ")
+    name, why = decision.pick_assignee(engine, "technician", "leak", "B-KRZ")
     assert name == "Marco" and "plumbing" in why
-    name, _ = decision.pick_assignee(engine, "field", "access", "B-SCH")
+    name, _ = decision.pick_assignee(engine, "property_management", "access", "B-SCH")
     assert name == "Sara"

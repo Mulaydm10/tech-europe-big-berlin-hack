@@ -41,14 +41,14 @@ def test_wifi_escalates_after_self_serve_and_due_moves_for_next_guest():
     msg("R-5001", "no")
     msg("R-5001", "still nothing")
     tickets = list(c.get("/api/state").json()["tickets"].values())
-    assert len(tickets) == 1 and tickets[0]["team"] == "maintenance" and tickets[0]["scope"] == "unit"
+    assert len(tickets) == 1 and tickets[0]["team"] == "technician" and tickets[0]["scope"] == "unit"
 
 
 def test_leak_is_emergency_and_opens_building_ticket():
     replies = msg("R-5003", "There is water leaking from the ceiling!")
     assert replies[0]["tag"] == "safety"
     teams = {(t["team"], t["scope"]) for t in c.get("/api/state").json()["tickets"].values()}
-    assert ("maintenance", "unit") in teams and ("field", "building") in teams
+    assert ("technician", "unit") in teams and ("property_management", "building") in teams
 
 
 def test_duplicate_building_problem_is_linked_not_duplicated():
@@ -62,7 +62,7 @@ def test_chase_raises_priority_and_schedules_call():
     msg("R-5003", "The apartment is dirty, hair in the shower")
     msg("R-5003", "Still waiting, nobody came")
     tickets = list(c.get("/api/state").json()["tickets"].values())
-    assert any(t["team"] == "guest_comms" for t in tickets)
+    assert any(t["team"] == "guest_comm" for t in tickets)
     assert all(t["priority"] == "urgent" for t in tickets if t["team"] == "cleaning")
 
 

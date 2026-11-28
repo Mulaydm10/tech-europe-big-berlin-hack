@@ -147,6 +147,48 @@ def copilot(cid: str):
     return engine.copilot(cid)
 
 
+@app.get("/api/situations")
+def situations():
+    from . import world
+    return {"situations": world.situations() if engine.arbio else [], "now": engine.now().isoformat()}
+
+
+def _situation(sid: str) -> dict:
+    from . import world
+    s = next((x for x in world.situations() if x["id"] == sid), None)
+    if not s:
+        raise HTTPException(404, "unknown situation")
+    return s
+
+
+@app.post("/api/situations/{sid}/start")
+def situation_start(sid: str):
+    s = _situation(sid)
+    rid = (s["refs"].get("reservationResourceIds") or [None])[0]
+    if rid not in engine.reservations:
+        raise HTTPException(409, "situation has no reservation in focus")
+    return {"reservation_id": rid, "replies": engine.take_over(rid)}
+
+
+@app.post("/api/situations/{sid}/events/{i}")
+def situation_event(sid: str, i: int):
+    from datetime import datetime
+    from . import world
+    s = _situation(sid)
+    if not 0 <= i < len(s["events"]):
+        raise HTTPException(404, "unknown event")
+    ev = s["events"][i]
+    rid = ev["refs"].get("reservationResourceId") or (s["refs"].get("reservationResourceIds") or [None])[0]
+    if rid not in engine.reservations:
+        raise HTTPException(409, "event has no reservation in focus")
+    world.CLOCK.jump_to(datetime.fromisoformat(ev["at"]).replace(tzinfo=None))
+    if ev["kind"] == "guest_message":
+        replies = engine.guest_message(rid, ev["text"])
+    else:
+        replies = engine.world_event(rid, ev["kind"], ev["by"], ev["text"])
+    return {"reservation_id": rid, "now": engine.now().isoformat(), "replies": replies}
+
+
 @app.post("/api/reset")
 def reset():
     engine.reset()

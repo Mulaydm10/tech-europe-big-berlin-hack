@@ -68,7 +68,7 @@
 
 <script>
 const P = new URLSearchParams(location.search);
-let S=null, rid=P.get("r")||"R-5001", seen=0, mode=null, rec=null, stream=null, muted=false, speaking=false, busy=false;
+let S=null, rid=P.get("r"), seen=0, mode=null, rec=null, stream=null, muted=false, speaking=false, busy=false;
 const CHIPS=["My wifi doesn't work","It's freezing, heating is off","No hot water","I can't open the door","Water is leaking!","Can I check out later?","It works now, thank you!","Still waiting, nobody came"];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const md=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\n\[CAMERA\][^\n]*/,"");
@@ -113,6 +113,7 @@ function playSteps(id,n){ let i=0; const tick=()=>{ const cap=document.getElemen
 
 function render(){
   if(!S) return;
+  if(!rid||!S.reservations[rid]) rid=Object.keys(S.reservations)[0];
   const sel=document.getElementById("res");
   if(!sel.options.length){ sel.innerHTML=Object.values(S.reservations).map(r=>`<option value="${r.id}">${esc(r.guest_name)} · ${esc(r.unit_name)}</option>`).join(""); sel.value=rid;
     document.getElementById("chips").innerHTML=CHIPS.map(c=>`<button data-v="${esc(c)}" onclick="sendText(this.dataset.v)" class="shrink-0 text-xs px-3 py-1.5 rounded-full bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 mb-1">${esc(c)}</button>`).join(""); }
@@ -125,7 +126,7 @@ function render(){
     const cls=g?"bg-emerald-500 text-white rounded-br-sm":m.tag==="safety"?"bg-red-50 border border-red-300 text-red-900 rounded-bl-sm":"bg-white border border-slate-200 rounded-bl-sm";
     return `<div class="flex ${g?"justify-end":""} fade"><div class="max-w-[85%] px-3 py-2 rounded-2xl text-sm ${cls}">
       ${m.tag==="safety"?'<div class="text-[10px] font-bold uppercase text-red-600 mb-0.5">Safety first</div>':""}
-      ${via}${md(m.text)}${m.image?'<div class="text-[10px] mt-1 opacity-80">📸 camera frame shared</div>':""}
+      ${!g&&m.by&&m.tag==="history"?`<div class="text-[10px] font-semibold text-slate-400 mb-0.5">${esc(m.by)}</div>`:""}${via}${md(m.text)}${m.image?'<div class="text-[10px] mt-1 opacity-80">📸 camera frame shared</div>':""}
       ${m.tag==="guide"?guideCard(m):""}
       ${m.tag==="camera_request"?'<div class="text-[10px] mt-1 text-emerald-700">🎥 Tap the camera icon to show me</div>':""}
       <div class="text-[10px] mt-0.5 ${g?"text-emerald-100":"text-slate-400"}">${tm(m.at)}</div></div></div>`}).join("");

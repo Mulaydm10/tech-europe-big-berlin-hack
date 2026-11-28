@@ -37,7 +37,7 @@
   <div class="px-6 pt-5 pb-4 bg-white border-b border-slate-200">
     <div class="flex items-center">
       <h1 id="title" class="text-xl font-semibold">Tickets</h1>
-      <div class="ml-auto flex items-center gap-2 text-xs text-slate-500"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>Live</div>
+      <div class="ml-auto flex items-center gap-3 text-xs text-slate-500"><span id="clock" class="font-mono px-2 py-1 rounded bg-slate-100 text-slate-700"></span><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>Live</div>
     </div>
     <div id="kpis" class="grid grid-cols-2 md:grid-cols-6 gap-3 mt-4"></div>
   </div>
@@ -49,7 +49,7 @@
 </div>
 
 <script>
-let S=null, V=null, view="tickets", team="", q="", fStatus="active", sel=null, prevTickets={};
+let SIT=null, curSit=null, playing=null, S=null, V=null, view="situations", team="", q="", fStatus="active", sel=null, prevTickets={};
 const C={amber:["bg-amber-100","text-amber-800","bg-amber-500"],sky:["bg-sky-100","text-sky-800","bg-sky-500"],violet:["bg-violet-100","text-violet-800","bg-violet-500"],
   emerald:["bg-emerald-100","text-emerald-800","bg-emerald-500"],rose:["bg-rose-100","text-rose-800","bg-rose-500"]};
 const PRIO={emergency:"bg-red-600 text-white",urgent:"bg-red-100 text-red-700",high:"bg-orange-100 text-orange-700",normal:"bg-slate-100 text-slate-600",low:"bg-slate-100 text-slate-400"};
@@ -75,8 +75,9 @@ function pick(id){ sel=id; render(); }
 function render(){
   if(!S) return;
   const st=S.stats, tk=Object.values(S.tickets);
+  document.getElementById("clock").textContent=(S.arbio?"Arbio time · ":"")+new Date(S.now).toLocaleString([], {weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
   document.getElementById("ai").innerHTML=S.llm?'<span class="text-emerald-600">● AI agents online</span>':'<span class="text-slate-400">● Rule fallback (no AI key)</span>';
-  const views=[["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions]];
+  const views=[["situations","Situations",S.arbio?"14":""],["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions]];
   document.getElementById("nav").innerHTML=views.map(([k,l,n])=>`<button onclick="go('${k}')" class="w-full flex items-center px-3 py-2 rounded-md ${view===k?"nav-on":"hover:bg-slate-100"}">${l}<span class="ml-auto text-xs ${view===k?"text-slate-300":"text-slate-400"}">${n||""}</span></button>`).join("");
   document.getElementById("teams").innerHTML=`<button onclick="team='';render()" class="w-full flex px-3 py-1.5 rounded-md ${!team?"bg-slate-100 font-medium":"hover:bg-slate-50"}">All teams<span class="ml-auto text-xs text-slate-400">${st.open_tickets}</span></button>`+
     Object.entries(S.teams).map(([k,t])=>`<button onclick="team='${k}';render()" class="w-full flex items-center gap-2 px-3 py-1.5 rounded-md ${team===k?"bg-slate-100 font-medium":"hover:bg-slate-50"}"><span class="w-2 h-2 rounded-full ${C[t.color][2]}"></span>${esc(t.label)}<span class="ml-auto text-xs text-slate-400">${st.by_team[k]||""}</span></button>`).join("");
@@ -85,7 +86,7 @@ function render(){
   document.getElementById("kpis").innerHTML=K.map(([l,v,s,c])=>`<div class="rounded-xl border border-slate-200 px-4 py-3"><div class="text-[11px] uppercase tracking-wide text-slate-400 font-semibold">${l}</div><div class="text-2xl font-semibold mt-0.5 ${c||""}">${v}</div><div class="text-[11px] text-slate-400 h-4">${s}</div></div>`).join("");
   document.getElementById("title").textContent=views.find(x=>x[0]===view)[1]+(team?" · "+S.teams[team].label:"");
   const el=document.getElementById("view");
-  el.innerHTML=view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
+  el.innerHTML=view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
   if(view==="tickets"){ const i=document.getElementById("q"); i.value=q; }
   drawer();
   prevTickets=Object.fromEntries(tk.map(t=>[t.id,t.history.length]));
@@ -153,6 +154,38 @@ function agents(){
       <div class="min-w-0"><div><b>${g[0]}</b> <span class="font-mono text-slate-600">${esc(x.tool)}</span> <span class="text-slate-400">· ${esc(S.reservations[x.rid]?.guest_name||"")}</span></div>
       <div class="text-slate-600 truncate">${x.input?.text?esc(x.input.text):inp}</div>${res?`<div>${res}</div>`:""}</div></div>`}).join("")
     :`<div class="px-4 py-12 text-center text-sm text-slate-400">${S.llm?"No agent activity yet.":"AI agents are off (no API key). The rule engine is handling guests."}</div>`}</div>`;
+}
+
+const KIND={guest_message:["💬","bg-emerald-100 text-emerald-800"],phone_call:["📞","bg-amber-100 text-amber-800"],email:["✉️","bg-sky-100 text-sky-800"],
+  technician_note:["🔧","bg-orange-100 text-orange-800"],outside_world:["🌐","bg-indigo-100 text-indigo-800"],system:["⚙️","bg-slate-100 text-slate-700"]};
+async function loadSit(){ if(!SIT){ SIT=(await (await fetch("/api/situations")).json()).situations; render(); } }
+function focusGuest(rid){ try{ window.parent.postMessage({fixflowGuest:rid},"*"); }catch(_){} }
+async function startSit(id){ const s=SIT.find(x=>x.id===id); curSit=id; playing="start"; render();
+  const r=await (await fetch(`/api/situations/${id}/start`,{method:"POST"})).json(); playing=null; if(r.reservation_id) focusGuest(r.reservation_id); V=null; await load(); }
+async function playEv(id,i){ playing=i; render(); const r=await (await fetch(`/api/situations/${id}/events/${i}`,{method:"POST"})).json();
+  playing=null; (window._played=window._played||new Set()).add(id+":"+i); if(r.reservation_id) focusGuest(r.reservation_id); V=null; await load(); }
+function situations(){
+  if(!S.arbio) return `<div class="text-sm text-slate-400">Situations need Arbio's data pack (data/arbio).</div>`;
+  if(!SIT){ loadSit(); return `<div class="text-sm text-slate-400">Loading situations…</div>`; }
+  const s=SIT.find(x=>x.id===curSit);
+  const list=`<div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">${SIT.map(x=>`<button onclick="curSit='${x.id}';render()" class="text-left bg-white rounded-xl border ${x.id===curSit?"border-emerald-500 ring-2 ring-emerald-100":"border-slate-200 hover:border-slate-300"} p-3">
+      <div class="text-[11px] text-slate-400 font-semibold">${x.id} · ${x.events.length} events</div><div class="text-sm font-semibold mt-0.5">${esc(x.title)}</div>
+      <div class="text-xs text-slate-500 mt-1 line-clamp-2">${esc(x.going_on.slice(0,140))}…</div></button>`).join("")}</div>`;
+  if(!s) return `<div class="text-sm text-slate-500 mb-3">Arbio's 14 example situations at <b>Sat 28 Nov, 10:00</b>. Pick one, let FixFlow take over the live conversation, then replay what happens next and watch tickets, routing and guest updates react.</div>`+list;
+  const played=window._played||new Set();
+  return `<button onclick="curSit=null;render()" class="text-xs text-slate-500 hover:text-slate-800 mb-3">← All situations</button>
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <div class="text-[11px] text-slate-400 font-semibold">${s.id}</div><h2 class="text-lg font-semibold">${esc(s.title)}</h2>
+    <p class="text-sm text-slate-600 mt-2 leading-relaxed">${esc(s.going_on)}</p>
+    <button onclick="startSit('${s.id}')" class="mt-4 px-4 py-2 rounded-lg bg-slate-900 text-white text-sm ${playing==="start"?"opacity-60":""}">${playing==="start"?"FixFlow is taking over…":"▶ Let FixFlow take over (10:00)"}</button>
+  </div>
+  <div class="mt-4 text-[11px] uppercase tracking-wide font-semibold text-slate-400 mb-2">What can still happen</div>
+  <ol class="space-y-2">${s.events.map(ev=>{const k=KIND[ev.kind]||["•","bg-slate-100 text-slate-700"]; const done=played.has(s.id+":"+ev.i);
+    return `<li class="bg-white rounded-xl border ${done?"border-emerald-300":"border-slate-200"} p-3 flex gap-3 items-start">
+      <div class="text-xs font-mono text-slate-500 w-24 shrink-0">${new Date(ev.at).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})}</div>
+      <div class="flex-1 min-w-0"><div class="flex items-center gap-1.5"><span class="text-[11px] px-2 py-0.5 rounded-full ${k[1]}">${k[0]} ${ev.kind.replace("_"," ")}</span><span class="text-xs text-slate-500">${esc(ev.by)}</span>${ev.conditional?'<span class="text-[10px] px-1.5 rounded bg-yellow-50 text-yellow-700 border border-yellow-200">only if someone acted</span>':""}</div>
+      <div class="text-sm mt-1">${esc(ev.text)}</div></div>
+      <button onclick="playEv('${s.id}',${ev.i})" class="shrink-0 text-xs px-3 py-1.5 rounded-md ${done?"bg-emerald-50 text-emerald-700":"bg-slate-900 text-white"}">${playing===ev.i?"…":done?"Replay":"Play"}</button></li>`}).join("")}</ol>`;
 }
 
 function drawer(){

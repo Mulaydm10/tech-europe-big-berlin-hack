@@ -5,11 +5,13 @@
 # Placeholders like {wifi_password} are filled from the unit / reservation record.
 
 teams:
-  maintenance: {label: Maintenance, color: amber, members: [{name: Marco, skills: [plumbing, heating], city: Berlin}, {name: Lena, skills: [internet, electrics, appliances]}, {name: Yusuf, skills: [appliances, access, heating], city: Munich}]}
+  technician: {label: Technicians, color: amber, members: [{name: Marco, skills: [plumbing, heating], city: Berlin}, {name: Lena, skills: [internet, electrics, appliances]}, {name: Yusuf, skills: [appliances, access, heating], city: Munich}]}
   cleaning: {label: Cleaning, color: sky, members: [{name: Ana, skills: [cleaning], city: Berlin}, {name: Piotr, skills: [cleaning], city: Munich}]}
-  field: {label: Local Field Team, color: violet, members: [{name: Tom, skills: [access, neighbours, inspection], city: Berlin}, {name: Sara, skills: [access, neighbours, inspection], city: Munich}]}
-  guest_comms: {label: Guest Communication, color: emerald, members: [{name: Julia, skills: [guest, refunds]}, {name: Ben, skills: [guest]}]}
-  revenue: {label: Reservations, color: rose, members: [{name: Clara, skills: [reservations, refunds]}]}
+  property_management: {label: Property Management, color: violet, members: [{name: Tom, skills: [access, neighbours, inspection], city: Berlin}, {name: Sara, skills: [access, neighbours, inspection], city: Munich}]}
+  guest_comm: {label: Guest Communication, color: emerald, members: [{name: Julia, skills: [guest, refunds]}, {name: Ben, skills: [guest]}]}
+  central_ops: {label: Central Ops, color: indigo, members: [{name: Clara, skills: [reservations]}]}
+  guest_experience: {label: Guest Experience, color: rose, members: [{name: Priya, skills: [refunds]}]}
+  finops: {label: FinOps, color: slate, members: [{name: Nadia, skills: [refunds]}]}
 
 cases:
   wifi:
@@ -21,7 +23,7 @@ cases:
       - "The network is **{wifi_ssid}** and the password is **{wifi_password}**. Could you try connecting again with exactly that?"
       - "Please unplug the router ({router_location}), wait 30 seconds and plug it back in. It takes about 2 minutes to come back. Does it work now?"
     tickets:
-      - {team: maintenance, scope: unit, title: "Router / internet fault in {unit_name}", sla_hours: 6}
+      - {team: technician, scope: unit, title: "Router / internet fault in {unit_name}", sla_hours: 6}
     guest_update: "I've asked our maintenance team to fix the internet in {unit_name}. They'll be in touch within {sla_hours} hours. I'm sorry for the trouble."
 
   heating:
@@ -33,7 +35,7 @@ cases:
       - "The heating is controlled here: {heating}. Could you check that it is set to at least 21°C and switched on?"
       - "Please check the boiler ({boiler}). If there is a red light or an error code, tell me what it shows."
     tickets:
-      - {team: maintenance, scope: unit, title: "Heating failure in {unit_name}", sla_hours: 3}
+      - {team: technician, scope: unit, title: "Heating failure in {unit_name}", sla_hours: 3}
     guest_update: "A technician is booked to fix the heating within {sla_hours} hours. Extra blankets are in the bedroom wardrobe in the meantime."
 
   hot_water:
@@ -44,7 +46,7 @@ cases:
     self_serve:
       - "Please check the boiler ({boiler}). Is it switched on, and is there an error light?"
     tickets:
-      - {team: maintenance, scope: unit, title: "No hot water in {unit_name}", sla_hours: 4}
+      - {team: technician, scope: unit, title: "No hot water in {unit_name}", sla_hours: 4}
     guest_update: "A technician is on the way for the hot water, within {sla_hours} hours."
 
   access:
@@ -55,7 +57,7 @@ cases:
     self_serve:
       - "Your door access: {door}. Your code is **{door_code}**. Please enter it slowly and wait for the light. Does the door open?"
     tickets:
-      - {team: field, scope: reservation, title: "Guest locked out of {unit_name}", sla_hours: 1}
+      - {team: property_management, scope: reservation, title: "Guest locked out of {unit_name}", sla_hours: 1}
     guest_update: "Someone from our local team is coming to let you in, within the hour. I'll keep you updated here."
 
   leak:
@@ -65,8 +67,8 @@ cases:
     self_serve: []
     guest_safety: "If water is near sockets, switch off the power at the breaker box ({breaker_box}). If you can, close the water tap under the sink."
     tickets:
-      - {team: maintenance, scope: unit, title: "EMERGENCY water leak in {unit_name}", sla_hours: 1}
-      - {team: field, scope: building, title: "Check neighbouring units for water damage ({building_name})", sla_hours: 2}
+      - {team: technician, scope: unit, title: "EMERGENCY water leak in {unit_name}", sla_hours: 1}
+      - {team: property_management, scope: building, title: "Check neighbouring units for water damage ({building_name})", sla_hours: 2}
     guest_update: "This is a priority: a plumber is being dispatched now, within the hour."
 
   dirty:
@@ -87,7 +89,7 @@ cases:
     self_serve:
       - "Could you check that it is plugged in and that the fuse at the breaker box ({breaker_box}) hasn't tripped?"
     tickets:
-      - {team: maintenance, scope: unit, title: "Broken appliance in {unit_name}", sla_hours: 24}
+      - {team: technician, scope: unit, title: "Broken appliance in {unit_name}", sla_hours: 24}
     guest_update: "Maintenance will look at it within {sla_hours} hours."
 
   noise:
@@ -96,7 +98,7 @@ cases:
     severity: normal
     self_serve: []
     tickets:
-      - {team: field, scope: building, title: "Noise complaint at {building_name}", sla_hours: 2}
+      - {team: property_management, scope: building, title: "Noise complaint at {building_name}", sla_hours: 2}
     guest_update: "I've informed our local team, who will contact the building. I'll update you."
 
   checkout:
@@ -106,7 +108,7 @@ cases:
     self_serve: []
     policy: late_checkout
     tickets:
-      - {team: revenue, scope: reservation, title: "Late checkout request for {guest_name}", sla_hours: 2}
+      - {team: central_ops, scope: reservation, title: "Late checkout request for {guest_name}", sla_hours: 2}
     guest_update: "I've passed this to our reservations team, they'll confirm shortly."
 
   other:
@@ -115,7 +117,7 @@ cases:
     severity: normal
     self_serve: []
     tickets:
-      - {team: guest_comms, scope: reservation, title: "Follow up with {guest_name}", sla_hours: 2}
+      - {team: guest_comm, scope: reservation, title: "Follow up with {guest_name}", sla_hours: 2}
     guest_update: "Thanks, a colleague from our guest team will get back to you within {sla_hours} hours."
 
 # Guide library: short videos the Concierge sends before anyone is dispatched.
