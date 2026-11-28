@@ -204,7 +204,7 @@ async function Ledger() {
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild variant="lime">
-                <a href={`${FIXFLOW_API}/ops`}>Open live operations</a>
+                <a href={`${FIXFLOW_API}/public/ops`}>Open live operations</a>
               </Button>
               <Button asChild variant="secondary">
                 <Link href="/desk">Open the desk</Link>

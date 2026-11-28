@@ -96,3 +96,8 @@ The engine itself (multi-agent AI, Playbook Ledger, phone and video) runs beside
 on Vercel. The deployed site reads it at `/public/rulebook`, a read-only mirror; the edit, amend and
 reset endpoints are never exposed beyond the private tailnet, so the live rulebook cannot be changed
 from outside. With no engine reachable, `/rulebook` says so and the rest of the site works on its own.
+
+Public (read-only) paths: `/public/ops` is the live dashboard, `/public/rulebook` the ledger,
+`/public/api/*` the data behind them, `/public/health` liveness. Everything else, including the whole
+private `/api`, stays on the tailnet. The dashboard served at `/public/ops` rewrites its own reads to
+the mirror and refuses any write in the page, so a judge can watch the agents work and change nothing.

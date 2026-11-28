@@ -159,6 +159,45 @@
 </div>
 
 <script>
+const RO = !!window.FIXFLOW_READONLY;            // served from /public/ops
+const _fetch = window.fetch.bind(window);
+window.fetch = (url, opt) => {
+  let u = String(url);
+  if (RO && u.startsWith("/api/")) u = u.replace("/api/", "/public/api/");   // GETs from the mirror
+  const m = ((opt || {}).method || "GET").toUpperCase();
+  if (RO && m !== "GET") {                        // nothing from here may change the live demo
+    toastRO();
+    return Promise.resolve(new Response(JSON.stringify({ ok: false, read_only: true }),
+      { status: 403, headers: { "Content-Type": "application/json" } }));
+  }
+  return _fetch(u, opt);
+};
+let _roT = 0;
+function toastRO() {
+  clearTimeout(_roT);
+  let el = document.getElementById("ro-toast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "ro-toast";
+    el.className = "fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-xl bg-ink text-white px-4 py-2.5 mono";
+    el.style.transition = "opacity .4s";
+    document.body.appendChild(el);
+  }
+  el.textContent = "Read-only view \u2014 the live demo cannot be changed from here";
+  el.style.opacity = "1";
+  _roT = setTimeout(() => { el.style.opacity = "0"; }, 2600);
+}
+if (RO) {
+  addEventListener("DOMContentLoaded", () => {
+    const b = document.createElement("div");
+    b.className = "mono";
+    b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:60;background:#ddf299;" +
+      "color:#121212;text-align:center;padding:6px 12px;line-height:1.4";
+    b.textContent = "Live read-only view \u2014 watch the agents work; nothing here can be changed";
+    document.body.appendChild(b);
+    document.body.style.paddingTop = "28px";          // the flex row keeps its own layout
+  });
+}
 let fcCase=null, SIT=null, curSit=null, playing=null, S=null, V=null, view="flow", team="", q="", fStatus="active", sel=null, prevTickets={};
 let callSession=null, callPublisher=null;
 const C={amber:["bg-amber-100","text-amber-800","bg-amber-500"],sky:["bg-sky-100","text-sky-800","bg-sky-500"],violet:["bg-violet-100","text-violet-800","bg-violet-500"],

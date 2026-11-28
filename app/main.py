@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -459,6 +459,61 @@ from . import autonomy, ledger  # noqa: E402
 def rulebook():
     """The rulebook as the dashboard shows it: team cards (degrees of freedom) + the rule ledger."""
     return {"teams": autonomy.cards(), "capabilities": autonomy.CAPABILITIES, "ledger": ledger.view()}
+
+
+# ---------------------------------------------------------------- read-only public mirror
+# Only what is mounted here is reachable beyond the tailnet. Every route is a GET: the live demo
+# can be watched from anywhere, and changed from nowhere.
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+def _ro_asset(name: str, media: str):
+    f = STATIC_DIR / name
+    if not f.is_file():
+        raise HTTPException(404, "not found")
+    return Response(f.read_text(), media_type=media)
+
+
+@app.get("/public/ops", response_class=HTMLResponse)
+def public_ops():
+    """The operations dashboard, read-only: it reads /public/api/* and every control that would
+    change something is disabled in the page itself."""
+    html = (STATIC_DIR / "ops.html").read_text()
+    html = html.replace("<head>", '<head>\n<script>window.FIXFLOW_READONLY=true;</script>', 1)
+    html = html.replace('src="/static/', 'src="/public/static/')
+    return HTMLResponse(html)
+
+
+@app.get("/public/static/{name}")
+def public_static(name: str):
+    if name not in ("flow.js", "cgraph.js"):
+        raise HTTPException(404, "not found")
+    return _ro_asset(name, "application/javascript")
+
+
+@app.get("/public/api/state")
+def public_state():
+    return engine.snapshot()
+
+
+@app.get("/public/api/situations")
+def public_situations():
+    return situations()
+
+
+@app.get("/public/api/e2e")
+def public_e2e():
+    return e2e_results()
+
+
+@app.get("/public/api/graph/{rid}")
+def public_graph(rid: str):
+    return context_graph(rid)
+
+
+@app.get("/public/api/rulebook")
+def public_api_rulebook():
+    return public_rulebook()
 
 
 @app.get("/public/rulebook")
