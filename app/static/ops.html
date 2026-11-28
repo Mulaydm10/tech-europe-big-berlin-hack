@@ -91,6 +91,7 @@
   <div class="p-2 space-y-0.5 text-sm" id="teams"></div>
   <div class="mt-auto p-3 border-t border-slate-100 space-y-2">
     <a href="/guest" target="_blank" class="block text-center text-xs px-3 py-2 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100">Open guest view ↗</a>
+    <button onclick="openWidget()" class="w-full flex items-center justify-center gap-1.5 text-xs px-3 py-2 rounded-md bg-zinc-900 text-white hover:bg-zinc-800"><i class="ph ph-chat-teardrop-dots"></i> Chat via guest widget</button>
     <button onclick="resetDemo()" class="w-full text-xs px-3 py-2 rounded-md border border-slate-200 hover:bg-slate-50">Reset demo</button>
     <div id="ai" class="text-[11px] text-center"></div>
   </div>
@@ -146,6 +147,8 @@ async function api(u,m,b){ await fetch(u,{method:m,headers:{"Content-Type":"appl
 const patch=(id,b)=>api(`/api/tickets/${id}`,"PATCH",b);
 async function sendHuman(rid){ const t=document.getElementById("cpReply").value.trim(); if(!t) return;
   await api(`/api/conversations/${rid}/reply`,"POST",{text:t,by:document.getElementById("cpBy").value}); }
+function widgetGuest(){ const c=Object.values(S.cases).reverse().find(c=>c.type!=="double_booking"); return c?c.reservation_id:Object.keys(S.reservations)[0]; }
+function openWidget(rid){ window.open(`/static/stay.html?r=${encodeURIComponent(rid||widgetGuest())}`,"_blank"); }
 async function resetDemo(){ sel=null; await api("/api/reset","POST"); }
 function go(v){ view=v; render(); }
 function pick(id){ sel=id; render(); }
@@ -268,6 +271,7 @@ function conversations(){
       <div class="mt-3 space-y-1.5">${m.map(x=>`<div class="text-xs ${x.from==="guest"?"text-slate-800":"text-emerald-700"}"><span class="text-slate-400">${tm(x.at)}</span> <b>${x.from==="guest"?"Guest":"AI"}</b> ${esc(x.text.replace(/\*\*/g,"").replace(/\n?\[CAMERA\]/,"  👁 "))}</div>`).join("")}</div>
       ${c.diagnosis&&c.diagnosis.hypotheses&&c.diagnosis.hypotheses[0]?`<div class="mt-2 text-[11px] text-indigo-700">🔎 Diagnosis R${c.diagnosis.rounds}: ${esc(c.diagnosis.hypotheses[0].cause)} (${Math.round(c.diagnosis.hypotheses[0].likelihood*100)}%)${c.diagnosis.next_test?` · next: ${esc(c.diagnosis.next_test.slice(0,90))}`:""}</div>`:""}
       ${c.routing&&c.routing.steps?`<div class="mt-1 text-[11px] text-amber-700">🧭 ${c.routing.steps.map(s=>esc(s.team_label.split(" ")[0])+": "+esc(s.person.split(" ")[0])).join(" → ")}</div>`:""}
+      <button onclick="openWidget('${c.reservation_id}')" class="mt-2 mr-1 px-3 py-1.5 rounded-md border border-zinc-200 text-xs hover:bg-zinc-50"><i class="ph ph-chat-teardrop-dots"></i> Chat via widget</button>
       ${c.tickets.length?`<div class="mt-3 flex flex-wrap gap-1">${c.tickets.map(t=>`<button onclick="pick('${t}')" class="text-[11px] px-2 py-0.5 rounded border border-slate-200 hover:bg-slate-50">${t} · ${STATUS[S.tickets[t].status][0]}</button>`).join("")}</div>`:""}
     </div>`}).join("")}</div>`;
 }

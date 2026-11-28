@@ -18,7 +18,8 @@
   <div class="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-4">
     <section class="card flex flex-col h-[560px]">
       <div class="p-3 border-b border-zinc-100 flex items-center gap-2"><i class="ph ph-chat-circle-text text-emerald-600 text-lg"></i><span class="font-medium text-sm">Chat with the concierge</span>
-        <select id="res" class="ml-auto text-xs border border-zinc-200 rounded-full px-2 py-1"></select></div>
+        <button onclick="window.open('/static/stay.html?r='+encodeURIComponent(rid),'_blank')" class="ml-auto text-xs px-3 py-1 rounded-full border border-zinc-300 hover:bg-zinc-50"><i class="ph ph-chat-teardrop-dots"></i> Open guest widget</button>
+        <select id="res" class="text-xs border border-zinc-200 rounded-full px-2 py-1"></select></div>
       <div id="chat" class="flex-1 overflow-y-auto p-4 space-y-2 bg-zinc-50"></div>
       <div id="trace" class="px-4 py-2 text-[11px] text-zinc-500 border-t border-zinc-100 min-h-[34px]"></div>
       <form onsubmit="send(event)" class="p-3 flex gap-2 border-t border-zinc-100">
