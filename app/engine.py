@@ -187,6 +187,7 @@ class Engine:
             self.channel[rid] = channel
         self._say(rid, "guest", text, {"channel": self.channel.get(rid, "chat"), "image": bool(image_b64)})
         start = len(self.messages[rid])
+        self._prefetch_openjev(rid, start)
         self._assess(rid, text)
         if self.agent.enabled():
             if image_b64:
@@ -204,10 +205,20 @@ class Engine:
         return self.messages[rid][start:]
 
     # ---------- situation replay (Arbio's timed events) ----------
+    def _prefetch_openjev(self, rid: str, n: int) -> None:
+        """OpenJev decides first: start it on the recent conversation, in parallel with the Concierge."""
+        from . import decider
+        hist = self.messages[rid][-8:]
+        u = self.units[self.reservations[rid]["unit_id"]]
+        state = (f"Apartment: {u['name']}. Conversation (latest last):\n"
+                 + "\n".join(f"{'Guest' if m['from'] == 'guest' else 'Arbio'}: {m['text']}" for m in hist))
+        decider.prefetch(rid, n, state)
+
     def take_over(self, rid: str) -> list[dict]:
         """Pick up a conversation that is already in flight at the snapshot (no new guest message)."""
         start = len(self.messages[rid])
         last_guest = next((m["text"] for m in reversed(self.messages[rid]) if m["from"] == "guest"), "")
+        self._prefetch_openjev(rid, start)
         self._assess(rid, last_guest)
         if self.agent.enabled() and self.agent.concierge(rid):
             self._enforce(rid, last_guest)
@@ -252,7 +263,7 @@ class Engine:
         for c in self.cases.values():
             if c.reservation_id != rid or c.status == "resolved":
                 continue
-            v = decision.assess(self, c, text, now())
+            v = decision.assess(self, c, text, now(), wait=10.0)  # OpenJev's answers are ready by now
             self.verdicts[c.id] = v.as_dict()
             if v.mode == "emergency" and not c.tickets:
                 c.log("Decision engine override: emergency without a dispatch -> playbook tickets")

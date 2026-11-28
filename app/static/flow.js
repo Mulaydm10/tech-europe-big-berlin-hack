@@ -71,6 +71,7 @@ function hops(a,S){ const t=a.tool, i=a.input||{}, r=a.result||{};
   const team=i.team||(r.ticket_id&&S.tickets[r.ticket_id]?S.tickets[r.ticket_id].team:null);
   if(a.agent==="vision") return [["guest","vision"],["vision","concierge"]];
   if(a.agent==="phone") return [["concierge","guest"]];
+  if(a.agent==="openjev") return a.tool==="dispatch"?[["decision","dispatcher"],["dispatcher","t_"+((a.input||{}).team||"guest_comm")]]:[["concierge","decision"]];
   if(a.agent==="human") return [["t_guest_comm","dispatcher"],["concierge","guest"]];
   if(a.agent==="world") return [["world",Object.values(S.cases).some(c=>c.reservation_id===a.rid&&c.status==="escalated")?"dispatcher":"concierge"]];
   if(a.agent==="watcher"){ const ids=String(i.actions||"").match(/T-\d+/g)||[];
@@ -83,11 +84,11 @@ function hops(a,S){ const t=a.tool, i=a.input||{}, r=a.result||{};
   if(a.agent==="dispatcher"){ if(team) return [["dispatcher","t_"+team]]; return [["decision","dispatcher"]]; }
   return []; }
 function say(a){ const i=a.input||{}, r=a.result||{};
-  const who={concierge:["ph-chat-circle-text","Concierge"],dispatcher:["ph-path","Dispatcher"],vision:["ph-eye","Vision"],human:["ph-headset","Colleague"],phone:["ph-phone","Phone line"],watcher:["ph-timer","Watcher"],world:["ph-broadcast","Outside world"]}[a.agent]||["ph-dot","?"];
+  const who={concierge:["ph-chat-circle-text","Concierge"],dispatcher:["ph-path","Dispatcher"],vision:["ph-eye","Vision"],human:["ph-headset","Colleague"],phone:["ph-phone","Phone line"],openjev:["ph-git-fork","OpenJev"],watcher:["ph-timer","Watcher"],world:["ph-broadcast","Outside world"]}[a.agent]||["ph-dot","?"];
   const what={reply_to_guest:"replied to the guest",show_guide:"sent a video guide",ask_to_see:"asked to see it on camera",open_case:"opened a case",web_search:`searched “${esc((i.query||"").slice(0,46))}”`,
     update_diagnosis:"updated the diagnosis",hand_off_to_dispatch:"handed off to dispatch",plan_routing:"planned the routing",create_ticket:`opened a ticket for ${esc(TL[i.team]||i.team||"")}`,
     update_ticket:"updated a ticket",resolve_case:"resolved the case",change_checkout:"moved the checkout",look:"looked at the camera",done:"finished routing",
-    tick:esc(i.actions||"follow-up"),joined_call:"joined the live call; AI paused",call_answered:"call answered by the guest",call_completed:"call ended",call_failed:"call failed",call_busy:"guest's line was busy",call_unanswered:"call not answered",call_guest:"is calling the guest",conflict_scan:esc(i.actions||"conflict scan")}[a.tool]||esc(a.tool.replace(/_/g," "));
+    tick:esc(i.actions||"follow-up"),joined_call:"joined the live call; AI paused",call_answered:"call answered by the guest",call_completed:"call ended",call_failed:"call failed",call_busy:"guest's line was busy",call_unanswered:"call not answered",call_guest:"is calling the guest",classify:`classified the case as ${esc((i.openjev||""))}`,dispatch:`routed to ${esc(TL[i.team]||i.team||"")} in one step`,conflict_scan:esc(i.actions||"conflict scan")}[a.tool]||esc(a.tool.replace(/_/g," "));
   const dur=a.ms!=null?`<span class="dur">${(a.ms/1000).toFixed(1)}s</span>`:"";
   return `<i class="ph ${who[0]}"></i><span class="flex-1"><b>${who[1]}</b> ${what}${r.linked_to_existing?" <em>(linked)</em>":""}${r.error?' <em class="err">tool error</em>':""}</span>${dur}`; }
 function pushLog(html){ log.unshift(html); log=log.slice(0,40); const ol=document.getElementById("flowLog"); if(!ol) return;

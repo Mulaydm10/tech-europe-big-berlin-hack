@@ -46,7 +46,18 @@ class Verdict:
         return asdict(self)
 
 
-def assess(engine, case, latest_text: str, now: datetime) -> Verdict:
+def _gemini_yes_no(name: str, text: str) -> bool | None:
+    """Fallback when OpenJev is unsure: one short Gemini yes/no on the same question."""
+    from . import decider, llm
+    if not llm.enabled():
+        return None
+    out = llm._ask("Answer only yes or no.", decider.SIGNALS[name] + "\n\nGuest message: " + text, 5)
+    if not out:
+        return None
+    return out.strip().lower().startswith("y")
+
+
+def assess(engine, case, latest_text: str, now: datetime, wait: float | None = None) -> Verdict:
     """Score a case after the guest's latest message and decide how it must be handled."""
     pb = engine.playbook["cases"][case.type]
     r = engine.reservations[case.reservation_id]
@@ -59,15 +70,32 @@ def assess(engine, case, latest_text: str, now: datetime) -> Verdict:
     score += SEVERITY_POINTS[sev]
     reasons.append(f"base severity {sev} (+{SEVERITY_POINTS[sev]})")
 
+    from . import decider
+    jd = decider.latest(case.reservation_id, wait=wait) if wait is not None else None
+
+    def pick(name, regex_value):
+        v = decider.signal(jd, name)
+        if v is not None:
+            src[name] = "openjev"
+            return v
+        g = _gemini_yes_no(name, latest_text) if jd is not None else None  # OpenJev unsure -> Gemini
+        if g is not None:
+            src[name] = "gemini"
+            return g
+        src[name] = "rules"
+        return regex_value
+    src: dict[str, str] = {}
     sig = {
-        "safety": bool(SAFETY.search(latest_text)) or pb["severity"] == "emergency",
-        "asked_for_human": bool(HUMAN.search(latest_text)),
-        "angry": bool(ANGER.search(latest_text)),
-        "money": bool(MONEY.search(latest_text)),
+        "safety": pick("safety", bool(SAFETY.search(latest_text))) or pb["severity"] == "emergency",
+        "asked_for_human": pick("human", bool(HUMAN.search(latest_text))),
+        "angry": pick("upset", bool(ANGER.search(latest_text))),
+        "money": pick("money", bool(MONEY.search(latest_text))),
         "attempts": case.step,
         "chasing": bool(re.search(r"still waiting|nobody came|no one came|how long", latest_text, re.I)),
-        "vulnerable": bool(re.search(r"toddler|baby|child|elderly|wheelchair|pregnan", (r.get("notes") or "") + guest_texts, re.I)),
+        "vulnerable": pick("vulnerable", bool(re.search(r"toddler|baby|child|elderly|wheelchair|pregnan|asthma",
+                                                       (r.get("notes") or "") + guest_texts, re.I))),
     }
+    sig["decided_by"] = src
     nxt = _next_arrival(engine, unit_id, now)
     sig["next_arrival_hours"] = round((nxt - now).total_seconds() / 3600, 1) if nxt else None
     sig["checkout_hours"] = round((r["check_out"] - now).total_seconds() / 3600, 1)

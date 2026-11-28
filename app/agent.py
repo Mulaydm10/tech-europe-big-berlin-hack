@@ -307,7 +307,14 @@ class Agents:
             self.replied = True
             return {"ok": True, "guest_on_video": on_video}
         if name == "open_case":
+            from . import decider
             ctype = a["case_type"] if a["case_type"] in e.playbook["cases"] else "other"
+            jd = decider.latest(rid, wait=10.0)
+            if jd and jd["case_conf"] >= decider.CONF and jd["case"] in e.playbook["cases"]:
+                if jd["case"] != ctype:
+                    self._act(rid, "openjev", "classify", {"concierge_said": ctype, "openjev": jd["case"]},
+                              {"case": jd["case"], "confidence": round(jd["case_conf"], 2)}, ms=jd["ms"])
+                ctype = jd["case"]  # OpenJev decides the case type; the LLM's guess is the fallback
             c = e.new_case(rid, ctype, a["priority"], f"Concierge opened: {a['summary']}")
             return {"ok": True, "case_id": c.id}
         if name == "resolve_case":
@@ -355,10 +362,46 @@ class Agents:
             c.status = "escalated"
             c.priority = a["urgency"] if PRIORITIES.index(a["urgency"]) > PRIORITIES.index(c.priority) else c.priority
             c.log(("Update to dispatch: " + a["event"]) if a.get("event") else f"Handed to Dispatcher: {a['summary']}")
-            return self.dispatch(rid, c, a)
+            return self.fast_dispatch(rid, c, a) or self.dispatch(rid, c, a)  # OpenJev first, Gemini fallback
         raise ValueError(f"unknown tool {name}")
 
     # ---------------------------------------------------------------- dispatcher
+    def fast_dispatch(self, rid: str, case, handoff: dict) -> dict | None:
+        """OpenJev routing: owning team decided by OpenJev, people by the deterministic routing loop.
+        Returns None (-> Gemini Dispatcher) when OpenJev is unavailable, unsure, or this is an update to a case."""
+        from . import decider, loops
+        if handoff.get("event") or case.tickets:
+            return None
+        jd = decider.latest(rid, wait=10.0)
+        if not jd or jd["team_conf"] < decider.CONF:
+            return None
+        e = self.e
+        verdict = e.verdicts.get(case.id) or {}
+        prio = verdict.get("priority") or handoff.get("urgency") or case.priority
+        hours = {"emergency": 1, "urgent": 1, "high": 2, "normal": 6, "low": 24}.get(prio, 6)
+        unit = e.units[e.reservations[rid]["unit_id"]]["name"]
+        label = e.playbook["cases"][case.type]["label"]
+        teams = [jd["team"]]
+        if jd["team"] == "property_management" and case.type in ("heating", "hot_water", "leak", "appliance", "wifi", "pests"):
+            teams.append("technician")  # Arbio: Property Management decides, the technician does the work
+        if "guest_comm" not in teams:
+            teams.append("guest_comm")  # Arbio: Guest Communication stays responsible for the guest
+        loops.route_plan(e, case)
+        made = []
+        for t in teams:
+            scope = "reservation" if t in ("guest_comm", "guest_experience", "central_ops") else "unit"
+            title = (f"{label} in {unit}: keep the guest updated" if t == "guest_comm" and t != jd["team"]
+                     else f"{label} in {unit}")
+            tk, linked = e.add_ticket(case, t, scope, title, prio, hours if t != "guest_comm" else min(hours, 2),
+                                      f"OpenJev routing (team {jd['team']}, confidence {jd['team_conf']:.2f})")
+            made.append(tk)
+        owner = e.playbook["teams"][jd["team"]]["label"]
+        summary = f"Our {owner} team is on it; I'll update you as soon as they confirm the next step."
+        self._act(rid, "openjev", "dispatch", {"team": jd["team"], "case": case.type},
+                  {"tickets": [t.id for t in made], "confidence": round(jd["team_conf"], 2)}, ms=jd["ms"])
+        tickets = [{"id": t.id, "team": t.team, "due": _iso(t.due)} for t in made]
+        return {"ok": True, "arranged": summary, "open_tickets": tickets, "routed_by": "openjev"}
+
     def dispatch(self, rid: str, case, handoff: dict) -> dict:
         self.guest_summary = None
         brief = json.dumps({"case_id": case.id, "case_type": case.type, **handoff}, ensure_ascii=False)
