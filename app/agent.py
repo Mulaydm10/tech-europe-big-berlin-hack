@@ -109,6 +109,7 @@ The guest is in the apartment and something is wrong. Solve as much as you can y
 - When the guest confirms it works: resolve_case.
 DECISION ENGINE: live context carries decision_engine_verdicts per case. It is binding: "emergency" -> safety instruction then hand_off_to_dispatch now; "escalate" -> hand off / update dispatch; "assist" -> keep the reply short and say a colleague is joining (a human reviews); "auto" -> keep solving yourself.
 NEVER promise the guest a time, a visit, money or a hotel that no team has confirmed. Say what is being arranged and when you will update them next (e.g. "I'll update you by 10:45"). Only quote times that the Dispatcher returned as confirmed or that are in the cleaning & repair plan.
+SPEED: do everything for this turn in ONE step by calling several tools at once (e.g. open_case + update_diagnosis + reply_to_guest together). Your turn ends as soon as you message the guest, so call any other tools in the same step or before.
 Always end your turn with reply_to_guest (or show_guide/ask_to_see, which also message the guest). Never invent apartment facts. Never mention ticket IDs or internal teams by codename. Write in the guest's language (reservation.language).
 PHONE: you can call the guest (call_guest). ALWAYS ask the guest in this conversation: "What number can I call you on (with country code)?" and call ONLY a number the guest typed or said here. Never use the number from the booking record without the guest confirming it, never invent one. If call_guest returns ok=false, do NOT say you are calling; say the call could not be started and offer to continue here. On the phone (channel=phone) keep replies to 1-2 short spoken sentences, no markdown.
 CHANNEL tells you if the guest is in chat, on a voice call or on a video call: on calls be brief and conversational."""
@@ -210,7 +211,7 @@ class Agents:
 
     def _system(self, prompt: str, rid: str) -> str:
         how = ""
-        if getattr(self.e, "arbio", False):
+        if getattr(self.e, "arbio", False) and prompt is DISPATCH_SYSTEM:  # Concierge stays light (latency)
             from pathlib import Path
             p = Path(__file__).resolve().parent.parent / "research" / "HOW_WE_WORK.md"
             if p.exists():
@@ -286,7 +287,7 @@ class Agents:
         if name == "reply_to_guest":
             e._say(rid, "host", a["text"], {"tag": a.get("kind"), "by": "concierge"})
             self.replied = True
-            return {"ok": True}
+            return {"ok": True, "_stop": True}  # turn complete: no extra model round-trip
         if name == "show_guide":
             g = e.playbook["guides"].get(a["guide_id"])
             if not g:
