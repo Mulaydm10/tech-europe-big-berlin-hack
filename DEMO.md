@@ -48,3 +48,16 @@ Length limits for the video and the pitch: [`COMPETITION.md`](COMPETITION.md#sub
 ---
 
 If the demo gets deployed, add the deploy location and a one-line rollback to the reset procedure.
+
+## Live URLs
+
+- Site: https://fixflow-arbio.vercel.app  (Help button = the agents; /rulebook = the Playbook Ledger)
+- Read-only ops: https://dhruvs-mac-mini.tailaf7ebe.ts.net/public/ops
+
+The site is on Vercel; the engine runs beside the Arbio data and is reached over a Tailscale Funnel.
+Public paths are /public/* (read only) and /api/widget/* (guest token scoped). Everything else, the
+whole private /api and /ops, stays on the tailnet.
+
+Note when testing from a machine on the tailnet: MagicDNS resolves the funnel hostname to the tailnet
+address, and a browser there cannot open it on 443. That is a local artefact, not an outage. Check
+from a phone on mobile data, or resolve the name against public DNS.
