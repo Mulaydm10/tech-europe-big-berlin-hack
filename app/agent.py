@@ -172,7 +172,13 @@ class Agents:
         }, default=str, ensure_ascii=False)
 
     def _system(self, prompt: str, rid: str) -> str:
-        return (prompt + "\n\nPLAYBOOK + GUIDE LIBRARY (team knowledge):\n"
+        how = ""
+        if getattr(self.e, "arbio", False):
+            from pathlib import Path
+            p = Path(__file__).resolve().parent.parent / "research" / "HOW_WE_WORK.md"
+            if p.exists():
+                how = "\n\nARBIO HOW WE WORK (their real processes; follow them, they can be incomplete or disagree):\n" + p.read_text()
+        return (prompt + how + "\n\nPLAYBOOK + GUIDE LIBRARY (team knowledge):\n"
                 + yaml.safe_dump(self.e.playbook_for_agent(), sort_keys=False)
                 + "\nLIVE CONTEXT:\n" + self.context(rid))
 

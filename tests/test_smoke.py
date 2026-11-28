@@ -94,3 +94,9 @@ def test_voice_endpoints_fall_back_without_gradium(monkeypatch):
     monkeypatch.delenv("GRADIUM_API_KEY", raising=False)
     assert c.post("/api/tts", json={"text": "hi"}).status_code == 503
     assert c.post("/api/stt", content=b"x" * 3000).status_code == 503
+
+
+def test_human_can_reply_from_dashboard():
+    r = c.post("/api/conversations/R-5001/reply", json={"text": "Hi, Julia here, I'm on it.", "by": "Julia"})
+    assert r.status_code == 200
+    assert c.get("/api/state").json()["messages"]["R-5001"][-1]["by"] == "Julia"

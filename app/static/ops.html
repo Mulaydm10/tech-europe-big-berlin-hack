@@ -68,6 +68,8 @@ const teamPill=k=>{const t=S.teams[k],c=C[t.color];return `<span class="inline-f
 async function load(){ const r=await (await fetch("/api/state"+(V!==null?"?v="+V:""))).json(); if(r.unchanged) return; S=r; V=r.version; render(); }
 async function api(u,m,b){ await fetch(u,{method:m,headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})}); V=null; await load(); }
 const patch=(id,b)=>api(`/api/tickets/${id}`,"PATCH",b);
+async function sendHuman(rid){ const t=document.getElementById("cpReply").value.trim(); if(!t) return;
+  await api(`/api/conversations/${rid}/reply`,"POST",{text:t,by:document.getElementById("cpBy").value}); }
 async function resetDemo(){ sel=null; await api("/api/reset","POST"); }
 function go(v){ view=v; render(); }
 function pick(id){ sel=id; render(); }
@@ -225,7 +227,9 @@ function drawer(){
       <div class="text-slate-700 mt-1">${esc(cp.summary)}</div>
       ${cp.flags.map(f=>`<div class="mt-1.5 text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">⚠ ${esc(f)}</div>`).join("")}
       <div class="mt-2 text-slate-700"><b>Next:</b> ${esc(cp.next_step)}</div>
-      <div class="mt-2 bg-white border border-emerald-200 rounded p-2 text-slate-700">${esc(cp.suggested_reply)}</div>`;});
+      <textarea id="cpReply" rows="3" class="mt-2 w-full bg-white border border-emerald-200 rounded p-2 text-slate-700 text-xs">${esc(cp.suggested_reply)}</textarea>
+      <div class="flex items-center gap-2 mt-1"><select id="cpBy" class="text-[11px] border border-slate-200 rounded px-1 py-1">${S.teams.guest_comm.members.map(m=>`<option>${esc(m.name)}</option>`).join("")}</select>
+      <button onclick="sendHuman('${c.reservation_id}')" class="ml-auto text-xs px-3 py-1.5 rounded-md bg-emerald-600 text-white">Send to guest</button></div>`;});
 }
 
 setInterval(()=>document.querySelectorAll("[data-sla]").forEach(e=>{const t=S&&S.tickets[e.dataset.sla]; if(t) e.innerHTML=sla(t);}),30000);

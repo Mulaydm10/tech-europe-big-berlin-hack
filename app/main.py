@@ -147,6 +147,23 @@ def copilot(cid: str):
     return engine.copilot(cid)
 
 
+class AgentMsg(BaseModel):
+    text: str
+    by: str = "Guest Communication"
+
+
+@app.post("/api/conversations/{rid}/reply")
+def human_reply(rid: str, m: AgentMsg):
+    """A colleague answers the guest from the dashboard (usually the copilot's suggestion, edited)."""
+    if rid not in engine.reservations or not m.text.strip():
+        raise HTTPException(400, "bad request")
+    msg = engine._say(rid, "host", m.text.strip(), {"tag": "human", "by": m.by[:60]})
+    c = engine.open_case(rid)
+    if c:
+        c.log(f"{m.by} replied to the guest")
+    return {"ok": True, "message": msg}
+
+
 @app.get("/api/situations")
 def situations():
     from . import world
