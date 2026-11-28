@@ -1,0 +1,105 @@
+# FixFlow playbook: the "what do we do in this case" knowledge Arbio says lives in people's heads.
+# Each case type: how to recognise it, what the guest can try alone, when to escalate,
+# which tickets to open (team + scope + SLA), and what the guest is told.
+# Scopes: reservation (this stay only), unit (the apartment, survives the stay), building.
+# Placeholders like {wifi_password} are filled from the unit / reservation record.
+
+teams:
+  maintenance: {label: Maintenance, color: amber}
+  cleaning: {label: Cleaning, color: sky}
+  field: {label: Local Field Team, color: violet}
+  guest_comms: {label: Guest Communication, color: emerald}
+  revenue: {label: Reservations, color: rose}
+
+cases:
+  wifi:
+    label: Wi-Fi not working
+    keywords: [wifi, wi-fi, internet, wlan, router, connection, network]
+    severity: normal
+    self_serve:
+      - "The network is **{wifi_ssid}** and the password is **{wifi_password}**. Could you try connecting again with exactly that?"
+      - "Please unplug the router ({router_location}), wait 30 seconds and plug it back in. It takes about 2 minutes to come back. Does it work now?"
+    tickets:
+      - {team: maintenance, scope: unit, title: "Router / internet fault in {unit_name}", sla_hours: 6}
+    guest_update: "I've asked our maintenance team to fix the internet in {unit_name}. They'll be in touch within {sla_hours} hours. I'm sorry for the trouble."
+
+  heating:
+    label: Heating not working
+    keywords: [heating, heater, cold, radiator, freezing, thermostat, heizung]
+    severity: high
+    self_serve:
+      - "The heating is controlled here: {heating}. Could you check that it is set to at least 21°C and switched on?"
+      - "Please check the boiler ({boiler}). If there is a red light or an error code, tell me what it shows."
+    tickets:
+      - {team: maintenance, scope: unit, title: "Heating failure in {unit_name}", sla_hours: 3}
+    guest_update: "A technician is booked to fix the heating within {sla_hours} hours. Extra blankets are in the bedroom wardrobe in the meantime."
+
+  hot_water:
+    label: No hot water
+    keywords: [hot water, shower cold, warm water, boiler, no water]
+    severity: high
+    self_serve:
+      - "Please check the boiler ({boiler}). Is it switched on, and is there an error light?"
+    tickets:
+      - {team: maintenance, scope: unit, title: "No hot water in {unit_name}", sla_hours: 4}
+    guest_update: "A technician is on the way for the hot water, within {sla_hours} hours."
+
+  access:
+    label: Cannot get in
+    keywords: [locked out, can't get in, cannot get in, door code, key, door won't open, lock, access]
+    severity: urgent
+    self_serve:
+      - "Your door access: {door}. Your code is **{door_code}**. Please enter it slowly and wait for the light. Does the door open?"
+    tickets:
+      - {team: field, scope: reservation, title: "Guest locked out of {unit_name}", sla_hours: 1}
+    guest_update: "Someone from our local team is coming to let you in, within the hour. I'll keep you updated here."
+
+  leak:
+    label: Water leak
+    keywords: [leak, leaking, flood, flooding, water on the floor, dripping, pipe burst]
+    severity: emergency
+    self_serve: []
+    guest_safety: "If water is near sockets, switch off the power at the breaker box ({breaker_box}). If you can, close the water tap under the sink."
+    tickets:
+      - {team: maintenance, scope: unit, title: "EMERGENCY water leak in {unit_name}", sla_hours: 1}
+      - {team: field, scope: building, title: "Check neighbouring units for water damage ({building_name})", sla_hours: 2}
+    guest_update: "This is a priority: a plumber is being dispatched now, within the hour."
+
+  dirty:
+    label: Apartment not clean
+    keywords: [dirty, not clean, unclean, hair, stain, smell, trash, garbage, towels, sheets]
+    severity: normal
+    self_serve: []
+    tickets:
+      - {team: cleaning, scope: reservation, title: "Re-clean {unit_name} (guest complaint)", sla_hours: 4}
+      - {team: cleaning, scope: unit, title: "Quality review of last turnover in {unit_name}", sla_hours: 48}
+    guest_update: "I'm really sorry. A cleaner is booked to come within {sla_hours} hours. Fresh towels and sheets are included."
+
+  appliance:
+    label: Appliance broken
+    keywords: [washing machine, dishwasher, oven, fridge, coffee machine, tv, microwave, broken, not working]
+    severity: normal
+    self_serve:
+      - "Could you check that it is plugged in and that the fuse at the breaker box ({breaker_box}) hasn't tripped?"
+    tickets:
+      - {team: maintenance, scope: unit, title: "Broken appliance in {unit_name}", sla_hours: 24}
+    guest_update: "Maintenance will look at it within {sla_hours} hours."
+
+  noise:
+    label: Noise complaint
+    keywords: [noise, noisy, loud, party, music, neighbours, neighbors]
+    severity: normal
+    self_serve: []
+    tickets:
+      - {team: field, scope: building, title: "Noise complaint at {building_name}", sla_hours: 2}
+    guest_update: "I've informed our local team, who will contact the building. I'll update you."
+
+  checkout:
+    label: Late checkout / early check-in
+    keywords: [late checkout, late check-out, early check-in, early checkin, stay longer, extend]
+    severity: low
+    self_serve: []
+    policy: late_checkout
+    tickets:
+      - {team: revenue, scope: reservation, title: "Late checkout request for {guest_name}", sla_hours: 2}
+    guest_update: "I've passed this to our reservations team, they'll confirm shortly."

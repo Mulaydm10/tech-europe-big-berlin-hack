@@ -1,0 +1,370 @@
+"""FixFlow engine: guest message -> case -> self-serve fix or tickets -> tickets that keep
+themselves up to date -> guest told only what they need."""
+from __future__ import annotations
+
+import itertools
+import re
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import yaml
+
+from . import data, llm
+
+PLAYBOOK = yaml.safe_load((Path(__file__).parent / "playbook.yaml").read_text())
+SEVERITY_RANK = {"low": 0, "normal": 1, "high": 2, "urgent": 3, "emergency": 4}
+
+FIXED = re.compile(r"\b(yes|yep|works|working now|fixed|solved|that did it|it's ok|all good|perfect|great,? thanks)\b", re.I)
+NOT_FIXED = re.compile(r"\b(no|nope|still|doesn'?t|does not|didn'?t|not working|same|nothing)\b", re.I)
+CHASE = re.compile(r"(still waiting|nobody came|no one came|anyone coming|when will|how long|where is)", re.I)
+
+
+def now() -> datetime:
+    return datetime.now().replace(second=0, microsecond=0)
+
+
+@dataclass
+class Ticket:
+    id: str
+    case_id: str
+    team: str
+    scope: str
+    title: str
+    unit_id: str
+    building_id: str
+    reservation_id: str | None
+    priority: str
+    due: datetime
+    status: str = "open"  # open | in_progress | done
+    linked_cases: list[str] = field(default_factory=list)
+    history: list[dict] = field(default_factory=list)
+
+    def log(self, text: str, kind: str = "auto") -> None:
+        self.history.append({"at": now().isoformat(), "kind": kind, "text": text})
+
+
+@dataclass
+class Case:
+    id: str
+    reservation_id: str
+    type: str
+    status: str  # self_serve | escalated | resolved
+    step: int = 0
+    priority: str = "normal"
+    opened: datetime = field(default_factory=now)
+    tickets: list[str] = field(default_factory=list)
+    timeline: list[dict] = field(default_factory=list)
+    resolved_by: str | None = None
+
+    def log(self, text: str) -> None:
+        self.timeline.append({"at": now().isoformat(), "text": text})
+
+
+class Engine:
+    def __init__(self) -> None:
+        self.reset()
+
+    # ---------- state ----------
+    def reset(self) -> None:
+        self.buildings, self.units, self.reservations = data.build()
+        self.cases: dict[str, Case] = {}
+        self.tickets: dict[str, Ticket] = {}
+        self.messages: dict[str, list[dict]] = {r: [] for r in self.reservations}
+        self._case_ids = itertools.count(1)
+        self._ticket_ids = itertools.count(1)
+        for rid, r in self.reservations.items():
+            if r["check_in"] <= now():
+                self._say(rid, "host", f"Hi {r['guest_name'].split()[0]}, welcome to "
+                          f"{self.units[r['unit_id']]['name']}! Message me here any time if something isn't right.")
+
+    def _ctx(self, rid: str, extra: dict | None = None) -> dict:
+        r = self.reservations[rid]
+        u = self.units[r["unit_id"]]
+        b = self.buildings[u["building_id"]]
+        ctx = {**u, "unit_name": u["name"], "building_name": b["name"], "guest_name": r["guest_name"]}
+        ctx.update(extra or {})
+        return ctx
+
+    def _say(self, rid: str, who: str, text: str, meta: dict | None = None) -> dict:
+        m = {"at": now().isoformat(), "from": who, "text": text, **(meta or {})}
+        self.messages[rid].append(m)
+        return m
+
+    def _host(self, rid: str, draft: str, meta: dict | None = None) -> dict:
+        r = self.reservations[rid]
+        return self._say(rid, "host", llm.polish(draft, r["guest_name"].split()[0], r["language"]), meta)
+
+    def open_case(self, rid: str) -> Case | None:
+        for c in reversed(list(self.cases.values())):  # newest open case is the active one
+            if c.reservation_id == rid and c.status != "resolved":
+                return c
+        return None
+
+    # ---------- understanding ----------
+    def classify(self, text: str) -> str | None:
+        t = text.lower()
+        best, score = None, 0
+        for key, spec in PLAYBOOK["cases"].items():
+            s = sum(len(k) for k in spec["keywords"] if k in t)
+            s *= 1 + SEVERITY_RANK[spec["severity"]] / 10  # leak beats "water" in hot water
+            if s > score:
+                best, score = key, s
+        if best:
+            return best
+        return llm.classify(text, {k: v["label"] for k, v in PLAYBOOK["cases"].items()})
+
+    def _intent(self, text: str) -> str:
+        if FIXED.search(text) and not NOT_FIXED.search(text):
+            return "fixed"
+        if NOT_FIXED.search(text):
+            return "not_fixed"
+        return llm.reply_intent(text) or "other"
+
+    # ---------- main entry ----------
+    def guest_message(self, rid: str, text: str) -> list[dict]:
+        self._say(rid, "guest", text)
+        start = len(self.messages[rid])
+        case = self.open_case(rid)
+        new_type = self.classify(text)
+
+        if case is None:
+            if new_type is None:
+                self._host(rid, "Thanks for your message! Could you tell me a bit more about what isn't working?")
+            else:
+                self._start_case(rid, new_type)
+        elif case.status == "self_serve":
+            intent = self._intent(text)
+            if new_type and new_type != case.type and intent == "other":
+                self._start_case(rid, new_type)
+            elif intent == "fixed":
+                self._resolve(case, "guest (self-serve)")
+                self._host(rid, "Great, glad that worked! Enjoy your stay.")
+            else:
+                self._next_step(case)
+        else:  # escalated
+            if new_type and new_type != case.type and not CHASE.search(text):
+                self._start_case(rid, new_type)  # first case stays escalated with its tickets
+            elif CHASE.search(text):
+                self._chase(case)
+            elif self._intent(text) == "fixed":
+                self._guest_confirms_fixed(case)
+            else:
+                case.log(f"Guest added: {text}")
+                for tid in case.tickets:
+                    self.tickets[tid].log(f"Guest update: {text}", "guest")
+                self._host(rid, "Thanks, I've added that to the ticket so the team has it.")
+        return self.messages[rid][start:]
+
+    # ---------- flows ----------
+    def _start_case(self, rid: str, ctype: str) -> Case:
+        spec = PLAYBOOK["cases"][ctype]
+        case = Case(id=f"C-{next(self._case_ids):03d}", reservation_id=rid, type=ctype,
+                    status="self_serve", priority=spec["severity"])
+        self.cases[case.id] = case
+        case.log(f"Opened: {spec['label']}")
+        ctx = self._ctx(rid)
+
+        if spec.get("policy") == "late_checkout":
+            return self._late_checkout(case)
+        if spec.get("guest_safety"):
+            self._host(rid, spec["guest_safety"].format(**ctx), {"tag": "safety"})
+        if spec["self_serve"]:
+            self._host(rid, spec["self_serve"][0].format(**ctx), {"tag": "self_serve"})
+            case.log("Self-serve step 1 sent")
+        else:
+            self._escalate(case)
+        return case
+
+    def _next_step(self, case: Case) -> None:
+        steps = PLAYBOOK["cases"][case.type]["self_serve"]
+        case.step += 1
+        if case.step < len(steps):
+            self._host(case.reservation_id, steps[case.step].format(**self._ctx(case.reservation_id)),
+                       {"tag": "self_serve"})
+            case.log(f"Self-serve step {case.step + 1} sent")
+        else:
+            case.log("Self-serve exhausted, escalating")
+            self._escalate(case)
+
+    def _due(self, scope: str, unit_id: str, sla_hours: float) -> tuple[datetime, str | None]:
+        due = now() + timedelta(hours=sla_hours)
+        note = None
+        if scope == "unit":
+            nxt = data.next_check_in(self.reservations, unit_id, now())
+            if nxt and nxt["check_in"] - timedelta(hours=2) < due:
+                due = nxt["check_in"] - timedelta(hours=2)
+                note = f"Due moved earlier: next guest {nxt['guest_name']} arrives {nxt['check_in']:%a %H:%M}"
+        return due, note
+
+    def _escalate(self, case: Case) -> None:
+        spec = PLAYBOOK["cases"][case.type]
+        rid = case.reservation_id
+        r = self.reservations[rid]
+        unit = self.units[r["unit_id"]]
+        ctx = self._ctx(rid)
+        case.status = "escalated"
+        for t in spec["tickets"]:
+            existing = self._find_duplicate(t["team"], t["scope"], unit, case.type)
+            if existing:
+                existing.linked_cases.append(case.id)
+                existing.log(f"Same problem reported again by {r['guest_name']} ({case.id}), linked instead of duplicated")
+                if SEVERITY_RANK[case.priority] > SEVERITY_RANK[existing.priority]:
+                    existing.priority = case.priority
+                case.tickets.append(existing.id)
+                continue
+            due, note = self._due(t["scope"], unit["id"], t["sla_hours"])
+            tk = Ticket(id=f"T-{next(self._ticket_ids):03d}", case_id=case.id, team=t["team"],
+                        scope=t["scope"], title=t["title"].format(**ctx), unit_id=unit["id"],
+                        building_id=unit["building_id"], reservation_id=rid if t["scope"] == "reservation" else None,
+                        priority=case.priority, due=due, linked_cases=[case.id])
+            tk.log(f"Created from {case.id} ({spec['label']}), owner: {PLAYBOOK['teams'][t['team']]['label']}")
+            if note:
+                tk.log(note)
+            self.tickets[tk.id] = tk
+            case.tickets.append(tk.id)
+        case.log(f"Escalated: {len(case.tickets)} ticket(s)")
+        sla = min(t["sla_hours"] for t in spec["tickets"])
+        self._host(rid, spec["guest_update"].format(**ctx, sla_hours=sla), {"tag": "escalated"})
+
+    def _find_duplicate(self, team: str, scope: str, unit: dict, ctype: str) -> Ticket | None:
+        for tk in self.tickets.values():
+            if tk.status == "done" or tk.team != team or tk.scope != scope:
+                continue
+            same_place = (scope == "building" and tk.building_id == unit["building_id"]) or \
+                         (scope == "unit" and tk.unit_id == unit["id"])
+            if same_place and self.cases[tk.case_id].type == ctype:
+                return tk
+        return None
+
+    def _late_checkout(self, case: Case) -> Case:
+        rid = case.reservation_id
+        r = self.reservations[rid]
+        nxt = data.next_check_in(self.reservations, r["unit_id"], r["check_out"])
+        gap = (nxt["check_in"] - r["check_out"]) if nxt else timedelta(days=7)
+        if gap >= timedelta(hours=8):
+            new_out = r["check_out"] + timedelta(hours=2)
+            r["check_out"] = new_out
+            case.log("Auto-approved: next arrival leaves enough turnover time")
+            self._resolve(case, "FixFlow (policy: turnover gap >= 8h)")
+            self._host(rid, f"Good news: you can check out at **{new_out:%H:%M}** instead, no extra charge. Enjoy the extra time!")
+            for tk in self.tickets.values():  # cleaning shifts with the stay
+                if tk.team == "cleaning" and tk.unit_id == r["unit_id"] and tk.status != "done":
+                    tk.log(f"Checkout moved to {new_out:%H:%M}, start time shifted")
+        else:
+            self._escalate(case)
+        return case
+
+    def _chase(self, case: Case) -> None:
+        rid = case.reservation_id
+        open_t = [self.tickets[t] for t in case.tickets if self.tickets[t].status != "done"]
+        bumped = SEVERITY_RANK.get(case.priority, 1) < SEVERITY_RANK["urgent"]
+        case.priority = "urgent" if bumped else case.priority
+        for tk in open_t:
+            tk.priority = case.priority
+            tk.log("Guest chased: priority raised" if bumped else "Guest chased again", "guest")
+        call = Ticket(id=f"T-{next(self._ticket_ids):03d}", case_id=case.id, team="guest_comms",
+                      scope="reservation", title=f"Call {self.reservations[rid]['guest_name']}: waiting on {case.id}",
+                      unit_id=self.reservations[rid]["unit_id"], building_id=self.units[self.reservations[rid]["unit_id"]]["building_id"],
+                      reservation_id=rid, priority="urgent", due=now() + timedelta(minutes=15), linked_cases=[case.id])
+        call.log("Auto-created because the guest is waiting")
+        self.tickets[call.id] = call
+        case.tickets.append(call.id)
+        case.log("Guest chased, priority raised, call scheduled")
+        status = ", ".join(f"{PLAYBOOK['teams'][t.team]['label']}: {t.status.replace('_', ' ')}" for t in open_t) or "in progress"
+        self._host(rid, f"I've raised the priority and a colleague will call you within 15 minutes. Current status: {status}.")
+
+    def _guest_confirms_fixed(self, case: Case) -> None:
+        for tid in case.tickets:
+            tk = self.tickets[tid]
+            if tk.scope == "reservation" and tk.status != "done":
+                tk.status = "done"
+                tk.log("Closed: guest confirmed fixed")
+            elif tk.status != "done":
+                tk.log("Guest says fixed; kept open for team verification (unit/building scope)")
+        self._resolve(case, "guest confirmed")
+        self._host(case.reservation_id, "Thanks for confirming! Let me know if anything else comes up.")
+
+    def _resolve(self, case: Case, by: str) -> None:
+        case.status = "resolved"
+        case.resolved_by = by
+        case.log(f"Resolved by {by}")
+
+    # ---------- ops side ----------
+    def set_ticket_status(self, tid: str, status: str, by: str = "team") -> Ticket:
+        tk = self.tickets[tid]
+        tk.status = status
+        tk.log(f"Status -> {status.replace('_', ' ')} ({by})", "team")
+        team = PLAYBOOK["teams"][tk.team]["label"]
+        for cid in tk.linked_cases:
+            c = self.cases[cid]
+            if c.status == "resolved" or tk.team == "guest_comms":
+                continue
+            if status == "in_progress":
+                self._host(c.reservation_id, f"Update: {team} is on it now.", {"tag": "update"})
+            elif status == "done":
+                remaining = [t for t in c.tickets if self.tickets[t].status != "done"
+                             and self.tickets[t].team != "guest_comms"]
+                if remaining:
+                    self._host(c.reservation_id, f"Update: {team} has finished their part. Still in progress: "
+                               + ", ".join(PLAYBOOK["teams"][self.tickets[t].team]["label"] for t in remaining) + ".",
+                               {"tag": "update"})
+                else:
+                    self._resolve(c, f"{team}")
+                    self._host(c.reservation_id, "Everything should be fixed now. Is all OK on your side?", {"tag": "update"})
+        return tk
+
+    def copilot(self, case_id: str) -> dict:
+        c = self.cases[case_id]
+        r = self.reservations[c.reservation_id]
+        u = self.units[r["unit_id"]]
+        spec = PLAYBOOK["cases"][c.type]
+        nxt = data.next_check_in(self.reservations, u["id"], now())
+        flags = []
+        if nxt and nxt["check_in"] - now() < timedelta(days=3):
+            flags.append(f"Next guest {nxt['guest_name']} ({nxt['guests']} ppl{', ' + nxt['notes'] if nxt['notes'] else ''}) "
+                         f"arrives {nxt['check_in']:%a %H:%M}: unit tickets must be done before.")
+        if r["check_out"] - now() < timedelta(hours=24):
+            flags.append(f"Guest checks out {r['check_out']:%a %H:%M}: consider a goodwill gesture, not a long fix.")
+        if SEVERITY_RANK[c.priority] >= SEVERITY_RANK["urgent"]:
+            flags.append("High priority: call the guest instead of messaging.")
+        open_t = [self.tickets[t] for t in c.tickets if self.tickets[t].status != "done"]
+        if c.status == "self_serve":
+            nxt_step = f"Waiting on guest to try self-serve step {c.step + 1} of {len(spec['self_serve'])}."
+            reply = "Did that help? If not, I'll send someone right away."
+        elif open_t:
+            nxt_step = "Chase " + ", ".join(f"{PLAYBOOK['teams'][t.team]['label']} ({t.id}, due {t.due:%H:%M})" for t in open_t)
+            reply = f"Quick update: {PLAYBOOK['teams'][open_t[0].team]['label']} is scheduled before {open_t[0].due:%H:%M}. I'll message you the moment they're on the way."
+        else:
+            nxt_step = "All tickets done: confirm with the guest and close."
+            reply = "Is everything working now?"
+        return {
+            "case": case_id, "summary": f"{r['guest_name']} in {u['name']}: {spec['label']} ({c.status.replace('_', ' ')}).",
+            "facts": {"Door": f"{u['door']} · {u['door_code']}", "Wi-Fi": f"{u['wifi_ssid']} / {u['wifi_password']}",
+                      "Heating": u["heating"], "Boiler": u["boiler"], "Check-out": f"{r['check_out']:%a %d %b %H:%M}",
+                      "Channel": r["channel"]},
+            "next_step": nxt_step, "suggested_reply": reply, "flags": flags,
+        }
+
+    # ---------- serialisation ----------
+    def snapshot(self) -> dict:
+        def iso(v):
+            return v.isoformat() if isinstance(v, datetime) else v
+        return {
+            "now": now().isoformat(),
+            "llm": llm.enabled(),
+            "teams": PLAYBOOK["teams"],
+            "reservations": {k: {kk: iso(vv) for kk, vv in r.items()} | {"unit_name": self.units[r["unit_id"]]["name"]}
+                             for k, r in self.reservations.items()},
+            "messages": self.messages,
+            "cases": {k: {**{kk: iso(vv) for kk, vv in vars(c).items()}, "label": PLAYBOOK["cases"][c.type]["label"]}
+                      for k, c in self.cases.items()},
+            "tickets": {k: {kk: iso(vv) for kk, vv in vars(t).items()} for k, t in self.tickets.items()},
+            "stats": self.stats(),
+        }
+
+    def stats(self) -> dict:
+        res = [c for c in self.cases.values() if c.status == "resolved"]
+        auto = [c for c in res if c.resolved_by and ("self-serve" in c.resolved_by or "FixFlow" in c.resolved_by)]
+        return {"cases": len(self.cases), "resolved": len(res), "resolved_without_human": len(auto),
+                "open_tickets": sum(t.status != "done" for t in self.tickets.values())}
