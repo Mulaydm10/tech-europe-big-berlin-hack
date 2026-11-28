@@ -56,7 +56,7 @@ const PRIO={emergency:"bg-red-600 text-white",urgent:"bg-red-100 text-red-700",h
 const PR=["low","normal","high","urgent","emergency"];
 const STATUS={open:["Open","bg-slate-100 text-slate-700"],in_progress:["In progress","bg-blue-100 text-blue-700"],done:["Done","bg-emerald-100 text-emerald-700"]};
 const SCOPE={reservation:"This stay",unit:"Apartment",building:"Building"};
-const AG={concierge:["Concierge","💬","bg-emerald-500"],vision:["Vision","👁","bg-indigo-500"],dispatcher:["Dispatcher","🧭","bg-amber-500"]};
+const AG={concierge:["Concierge","💬","bg-emerald-500"],vision:["Vision","👁","bg-indigo-500"],dispatcher:["Dispatcher","🧭","bg-amber-500"],watcher:["Watcher","⏱","bg-rose-500"],world:["Outside world","🌐","bg-slate-500"]};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const tm=i=>new Date(i).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
 const dt=i=>new Date(i).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"});
@@ -140,6 +140,8 @@ function conversations(){
       <span class="ml-auto text-[11px] px-2 py-0.5 rounded-full ${c.status==="resolved"?"bg-emerald-100 text-emerald-700":c.status==="escalated"?"bg-amber-100 text-amber-700":"bg-sky-100 text-sky-700"}">${c.status==="self_serve"?"AI solving":c.status}</span></div>
       <div class="text-xs text-slate-500 mt-0.5">${c.id} · ${esc(c.label)} · <span class="${PRIO[c.priority]} px-1.5 rounded">${c.priority}</span></div>
       <div class="mt-3 space-y-1.5">${m.map(x=>`<div class="text-xs ${x.from==="guest"?"text-slate-800":"text-emerald-700"}"><span class="text-slate-400">${tm(x.at)}</span> <b>${x.from==="guest"?"Guest":"AI"}</b> ${esc(x.text.replace(/\*\*/g,"").replace(/\n?\[CAMERA\]/,"  👁 "))}</div>`).join("")}</div>
+      ${c.diagnosis&&c.diagnosis.hypotheses&&c.diagnosis.hypotheses[0]?`<div class="mt-2 text-[11px] text-indigo-700">🔎 Diagnosis R${c.diagnosis.rounds}: ${esc(c.diagnosis.hypotheses[0].cause)} (${Math.round(c.diagnosis.hypotheses[0].likelihood*100)}%)${c.diagnosis.next_test?` · next: ${esc(c.diagnosis.next_test.slice(0,90))}`:""}</div>`:""}
+      ${c.routing&&c.routing.steps?`<div class="mt-1 text-[11px] text-amber-700">🧭 ${c.routing.steps.map(s=>esc(s.team_label.split(" ")[0])+": "+esc(s.person.split(" ")[0])).join(" → ")}</div>`:""}
       ${c.tickets.length?`<div class="mt-3 flex flex-wrap gap-1">${c.tickets.map(t=>`<button onclick="pick('${t}')" class="text-[11px] px-2 py-0.5 rounded border border-slate-200 hover:bg-slate-50">${t} · ${STATUS[S.tickets[t].status][0]}</button>`).join("")}</div>`:""}
     </div>`}).join("")}</div>`;
 }
@@ -148,7 +150,7 @@ function agents(){
   const a=S.activity.slice().reverse();
   const cards=Object.entries(AG).map(([k,[n,i,c]])=>{const cnt=S.activity.filter(x=>x.agent===k).length;
     return `<div class="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-3"><div class="w-10 h-10 rounded-full ${c} text-white grid place-items-center">${i}</div><div><div class="font-semibold text-sm">${n}</div><div class="text-xs text-slate-500">${cnt} actions</div></div></div>`}).join("");
-  return `<div class="grid grid-cols-3 gap-4 mb-5">${cards}</div>
+  return `<div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-5">${cards}</div>
   <div class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">${a.length?a.map(x=>{const g=AG[x.agent]||[x.agent,"•","bg-slate-400"];
     const inp=Object.entries(x.input||{}).filter(([k])=>!["text"].includes(k)).map(([k,v])=>`<span class="text-slate-400">${k}</span> ${esc(String(v).slice(0,90))}`).join(" · ");
     const res=x.result?.error?`<span class="text-red-600">error: ${esc(x.result.error)}</span>`:x.result?.refused?`<span class="text-red-600">refused: ${esc(x.result.refused)}</span>`:x.result?.saw?`<span class="text-indigo-700">saw: ${esc(x.result.saw)}</span>`:x.result?.linked_to_existing?`<span class="text-violet-600">linked to existing ${x.result.ticket_id}</span>`:x.result?.ticket_id?`<span class="text-emerald-700">→ ${x.result.ticket_id}</span>`:"";
@@ -190,6 +192,21 @@ function situations(){
       <button onclick="playEv('${s.id}',${ev.i})" class="shrink-0 text-xs px-3 py-1.5 rounded-md ${done?"bg-emerald-50 text-emerald-700":"bg-slate-900 text-white"}">${playing===ev.i?"…":done?"Replay":"Play"}</button></li>`}).join("")}</ol>`;
 }
 
+function diagPanel(c){ const d=c.diagnosis; if(!d||!d.hypotheses) return "";
+  return `<div class="mt-3 rounded-md bg-white border border-slate-200 p-2"><div class="flex items-center"><span class="text-[11px] uppercase tracking-wide font-semibold text-slate-400">Diagnosis loop</span>
+    <span class="ml-2 text-[11px] text-slate-500">round ${d.rounds}</span><span class="ml-auto text-[11px] px-2 py-0.5 rounded-full ${d.remote_fixable?"bg-emerald-100 text-emerald-700":"bg-amber-100 text-amber-800"}">${d.remote_fixable?"fixable remotely":"needs someone on site"}</span></div>
+    ${d.hypotheses.map(h=>`<div class="mt-1.5"><div class="flex text-[11px]"><span class="text-slate-700">${esc(h.cause)}</span><span class="ml-auto font-semibold">${Math.round(h.likelihood*100)}%</span></div>
+      <div class="h-1 rounded bg-slate-100 mt-0.5"><div class="h-1 rounded bg-indigo-500" style="width:${h.likelihood*100}%"></div></div>${h.evidence?`<div class="text-[10px] text-slate-400">${esc(h.evidence)}</div>`:""}</div>`).join("")}
+    ${d.next_test?`<div class="mt-2 text-[11px]"><b>Next test:</b> ${esc(d.next_test)}</div>`:""}
+    ${d.sources&&d.sources.length?`<div class="mt-1 flex flex-wrap gap-1">${d.sources.map(s=>`<span class="text-[10px] px-1.5 rounded bg-slate-100 text-slate-600">${esc(s)}</span>`).join("")}</div>`:""}
+    ${d.history.length>1?`<div class="mt-1 text-[10px] text-slate-400">${d.history.map(h=>`R${h.round}: ${esc(h.top||"?")} ${h.p!=null?Math.round(h.p*100)+"%":""}`).join(" → ")}</div>`:""}</div>`; }
+function routePanel(c){ const r=c.routing; if(!r||!r.steps) return "";
+  return `<div class="mt-3 rounded-md bg-white border border-slate-200 p-2"><div class="text-[11px] uppercase tracking-wide font-semibold text-slate-400">Routing plan · Arbio process</div>
+    <ol class="mt-1 space-y-1">${r.steps.map((s,i)=>{const has=c.tickets.some(t=>S.tickets[t]&&S.tickets[t].team===s.team);
+      return `<li class="flex gap-2 text-[11px]"><span class="w-4 h-4 shrink-0 rounded-full grid place-items-center text-[9px] ${has?"bg-emerald-500 text-white":"bg-slate-200 text-slate-600"}">${has?"✓":i+1}</span>
+      <div><b>${esc(s.team_label)}</b> → ${esc(s.person)} <span class="text-slate-400">(${esc(s.why)})</span><div class="text-slate-500">${esc(s.do)} · <i>${esc(s.when)}</i></div></div></li>`}).join("")}</ol>
+    ${r.contacts&&r.contacts.length?`<div class="mt-1.5 text-[10px] text-slate-500">Contacts: ${r.contacts.map(x=>`${esc(x.type)}: ${esc(x.name)} ${esc(x.phone||"")}`).join(" · ")}</div>`:""}</div>`; }
+
 function drawer(){
   const d=document.getElementById("drawer"); const t=sel&&S.tickets[sel];
   if(!t){ d.classList.add("hidden"); return; } d.classList.remove("hidden");
@@ -216,6 +233,7 @@ function drawer(){
         <div class="mt-1.5 h-1.5 rounded bg-slate-100"><div class="h-1.5 rounded ${v.score>=70?"bg-red-500":v.score>=50?"bg-orange-500":v.score>=32?"bg-amber-400":"bg-emerald-500"}" style="width:${v.score}%"></div></div>
         <div class="mt-1.5 text-[11px] text-slate-500">can solve remotely: <b>${v.can_ground?"yes":"no"}</b> · safe to automate: <b>${v.should_automate?"yes":"no"}</b></div>
         <ul class="mt-1 text-[11px] text-slate-600 list-disc pl-4">${v.reasons.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`})()}
+      ${diagPanel(c)}${routePanel(c)}
       <div id="cp" class="mt-3 text-xs text-slate-400">Loading copilot…</div>
     </div>
     <div class="mt-5 text-[11px] uppercase tracking-wide font-semibold text-slate-400 mb-2">History</div>

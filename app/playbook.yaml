@@ -111,6 +111,63 @@ cases:
       - {team: central_ops, scope: reservation, title: "Late checkout request for {guest_name}", sla_hours: 2}
     guest_update: "I've passed this to our reservations team, they'll confirm shortly."
 
+  early_checkin:
+    label: Early check-in
+    keywords: [early check-in, early checkin, arrive earlier, come earlier, check in early]
+    severity: low
+    self_serve: []
+    tickets:
+      - {team: cleaning, scope: reservation, title: "Confirm flat ready early for {guest_name}", sla_hours: 3}
+    guest_update: "I'm checking with our cleaning team when the flat is ready and will tell you today."
+  extension:
+    label: Stay longer
+    keywords: [stay longer, extend, one more night, one more week, extra night, extension]
+    severity: low
+    self_serve: []
+    tickets:
+      - {team: central_ops, scope: reservation, title: "Extension request for {guest_name}", sla_hours: 6}
+    guest_update: "I'm checking availability and will answer you today."
+  item_request:
+    label: Item request
+    keywords: [baby cot, travel cot, high chair, iron, hair dryer, extra pillow, extra blanket, crib]
+    severity: low
+    self_serve: []
+    tickets:
+      - {team: cleaning, scope: reservation, title: "Bring requested item to {unit_name}", sla_hours: 24}
+    guest_update: "I've asked our team to bring it and will confirm when."
+  pests:
+    label: Pests / bites
+    keywords: [bites, bed bug, bedbug, bugs, cockroach, mice, mouse, insects]
+    severity: urgent
+    self_serve: []
+    tickets:
+      - {team: property_management, scope: unit, title: "Pest report in {unit_name}: block flat, book pest control", sla_hours: 2}
+      - {team: guest_comm, scope: reservation, title: "Offer move / care for {guest_name}", sla_hours: 1}
+    guest_update: "I'm so sorry. We're taking this seriously and I'll come back to you within the hour with a solution."
+  mould:
+    label: Mould
+    keywords: [mould, mold, damp, black spots, schimmel]
+    severity: high
+    self_serve: []
+    tickets:
+      - {team: property_management, scope: unit, title: "Mould in {unit_name}: inspect, check history", sla_hours: 4}
+    guest_update: "Thank you for telling us. Our local team will look at it and I'll update you today."
+  pets:
+    label: Pet request
+    keywords: [dog, cat, pet, puppy]
+    severity: low
+    self_serve: []
+    tickets:
+      - {team: guest_comm, scope: reservation, title: "Pet request for {unit_name}: check unit rules", sla_hours: 6}
+    guest_update: "Let me check the rules for this apartment and get back to you today."
+  parking:
+    label: Parking
+    keywords: [parking, park the car, garage, car park]
+    severity: low
+    self_serve: []
+    tickets:
+      - {team: guest_comm, scope: reservation, title: "Parking request for {guest_name}", sla_hours: 6}
+    guest_update: "I'm checking the parking calendar and will get back to you today."
   other:
     label: Other request
     keywords: []

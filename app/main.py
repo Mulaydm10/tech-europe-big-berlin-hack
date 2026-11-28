@@ -76,6 +76,8 @@ async def stt(request: Request, lang: str = "en"):
 @app.get("/api/state")
 def state(v: int | None = None):
     """Clients pass the last version they saw; unchanged state costs one tiny response."""
+    from . import loops
+    loops.tick(engine)
     if v is not None and v == engine.version:
         return {"unchanged": True, "version": v}
     snap = engine.snapshot()
@@ -199,6 +201,8 @@ def situation_event(sid: str, i: int):
     if rid not in engine.reservations:
         raise HTTPException(409, "event has no reservation in focus")
     world.CLOCK.jump_to(datetime.fromisoformat(ev["at"]).replace(tzinfo=None))
+    from . import loops
+    loops.tick(engine)
     if ev["kind"] == "guest_message":
         replies = engine.guest_message(rid, ev["text"])
     else:

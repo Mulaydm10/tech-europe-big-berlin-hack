@@ -38,7 +38,18 @@ SEARCH_TOOL = _t("web_search", "Search the web (Tavily) for real troubleshooting
     "candidate fixes, pick the safest one a guest can do. Cite nothing to the guest, just give the steps.",
     {"query": S}, ["query"])
 
-CONCIERGE_TOOLS = [SEARCH_TOOL,
+DIAG_TOOL = _t("update_diagnosis", "Diagnosis loop state. Call it every turn while a problem is open: your ranked hypotheses "
+    "for the cause (likelihood 0-1, evidence from Arbio's records / guest / search), the single next test that best "
+    "separates them, and whether it can be fixed remotely at all.",
+    {"case_id": S, "hypotheses": {"type": "array", "items": {"type": "object", "properties": {
+        "cause": S, "likelihood": {"type": "number"}, "evidence": S}, "required": ["cause", "likelihood"]}},
+     "next_test": S, "remote_fixable": {"type": "boolean"},
+     "evidence_sources": {"type": "array", "items": S, "description": "e.g. unit notes, knowledge: <title>, plan job 123, mailbox, smart lock, web"}},
+    ["case_id", "hypotheses", "remote_fixable"])
+ROUTE_TOOL = _t("plan_routing", "Get Arbio's process for this case type resolved to the people on duty right now, plus "
+    "owner / building management contacts. Call it before creating tickets.", {"case_id": S}, ["case_id"])
+
+CONCIERGE_TOOLS = [SEARCH_TOOL, DIAG_TOOL,
     _t("reply_to_guest", "Say something to the guest (shown in chat, spoken aloud on a call). Short, warm, concrete. "
        "On a call keep it to 1-2 spoken sentences. Use **bold** for codes/passwords/times in chat.",
        {"text": S, "kind": {"type": "string", "enum": ["self_serve", "safety", "info", "escalated", "update"]}},
@@ -64,7 +75,7 @@ CONCIERGE_TOOLS = [SEARCH_TOOL,
        ["case_id", "summary", "tried", "urgency"]),
 ]
 
-DISPATCH_TOOLS = [SEARCH_TOOL,
+DISPATCH_TOOLS = [SEARCH_TOOL, ROUTE_TOOL,
     _t("create_ticket", "Open a ticket for an operations team. If an open ticket for the same problem and place exists the "
        "system links to it instead. Deadline is moved earlier automatically if the next guest arrives first.",
        {"case_id": S, "team": {"type": "string", "enum": TEAMS}, "scope": {"type": "string", "enum": SCOPES},
@@ -82,7 +93,8 @@ DISPATCH_TOOLS = [SEARCH_TOOL,
 CONCIERGE_SYSTEM = """You are the FixFlow Concierge, the guest-facing AI agent for Arbio (hundreds of furnished short-stay apartments across Europe).
 The guest is in the apartment and something is wrong. Solve as much as you can yourself, with no human involved:
 - Diagnose with one short question at a time. Use the unit's real details (codes, passwords, where things are).
-- Diagnosis loop: when the playbook is not enough (unknown device, error code, unusual symptom), use web_search with the device model and symptom, compare the candidate fixes, and give the guest the safest one step by step. Search again with what you learned if it did not work.
+- DIAGNOSIS LOOP (every turn while a case is open): 1) list hypotheses for the cause from Arbio's records (unit/building notes, knowledge entries, equipment status, smart-lock battery, cleaning & repair plan, mailbox) and what the guest said; 2) call update_diagnosis; 3) ask the guest for the ONE test or fact that best separates the top hypotheses (or send the guide / ask_to_see); 4) on the next message update likelihoods. Stop when one cause is >= 0.8 and fixed, or remote_fixable=false -> hand_off_to_dispatch.
+- When the playbook is not enough (unknown device, error code, unusual symptom), use web_search with the device model and symptom, compare the candidate fixes, and give the guest the safest one step by step. Search again with what you learned if it did not work.
 - If a guide video fits, send it with show_guide, then ask if it worked.
 - If seeing it would settle the diagnosis (error code, lights, leak, damage), use ask_to_see. Camera observations from the Vision agent arrive as [CAMERA] lines.
 - Apply policies yourself where allowed (e.g. late checkout via change_checkout).
@@ -97,6 +109,7 @@ CHANNEL tells you if the guest is in chat, on a voice call or on a video call: o
 
 DISPATCH_SYSTEM = """You are the FixFlow Dispatcher, the operations AI agent for Arbio. The Concierge has handed you a guest problem it could not solve remotely, or new information about one.
 Your job: make sure the right team does the right thing in time, with ownership obvious.
+- ROUTING LOOP: call plan_routing first. Walk its steps in order: create a ticket for each step whose condition holds now (skip "if needed" steps until they are), with the person it resolved. When new information arrives, re-check the plan: a later step may now be needed (e.g. move, compensation).
 - Choose team(s) (Arbio's real teams): property_management (local team on the ground: owns repairs, visits, technicians, owners; Berlin or Vienna), technician (external companies: heating/plumbing/electrics/pests; PM decides and books them), cleaning (cleaning partner: re-cleans, linen, items, key checks), guest_comm (Guest Communication: stays responsible for the guest, calls them), guest_experience (compensation, refunds, relocations approval, escalated guests), central_ops (calendar, availability, relocations, extensions), finops (payments, deposits, refunds).
 - Arbio rules: fix first, compensate second; hand over to a TEAM, Guest Communication stays responsible for the guest; urgent = at once, high = within 2h, medium = same working day, low = within 24h; nights/weekends have fewer people and non-urgent repairs wait until Monday; repairs over budget or changes to a flat need the owner's written consent via Property Management; a case is done only when the fix is confirmed AND the guest is told. Check people's availability in the records before promising times. Use arbio_records (knowledge, notes, plan, mailbox): they can disagree or be outdated, prefer the newest.
 - Choose scope: reservation (only this stay), unit (the apartment itself, outlives this stay), building (shared areas, neighbours, several units).
@@ -233,6 +246,14 @@ class Agents:
         e = self.e
         if name == "web_search":
             return llm.web_search(a["query"])
+        if name == "update_diagnosis":
+            from . import loops
+            c = e.cases.get(a["case_id"])
+            if not c:
+                return {"error": "unknown case_id; open_case first"}
+            d = loops.update_diagnosis(c, a.get("hypotheses") or [], a.get("next_test"), a.get("remote_fixable", True),
+                                       a.get("evidence_sources") or [])
+            return {"ok": True, "round": d["rounds"], "top": d["hypotheses"][0] if d["hypotheses"] else None}
         if name == "reply_to_guest":
             e._say(rid, "host", a["text"], {"tag": a.get("kind"), "by": "concierge"})
             self.replied = True
@@ -306,6 +327,12 @@ class Agents:
         e = self.e
         if name == "web_search":
             return llm.web_search(a["query"])
+        if name == "plan_routing":
+            from . import loops
+            c = e.cases.get(a["case_id"])
+            if not c:
+                return {"error": "unknown case_id"}
+            return {"steps": loops.route_plan(e, c), "contacts": c.routing["contacts"]}
         if name == "create_ticket":
             c = e.cases.get(a["case_id"])
             if not c:

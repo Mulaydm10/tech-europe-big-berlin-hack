@@ -98,6 +98,11 @@ def assess(engine, case, latest_text: str, now: datetime) -> Verdict:
 
     # gate 1: can the AI ground a fix?
     can_ground = bool(pb.get("self_serve") or pb.get("guide") or pb.get("policy")) and sig["attempts"] < MAX_SELF_SERVE_ATTEMPTS
+    if case.diagnosis and case.diagnosis.get("remote_fixable") is False:
+        can_ground = False
+        reasons.append("diagnosis loop: not fixable remotely")
+    elif case.diagnosis and case.diagnosis.get("hypotheses") and case.diagnosis["hypotheses"][0]["likelihood"] >= 0.6:
+        can_ground = True
     # gate 2: should it act alone?
     should_automate = not (sig["safety"] or sig["asked_for_human"] or sig["money"] or sig["chasing"])
 

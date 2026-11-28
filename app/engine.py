@@ -12,7 +12,7 @@ import yaml
 
 from . import data, llm
 from .agent import Agents
-from . import decision
+from . import decision, loops
 
 PLAYBOOK = yaml.safe_load((Path(__file__).parent / "playbook.yaml").read_text())
 SYNTH_TEAMS = PLAYBOOK["teams"]
@@ -66,6 +66,8 @@ class Case:
     tickets: list[str] = field(default_factory=list)
     timeline: list[dict] = field(default_factory=list)
     resolved_by: str | None = None
+    diagnosis: dict | None = None
+    routing: dict | None = None
 
     def log(self, text: str) -> None:
         self.timeline.append({"at": now().isoformat(), "text": text})
@@ -177,6 +179,9 @@ class Engine:
                 self._enforce(rid, text)
                 return self.messages[rid][start:]
         self._rule_path(rid, text)
+        c = self.open_case(rid)
+        if c and c.status == "self_serve":
+            loops.rule_diagnosis(self, c, text)
         self._enforce(rid, text)
         return self.messages[rid][start:]
 
@@ -376,6 +381,7 @@ class Engine:
         rid = case.reservation_id
         ctx = self._ctx(rid)
         case.status = "escalated"
+        loops.route_plan(self, case)
         for t in spec["tickets"]:
             self.add_ticket(case, t["team"], t["scope"], t["title"].format(**ctx), case.priority,
                             t["sla_hours"], f"Playbook: {spec['label']}")
@@ -536,9 +542,9 @@ class Engine:
                              for k in self.focus},
             "arbio": self.arbio,
             "messages": {k: v for k, v in self.messages.items() if k in self.focus},
-            "cases": {k: {**{kk: iso(vv) for kk, vv in vars(c).items()}, "label": PLAYBOOK["cases"][c.type]["label"]}
+            "cases": {k: {**{kk: iso(vv) for kk, vv in vars(c).items() if not kk.startswith("_")}, "label": PLAYBOOK["cases"][c.type]["label"]}
                       for k, c in self.cases.items()},
-            "tickets": {k: {kk: iso(vv) for kk, vv in vars(t).items()} for k, t in self.tickets.items()},
+            "tickets": {k: {kk: iso(vv) for kk, vv in vars(t).items() if not kk.startswith("_")} for k, t in self.tickets.items()},
             "stats": self.stats(),
         }
 

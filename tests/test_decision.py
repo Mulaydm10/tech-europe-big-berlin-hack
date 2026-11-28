@@ -47,3 +47,21 @@ def test_skill_and_location_routing():
     assert name == "Marco" and "plumbing" in why
     name, _ = decision.pick_assignee(engine, "property_management", "access", "B-SCH")
     assert name == "Sara"
+
+
+def test_routing_plan_and_watcher():
+    from datetime import timedelta
+    from app import loops
+    msg("R-5003", "There is water leaking from the ceiling!")
+    case = engine.cases["C-001"]
+    assert case.routing and case.routing["steps"][0]["team"] == "guest_comm"
+    tk = next(iter(engine.tickets.values()))
+    tk.due = engine.now() - timedelta(minutes=5)
+    acted = loops.tick(engine)
+    assert any("overdue" in a for a in acted) and any("Watcher" in h["text"] for h in tk.history)
+
+
+def test_rule_diagnosis_runs_on_self_serve():
+    msg("R-5003", "wifi is not working")
+    d = engine.cases["C-001"].diagnosis
+    assert d and d["rounds"] == 1 and d["hypotheses"]
