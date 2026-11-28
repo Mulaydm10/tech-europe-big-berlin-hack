@@ -2,7 +2,7 @@
 
 ## What this is
 Team repo for **Big Berlin Hack** ({Tech: Europe}), a fixed-deadline build-and-demo event.
-Idea, track and stack are **not decided yet** (`Q-0001`, `Q-0002`, `Q-0003`).
+FixFlow: multi-agent guest-problem system for the Arbio track (Python/FastAPI + static HTML, Gemini, Tavily, Gradium, Vonage).
 Event facts, deadline and submission rules live only in [`COMPETITION.md`](COMPETITION.md).
 
 ## Read order (cold agent)
@@ -49,14 +49,14 @@ every log row, commit subject, log directory name and cross-reference, so that
 `grep -rn 'EXP-0003' .` recovers the full trace.
 
 ## Canonical commands
-The stack is undecided: see [`ADR-0002`](design/decisions/ADR-0002-stack-selection.md).
+Stack: Python 3.11+ / FastAPI / uv, static HTML + Tailwind CDN (`ADR-0002`).
 
 | Task | Command |
 |---|---|
-| Setup | `TODO(Dhruv)` |
-| Run | `TODO(Dhruv)` |
-| Test (smoke) | `TODO(Dhruv)` |
-| Eval | `TODO(Dhruv)` |
+| Setup | `uv sync && cp .env.example .env` |
+| Run | `set -a; source .env; set +a; uv run uvicorn app.main:app --host 0.0.0.0 --port 8077` |
+| Test (smoke) | `uv run pytest -q` |
+| Eval | replay situations: `curl -X POST localhost:8077/api/situations/S01/start` |
 
 **Binding:** whoever resolves `ADR-0002` fills this table **and** lands a green smoke test
 **in the same change**.

@@ -11,24 +11,26 @@ Length limits for the video and the pitch: [`COMPETITION.md`](COMPETITION.md#sub
 
 ---
 
-## DEMO-0001: submission video
-- **Status:** not built
-- **Preconditions:** TODO(Dhruv) (accounts, keys present in local env, seeded state, network,
-  screen resolution)
+## DEMO-0001: submission video (2 min)
+- **Status:** runnable (all 14 situations take over live; verified 2026-11-28)
+- **Preconditions:** server running with `.env` (Gemini, Tavily, Gradium, Vonage keys); browser at `/` (guest left, ops right); press **Reset demo** first.
 - **Steps and expected output:**
 
-| # | Time in video | Action (exact) | Expected on screen | Voice-over |
+| # | Time | Action | Expected on screen | Voice-over |
 |---|---|---|---|---|
-| 1 | TODO(Dhruv) | TODO(Dhruv) | TODO(Dhruv) | TODO(Dhruv) |
+| 1 | 0:00 | `/ops` → **AI flow** | Live agent map; Watcher has already found the S08 double booking | "Arbio's problem: guest issues that end up with a person doing all the grunt work." |
+| 2 | 0:15 | **Situations** → S01 → **Let FixFlow take over** | Map: Concierge thinking (timer), then diagnosis, decision engine, Dispatcher; tickets for Property Management (Sophie, on call), Technician (Kowalczyk), Guest Comms (Lena) | "Three agents on Arbio's real data, routing to whoever is actually on duty." |
+| 3 | 0:45 | Play the 11:40 technician call | Tickets update themselves; guest offered both options, no false promise | "Tickets change when the world changes." |
+| 4 | 1:05 | Click a ticket | Decision engine score and gates, diagnosis hypotheses, routing plan, copilot reply plus **Send to guest** | "Layer 2: the copilot for the person who takes over." |
+| 5 | 1:25 | Guest view → video call; ops → **Join call** | Vonage call; AI concierge pauses when the human joins | "Voice by Gradium, calls by Vonage, the brain is Gemini 4." |
+| 6 | 1:45 | **AI flow** → decision flowchart | The lit path for this case | "Every decision explainable. Would Arbio use it on Monday? It runs on their data shape." |
 
-- **Known-broken edges to avoid:** TODO(Dhruv)
-- **Reset procedure (back to clean state):** TODO(Dhruv) (stop processes, clear state, reseed,
-  verify; give commands and the expected "clean" check)
-- **Fallback if live fails:** TODO(Dhruv) (recorded take, cached responses; label them as such)
-- **Last successful run (CET, by):** never
+- **Known-broken edges to avoid:** the first Gemini call after a restart can take 20–50 s (Argon); warm up with one situation first. Calls need https (use the tailnet URL) and mic/camera permission.
+- **Reset procedure:** ops sidebar → **Reset demo** (or `curl -X POST localhost:8077/api/reset`). Check: clock shows Sat 10:00, 1 case (S08 double booking), 2 open tickets.
+- **Fallback if live fails:** without keys the rule engine still answers and tickets still route; Vonage falls back to browser calls plus Gradium voice.
+- **Last successful run (CET, by):** 2026-11-28 ~16:00, Claude (14/14 take-overs, live map verified)
 
 ---
-
 ## DEMO-0002: finalist pitch with live demo
 - **Status:** not built
 - **Preconditions:** TODO(Dhruv)
