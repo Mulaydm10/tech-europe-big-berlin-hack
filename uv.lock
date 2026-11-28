@@ -3,8 +3,8 @@ revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'emscripten'",
-    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'emscripten'",
     "python_full_version >= '3.14' and sys_platform != 'emscripten'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'emscripten'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'emscripten'",
     "python_full_version < '3.12'",
 ]
@@ -611,6 +611,7 @@ dependencies = [
     { name = "pyyaml" },
     { name = "tavily-python" },
     { name = "uvicorn" },
+    { name = "vonage" },
 ]
 
 [package.dev-dependencies]
@@ -627,6 +628,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6" },
     { name = "tavily-python", specifier = ">=0.5" },
     { name = "uvicorn", specifier = ">=0.30" },
+    { name = "vonage", specifier = ">=4.10.0" },
 ]
 
 [package.metadata.requires-dev]
@@ -1130,8 +1132,8 @@ version = "2.5.5"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'emscripten'",
-    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'emscripten'",
     "python_full_version >= '3.14' and sys_platform != 'emscripten'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'emscripten'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'emscripten'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/4e/3a/8770c288c47f0b5c2a786d3c20e79f66fd245f2d42cd232d7cd5e00e83e5/numpy-2.5.5.tar.gz", hash = "sha256:5cddc243c75114ba845f01b1f87aca1572dbf7b6c2d88636ed3e1d2bccd7f1bf", size = 20873892, upload-time = "2026-11-15T21:32:28.607Z" }
@@ -1552,6 +1554,20 @@ wheels = [
 ]
 
 [[package]]
+name = "pyjwt"
+version = "2.15.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/43/ea/5194e52748b0da83d71e082d75496eaec6e58f419f5e184786ded517e6a9/pyjwt-2.15.1.tar.gz", hash = "sha256:4f259e80cdfb6b3fc18a7de51fd1ef9ec79652f25019bae68975ca2468a34df8", size = 121252, upload-time = "2026-09-28T18:40:42.598Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/50/ca/44de4e75f8aadc457f0634be3b542815078ded46dca30efb960edeecad6e/pyjwt-2.15.1-py3-none-any.whl", hash = "sha256:42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193", size = 33860, upload-time = "2026-09-28T18:40:41.429Z" },
+]
+
+[package.optional-dependencies]
+crypto = [
+    { name = "cryptography" },
+]
+
+[[package]]
 name = "pytest"
 version = "9.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1932,6 +1948,302 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/60/32/ed1b49f4eca183639f1048bc48494c8e24386c865dce1357cd108d5871ea/uvicorn-0.55.0.tar.gz", hash = "sha256:b65ae5f0f30cdcbc26a104b93d7d19723aa5f46fec3915a6c247d5795449331c", size = 114540, upload-time = "2026-11-28T13:03:51.048Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d2/05/3f8e143f2180eb21ed5e28b3c319143960c797c68852744c4d9116480928/uvicorn-0.55.0-py3-none-any.whl", hash = "sha256:bee604c5af6e15fb0584913c632b222c09db1048c26fc05053203207c4b9e37d", size = 87457, upload-time = "2026-11-28T13:03:49.635Z" },
+]
+
+[[package]]
+name = "vonage"
+version = "4.10.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "vonage-account" },
+    { name = "vonage-application" },
+    { name = "vonage-http-client" },
+    { name = "vonage-identity-insights" },
+    { name = "vonage-messages" },
+    { name = "vonage-network-auth" },
+    { name = "vonage-network-number-verification" },
+    { name = "vonage-network-sim-swap" },
+    { name = "vonage-number-insight" },
+    { name = "vonage-numbers" },
+    { name = "vonage-sms" },
+    { name = "vonage-subaccounts" },
+    { name = "vonage-users" },
+    { name = "vonage-utils" },
+    { name = "vonage-verify" },
+    { name = "vonage-verify-legacy" },
+    { name = "vonage-video" },
+    { name = "vonage-voice" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/9a/91/28e5c347cf5658a69ad7b671a98bf55878e8b7960d32b6e4599379c3744c/vonage-4.10.0.tar.gz", hash = "sha256:9075587df1dff76a18aeb95ff37aa1504fc3fbc80a504d4afd5662da431afa0e", size = 3686, upload-time = "2026-11-12T12:31:02.936Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/db/19/25100e1785b980302ed198acedda257b2d0f979e38f5f999fbfcebe6276e/vonage-4.10.0-py3-none-any.whl", hash = "sha256:a5299cb03b2a58846645947981972c59fb4fe1f7a6fc254a9ebe379e422db11e", size = 3493, upload-time = "2026-11-12T12:31:01.907Z" },
+]
+
+[[package]]
+name = "vonage-account"
+version = "1.1.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/bd/1e/220e49767f3f8521e32024d72a3b03425997de06ea98b82f1df7bb49d5f4/vonage_account-1.1.2.tar.gz", hash = "sha256:35bd195538f7a892f662eeade7660bb4b7c8e1eda5d98690d3a532e3f6ff683c", size = 6611, upload-time = "2026-04-22T13:30:15.769Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2a/61/56e8963f879001618044585f0059218984c727e6295e54b45a5531481644/vonage_account-1.1.2-py3-none-any.whl", hash = "sha256:2e12c248a276813bb54aa269f00029ab3493ae4aff606794fba58499be97f270", size = 6727, upload-time = "2026-04-22T13:30:14.591Z" },
+]
+
+[[package]]
+name = "vonage-application"
+version = "2.0.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/58/71/1295a035f2111afad96906b26f17765d3e17374d367b595fd972b1df8707/vonage_application-2.0.2.tar.gz", hash = "sha256:90493467117084fad4dccaf4215c7c69db3b49490a22ffc3e1cf41d8b96f3b60", size = 7294, upload-time = "2026-04-22T13:30:17.949Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/3e/41/e2de517fbcb308e013de9a200790eed13cc6f18c5975b351314c12ddb2fd/vonage_application-2.0.2-py3-none-any.whl", hash = "sha256:d623d4be45cbcc9b9e46421fd11f7e142ad263ffa328b69c53d7f4af8204464c", size = 8108, upload-time = "2026-04-22T13:30:17.073Z" },
+]
+
+[[package]]
+name = "vonage-http-client"
+version = "1.5.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "requests" },
+    { name = "typing-extensions" },
+    { name = "vonage-jwt" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/1b/8a/1456896a5ea1c8136b378288847eea33ef3db44d57e501fd39e5462c7cdb/vonage_http_client-1.5.2.tar.gz", hash = "sha256:252dc672365159ba48b6b63134032561dfa34616e4ccb1d12785e81e09ccff37", size = 9732, upload-time = "2026-04-22T13:30:20.362Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/55/24/99c81ff988987cbf0adc3236164466d1f9319aabdb5d2486b4eb6b7e0f93/vonage_http_client-1.5.2-py3-none-any.whl", hash = "sha256:2fbdc700c82380ce1568affa72c9524877cd69e5e967ebec8e913bbad5b890c6", size = 9447, upload-time = "2026-04-22T13:30:19.272Z" },
+]
+
+[[package]]
+name = "vonage-identity-insights"
+version = "1.0.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/eb/6a/822eb135546d3326aaa72c245ad3a6ec78ad838380146fe2dcbb88f94fab/vonage_identity_insights-1.0.0.tar.gz", hash = "sha256:f927071678ab10d7ea43ba7d46b57459481aea31c5d9291b88526cdc374603a2", size = 6036, upload-time = "2026-04-22T13:30:22.882Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/83/28/1087b50575e1c56de8664ed6afddb4f6387fbe60fe17d50614c8dff73536/vonage_identity_insights-1.0.0-py3-none-any.whl", hash = "sha256:d827a36e0b4b91e3c16d70d652072d46981578f9062c55c96033b076273a6d5e", size = 6614, upload-time = "2026-04-22T13:30:21.817Z" },
+]
+
+[[package]]
+name = "vonage-jwt"
+version = "1.1.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyjwt", extra = ["crypto"] },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/9c/9c/62682530eb7f576fc8675bd7cd5e2411d33280f1cc25bcdf05ee3f82b3e2/vonage_jwt-1.1.5.tar.gz", hash = "sha256:92dee47aa18092efc8c158f89cbe01ffaf7a976eef717c57b23e01c5491c795d", size = 3823, upload-time = "2024-11-29T09:22:58.499Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6a/44/be3af1d7333061fb15fd677305a50409f43714e74a67e7c59cf4a2811237/vonage_jwt-1.1.5-py3-none-any.whl", hash = "sha256:d2dea812ff271a75d495b703a1a27dcb7e457233f6237c2ad92cb815650004a7", size = 4266, upload-time = "2024-11-29T09:22:57.539Z" },
+]
+
+[[package]]
+name = "vonage-messages"
+version = "1.9.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/00/0e/e4ca2920b8b3181a24fe7d6aa14d41539605df9161f2f2c8593defe4e8b4/vonage_messages-1.9.0.tar.gz", hash = "sha256:bad424a0bf8ef3d39f16671e1eef2de7d9c67c645ea3a2c703f662f1b3d7f2a6", size = 15716, upload-time = "2026-11-12T12:30:57.373Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/20/29/75d281cab121efea07ac418f9656569c7b321be2cda06852162dcc16010c/vonage_messages-1.9.0-py3-none-any.whl", hash = "sha256:6b75f826abfa1cb7045908c96effdbcd032a29a294628f2c4d0bafb48540d5de", size = 20373, upload-time = "2026-11-12T12:30:56.308Z" },
+]
+
+[[package]]
+name = "vonage-network-auth"
+version = "1.0.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7b/41/fa292f9c38475cdd1ecd577c7fef71585ae19ae71cae50d5823fb0304743/vonage_network_auth-1.0.2.tar.gz", hash = "sha256:3341fdb7017746e760d6ddca5186adf78bf18516f7989a01a47e363ad5c1f26c", size = 4809, upload-time = "2024-11-29T09:23:23.053Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/21/79/71fcd7483cae7d43581e3819236692dd73435ac798555ff570790a9632b3/vonage_network_auth-1.0.2-py3-none-any.whl", hash = "sha256:9ac38843051c4858d3723501fd86437f871c08e5d24d2a12bf7e38fb40415536", size = 5019, upload-time = "2024-11-29T09:23:21.348Z" },
+]
+
+[[package]]
+name = "vonage-network-number-verification"
+version = "1.0.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-network-auth" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/41/1b/e51dc0482da370cf736e5a8a178a7afe99ec2874a39e37dd7bfc28644b4f/vonage_network_number_verification-1.0.2.tar.gz", hash = "sha256:b67fdeb760f80adc203f735a7ee8f5a07f6f45f35365e496f620c5300a0703ec", size = 5640, upload-time = "2024-11-29T09:23:53.65Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8a/ed/2c6bad16f220f63ec39ab128ac9fa61d809ecb13194c360d0b1b119c38c5/vonage_network_number_verification-1.0.2-py3-none-any.whl", hash = "sha256:da28cd262c0b74f078b6b6d31f36736b270365f532cfe0d2f21b383fb5340d77", size = 5870, upload-time = "2024-11-29T09:23:52.719Z" },
+]
+
+[[package]]
+name = "vonage-network-sim-swap"
+version = "1.1.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-network-auth" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/48/50/c11fbcd674fb38cf9857e19a7a9785cceda65670db799ae67227f9386ca6/vonage_network_sim_swap-1.1.2.tar.gz", hash = "sha256:18aa004fc36b015e151b68e3830647295924ff37d3bfd923801dc2fe74b5d1c0", size = 3948, upload-time = "2024-11-29T09:23:51.188Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fb/f2/b192af4717ba11128853eac17333ec2813274ce250cc0cfaecfbdee9e7fa/vonage_network_sim_swap-1.1.2-py3-none-any.whl", hash = "sha256:e75e8ec2d8cb9d3f2d18acdc8540d57c340b38b8a85c1b129e7860ec3ad7b3a1", size = 4608, upload-time = "2024-11-29T09:23:50.278Z" },
+]
+
+[[package]]
+name = "vonage-number-insight"
+version = "1.0.7"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/2d/67/c7563c78a2e0df9ba1a593d387a296db69ba96c5099eca514d9bab64a41c/vonage_number_insight-1.0.7.tar.gz", hash = "sha256:dc88c83a75f75689cf824dba144ade2dfa43941ee229bf376c5a1e8df31506d1", size = 6475, upload-time = "2025-05-09T15:16:19.138Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f1/5d/c18551248c31d583ca24dc8a9c2d358e991a7a5bd80742d9b62550f2813c/vonage_number_insight-1.0.7-py3-none-any.whl", hash = "sha256:477d3e31bb51bc05076798c3cef220e43fb625d5de604975b20325a93c99bad7", size = 6709, upload-time = "2025-05-09T15:16:17.819Z" },
+]
+
+[[package]]
+name = "vonage-numbers"
+version = "1.0.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/63/41/fc363b49e317245b627b62ef7b14c2323f1d4ff973dad4b7336c3d8b0436/vonage_numbers-1.0.5.tar.gz", hash = "sha256:d5eaa360fdaaebc833759492732d8d11b16548ca799d2d93b9822b351836e519", size = 6653, upload-time = "2025-10-09T19:32:19.444Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fb/05/3dabd059b309de4d277e8c07e1b0de9f9f17f96401d26514b68289fb383e/vonage_numbers-1.0.5-py3-none-any.whl", hash = "sha256:ca4232e80fc6bb1a273dece9a49a4aac3fed5110424091bf1702014aa537f401", size = 7316, upload-time = "2025-10-09T19:32:18.709Z" },
+]
+
+[[package]]
+name = "vonage-sms"
+version = "1.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/95/3c/81c51f508c5c73c8181b2fb1880ba87adeb43ac5b16331bf279fb5ac7cb2/vonage_sms-1.2.0.tar.gz", hash = "sha256:ed6695090a31ac88a11e607bd090aea8bc4d75583ea67c9c183205d141665770", size = 6092, upload-time = "2026-04-22T13:30:27.824Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/96/33/786aff30834f515411f92058efe0e5bdf5b65e27215d2668ac2669636639/vonage_sms-1.2.0-py3-none-any.whl", hash = "sha256:15280dbd962179a13790f85518701a018580d5959f4d3c66fe7f081d4586baee", size = 6626, upload-time = "2026-04-22T13:30:26.626Z" },
+]
+
+[[package]]
+name = "vonage-subaccounts"
+version = "1.0.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f0/f7/ae476f7a9a01f925f0c58838833253b1b954a848c65c5c5f2a54b1f22735/vonage_subaccounts-1.0.4.tar.gz", hash = "sha256:2fe5af046765224783e26c110702adaf79fd3e4c7d4388e98fdf840cff898479", size = 6424, upload-time = "2024-11-06T18:16:37.43Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d6/2d/d79bedb13aea4132a1c6efeba8ceaad8e01928429314cfc7cff0127e6426/vonage_subaccounts-1.0.4-py3-none-any.whl", hash = "sha256:c8ec1b78e9e975ae29939e426412f4e4eb662dbdef799de60dc1ff5da007cea9", size = 6914, upload-time = "2024-11-06T18:16:36.344Z" },
+]
+
+[[package]]
+name = "vonage-users"
+version = "1.2.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f4/0c/609709adaa680062a9676d4cadff2656f1184fce0dfd7392893333574e8e/vonage_users-1.2.2.tar.gz", hash = "sha256:8885955f1add802459fde9fc26595b88d4e4b21e63ee0f35213dba835331df79", size = 6478, upload-time = "2026-04-22T13:30:30.585Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/67/26/de4911a656e0ee22a257db074d424114b916d3636e21c1a06d642e491f92/vonage_users-1.2.2-py3-none-any.whl", hash = "sha256:3701b3887c4f41d9acad5ef468619bd2dfb2fb49a4b37ac8ca50fae55c708c47", size = 6761, upload-time = "2026-04-22T13:30:29.428Z" },
+]
+
+[[package]]
+name = "vonage-utils"
+version = "1.1.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/26/cb/3f584cb37639f93fd6a47076d272ecab1f49e8231d1bf6e77566fe58232b/vonage_utils-1.1.4.tar.gz", hash = "sha256:950b802dc93f8440717fba6e183d2ae39f6e0316dc19a3f1f41ca81f9af24bf8", size = 3914, upload-time = "2024-10-21T11:49:48.247Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c5/44/dbd70b0fbf7b8c025209f4ec708ca67c45796d2ee5d23ecc222d39751058/vonage_utils-1.1.4-py3-none-any.whl", hash = "sha256:438b0bc8da25e8026ec6789cd9a113b4f41636c70c4d84b2d9ab0e92ed23a665", size = 4448, upload-time = "2024-10-21T11:49:47.208Z" },
+]
+
+[[package]]
+name = "vonage-verify"
+version = "2.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f3/a4/ef917777b69dfb970396dec5bda4a02da72dd9723f50a62bf53b89f85271/vonage_verify-2.2.0.tar.gz", hash = "sha256:a34765042dee45b892e2776c84878630c74140bc13d1d52dcd10acd444c5e419", size = 6660, upload-time = "2026-04-22T13:30:32.728Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4f/d7/4068237145ca16e13390cc4d84a09b751619114394924112ebc2091dfab0/vonage_verify-2.2.0-py3-none-any.whl", hash = "sha256:0b90e4cf00ac510d62f6763a595eea0e8b9e4384275a46217c7553414c402755", size = 6895, upload-time = "2026-04-22T13:30:31.902Z" },
+]
+
+[[package]]
+name = "vonage-verify-legacy"
+version = "1.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a5/7e/c81e61ceb7b58b63af0a31f2ca035470d1ee3019a4df3dcd13f7e50aaedb/vonage_verify_legacy-1.1.0.tar.gz", hash = "sha256:e08fbf57a8264c65a6e8024067e238f3363f97e80b18776d7930c9d5d97c7406", size = 8472, upload-time = "2026-04-22T13:30:35.461Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/dd/0b/d8667dcbb9877434c95dd289590f8d2aa224492cd78d75669becc29a07eb/vonage_verify_legacy-1.1.0-py3-none-any.whl", hash = "sha256:51689afc5cadf6dcc8239a16fe617e5b57c55a6700529d1cbee870cf8ce76c45", size = 8807, upload-time = "2026-04-22T13:30:34.315Z" },
+]
+
+[[package]]
+name = "vonage-video"
+version = "1.6.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f3/ff/b97cf74b1902266c8f59caf9337faf365ae858edddc8c31111c20c462610/vonage_video-1.6.1.tar.gz", hash = "sha256:1988d147253c5f09d164feae0d5dc8354482ae770f32168af14fee2f8f5e6c48", size = 19980, upload-time = "2026-10-21T14:00:19.911Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c9/ad/9f485f163a6be156f4a23445059ba79a616c29dadc98dfddb6dff21070ae/vonage_video-1.6.1-py3-none-any.whl", hash = "sha256:4bf446ef957bbb8ae960ac6ed8810664b9aa064ba5c89396bd4e2611624edc24", size = 24209, upload-time = "2026-10-21T14:00:18.661Z" },
+]
+
+[[package]]
+name = "vonage-voice"
+version = "1.6.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "vonage-http-client" },
+    { name = "vonage-utils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/b7/02/6b82aeb631dcab7c19a9ebc99b8e9050614d7643987cfa8d88dfd7b7fad3/vonage_voice-1.6.0.tar.gz", hash = "sha256:abb874f9725dbbfefadf4fa80902a7297cd878511d7476e25edf404dac1f99e4", size = 16581, upload-time = "2026-11-12T12:30:59.925Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/35/ee/baf30d584e372e9bc36f92ede688dfe44770a21367c1f849aca8d7fcfbcd/vonage_voice-1.6.0-py3-none-any.whl", hash = "sha256:32577857136e9dad901cb2413c85089d38b5b2107e4422412fa823860422281b", size = 19529, upload-time = "2026-11-12T12:30:58.891Z" },
 ]
 
 [[package]]
