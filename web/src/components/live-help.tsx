@@ -8,6 +8,7 @@ import {
   speakLive,
   startSession,
   transcribeLive,
+  browserDictation,
   trace,
   videoLink,
   type LiveMessage,
@@ -126,6 +127,7 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
   const version = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
+  const stopBrowser = useRef<(() => void) | null>(null);
   const spoken = useRef("");
 
   // Exactly one session per mount. The parent's callback changes identity on every render, so it is
@@ -166,7 +168,12 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
     const last = msgs.at(-1);
     if (voice && session && last?.from === "host" && last.text !== spoken.current) {
       spoken.current = last.text;
-      void speakLive(session, last.text);
+      void speakLive(session, last.text).then((played) => {
+        if (played || !window.speechSynthesis) return;
+        const u = new SpeechSynthesisUtterance(last.text.replace(/\*\*/g, ""));
+        u.lang = "en-GB";
+        window.speechSynthesis.speak(u);          // our voice is down; the browser still reads it
+      });
     }
   }, [msgs, voice, session]);
 
@@ -194,11 +201,35 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
     [session, busy, attach],
   );
 
+  function startBrowserDictation() {
+    if (!session) return;
+    const stop = browserDictation(
+      (text) => {
+        if (text) void send(text);
+      },
+      () => setRec(false),
+    );
+    if (!stop) {
+      setNote("Dictation is not available in this browser. Typing works too.");
+      setRec(false);
+      return;
+    }
+    trace(session, "mic_browser_fallback");
+    stopBrowser.current = stop;
+    setRec(true);
+  }
+
   async function dictate() {
     if (!session) return;
     if (rec) {
       trace(session, "mic_stop_pressed");
-      recorder.current?.stop();
+      if (stopBrowser.current) {
+        stopBrowser.current();
+        stopBrowser.current = null;
+        setRec(false);
+      } else {
+        recorder.current?.stop();
+      }
       return;
     }
     // getUserMedia only exists on a secure origin; on plain http it is undefined, not an error
@@ -232,11 +263,21 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
         try {
           const wav = await toWav(clip);
           trace(session, "mic_converted", { wavBytes: wav.size });
-          const text = await transcribeLive(session, wav);
-          trace(session, "mic_transcribed", { words: text ? text.split(/\s+/).length : 0, empty: !text });
+          const heard = await transcribeLive(session, wav);
+          trace(session, "mic_transcribed", {
+            words: heard.text ? heard.text.split(/\s+/).length : 0,
+            empty: !heard.text,
+            outage: heard.outage,
+          });
           setNote("");
-          if (text) void send(text);
-          else setNote("I could not make that out. Typing works too.");
+          if (heard.text) {
+            void send(heard.text);
+          } else if (heard.outage) {
+            setNote("Using your browser's dictation — speak again.");
+            startBrowserDictation();
+          } else {
+            setNote("I could not make that out. Typing works too.");
+          }
         } catch (err) {
           const why = err instanceof Error ? err.name : "unknown";
           trace(session, "mic_failed", { stage: "convert_or_send", why });

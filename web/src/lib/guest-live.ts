@@ -90,6 +90,7 @@ export async function pollLive(s: Session, version: number): Promise<LiveState |
 
 /** Arbio's own voice (Gradium). Returns null when it is not configured, so the caller can fall back. */
 export async function speakLive(s: Session, text: string): Promise<HTMLAudioElement | null> {
+  // falls back to the browser voice in the caller when this returns null
   try {
     const r = await fetch(`${FIXFLOW_API}/api/widget/${s.reservation_id}/tts`, {
       method: "POST",
@@ -106,7 +107,9 @@ export async function speakLive(s: Session, text: string): Promise<HTMLAudioElem
   }
 }
 
-export async function transcribeLive(s: Session, clip: Blob): Promise<string | null> {
+export type Heard = { text: string | null; outage: boolean };
+
+export async function transcribeLive(s: Session, clip: Blob): Promise<Heard> {
   try {
     const r = await fetch(`${FIXFLOW_API}/api/widget/${s.reservation_id}/stt`, {
       method: "POST",
@@ -114,11 +117,29 @@ export async function transcribeLive(s: Session, clip: Blob): Promise<string | n
       body: clip,
       signal: AbortSignal.timeout(30000),
     });
-    if (!r.ok) return null;
-    return ((await r.json()) as { text: string }).text;
+    if (r.status === 503) return { text: null, outage: true };   // our voice is down: use the browser's
+    if (!r.ok) return { text: null, outage: false };
+    return { text: ((await r.json()) as { text: string }).text, outage: false };
   } catch {
-    return null;
+    return { text: null, outage: false };
   }
+}
+
+/** The browser's own dictation, used only when ours is unavailable. */
+export function browserDictation(onText: (text: string) => void, onEnd: () => void): (() => void) | null {
+  type Rec = { lang: string; start: () => void; stop: () => void;
+    onresult: ((e: { results: { [i: number]: { [j: number]: { transcript: string } } } }) => void) | null;
+    onerror: (() => void) | null; onend: (() => void) | null };
+  const w = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
+  const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
+  if (!Ctor) return null;
+  const r = new Ctor();
+  r.lang = "en-GB";
+  r.onresult = (e) => onText(e.results[0]?.[0]?.transcript ?? "");
+  r.onerror = onEnd;
+  r.onend = onEnd;
+  r.start();
+  return () => r.stop();
 }
 
 export async function callMe(s: Session, phone: string): Promise<{ ok: boolean; error?: string }> {

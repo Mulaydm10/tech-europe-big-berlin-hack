@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import os
 
+from .obs import log
+
 VOICES = {"en": "4SZHfMpw-p46Ywgs"}  # Harper: modern, confident, friendly
 SUPPORTED = {"en", "fr", "de", "es", "pt", "ar", "hi", "ko", "ja", "pl", "sv", "fi", "no", "it", "nl"}
 _client = None
@@ -30,8 +32,12 @@ async def tts(text: str, lang: str = "en") -> bytes | None:
     setup = {"output_format": "wav", "voice_id": os.environ.get("GRADIUM_VOICE_ID") or VOICES.get(lang, VOICES["en"])}
     try:
         r = await _get().tts(setup, text.replace("**", "")[:1200])
-        return r.raw_data
-    except Exception:  # noqa: BLE001
+        data = r.raw_data
+        if not data:
+            log("voice", "tts_empty", provider="gradium", voice=setup["voice_id"], chars=len(text))
+        return data
+    except Exception as exc:  # noqa: BLE001  - never break a reply because the voice failed
+        log("voice", "tts_error", provider="gradium", error=f"{type(exc).__name__}: {exc}"[:300])
         return None
 
 
@@ -41,6 +47,11 @@ async def stt(wav: bytes, lang: str = "en") -> str | None:
     lang = lang if lang in SUPPORTED else "any"
     try:
         r = await _get().stt({"input_format": "wav", "json_config": {"language": lang}}, wav)
-        return (r.text or "").strip() or None
-    except Exception:  # noqa: BLE001
+        heard = (r.text or "").strip()
+        if not heard:
+            log("voice", "stt_empty", provider="gradium", bytes=len(wav), lang=lang)
+        return heard or None
+    except Exception as exc:  # noqa: BLE001
+        log("voice", "stt_error", provider="gradium", bytes=len(wav),
+            error=f"{type(exc).__name__}: {exc}"[:300])
         return None

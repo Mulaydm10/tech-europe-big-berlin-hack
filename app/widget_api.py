@@ -118,6 +118,15 @@ DEMO_MAX = 60                      # keep the engine small; oldest demo stays ar
 _rate: dict[str, list[float]] = {}  # ip -> recent session starts
 
 
+def _voice_outage(what: str) -> str:
+    """The guest never sees a provider name; the reason still reaches the browser so it can fall back."""
+    from . import obs
+    recent = obs.tail(limit=60)["events"]
+    out_of_credit = any(e["event"] in ("tts_error", "stt_error") and "credit" in str(e.get("error", "")).lower()
+                        for e in recent)
+    return f"{what}:{'out_of_credit' if out_of_credit else 'unavailable'}"
+
+
 def _who(ip: str) -> str:
     """A short stable tag for one client. Enough to spot abuse, not enough to identify anybody."""
     return hashlib.sha256(f"fixflow:{ip}".encode()).hexdigest()[:8]
@@ -205,7 +214,7 @@ def register_widget_routes(engine: Engine) -> APIRouter:
         log("voice", "tts_result", rid=reservation_id, bytes=len(audio) if audio else 0,
             configured=voice.enabled())
         if not audio:
-            raise HTTPException(503, "voice is not configured")
+            raise HTTPException(503, _voice_outage("the Arbio voice is unavailable"))
         return Response(audio, media_type="audio/wav")
 
     @router.post("/{reservation_id}/stt")
@@ -228,7 +237,7 @@ def register_widget_routes(engine: Engine) -> APIRouter:
         log("voice", "stt_result", rid=reservation_id, words=len((text or "").split()),
             empty=not text, configured=voice.enabled())
         if text is None:
-            raise HTTPException(503, "transcription did not return anything")
+            raise HTTPException(503, _voice_outage("transcription is unavailable"))
         return {"text": text}
 
     @router.post("/{reservation_id}/call")
