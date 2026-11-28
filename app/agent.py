@@ -429,7 +429,19 @@ class Agents:
         self._act(rid, "openjev", "dispatch", {"team": jd["team"], "case": case.type},
                   {"tickets": [t.id for t in made], "confidence": round(jd["team_conf"], 2)}, ms=jd["ms"])
         tickets = [{"id": t.id, "team": t.team, "due": _iso(t.due)} for t in made]
+        self._auto_brief(rid, case, made)
         return {"ok": True, "arranged": summary, "open_tickets": tickets, "routed_by": "openjev"}
+
+    def _auto_brief(self, rid: str, case, tickets) -> None:
+        """Urgent case while the guest is on a live call: the AI calls the person who owns the work (if we
+        have their number), briefs them and offers to merge them into the call."""
+        from . import logistics
+        if rid not in logistics.live_guest_calls or case.priority not in ("urgent", "emergency", "high"):
+            return
+        owner = next((t for t in tickets if t.team in ("technician", "property_management") and logistics.phone_for(t.assignee)), None)
+        if owner:
+            import threading
+            threading.Thread(target=logistics.brief_and_connect, args=(self.e, rid, owner.id, True), daemon=True).start()
 
     def dispatch(self, rid: str, case, handoff: dict) -> dict:
         from . import decider  # during live calls everything runs on the fast tier; Argon reviews after the call

@@ -99,6 +99,9 @@ async def phone_answer(request: Request):
     rid = next((r["id"] for r in engine.reservations.values() if phone.normalize(r.get("guest_phone") or "") == caller), "rsv-test-guest")
     token = _s.token_urlsafe(12)
     phone.calls[token] = {"rid": rid, "uuid": q.get("uuid"), "to": caller, "started": __import__("time").time(), "status": "answered"}
+    from . import logistics
+    if q.get("uuid"):
+        logistics.live_guest_calls[rid] = q["uuid"]
     engine.channel[rid] = "phone"
     engine.activity.append({"at": engine.now().isoformat(), "rid": rid, "agent": "phone", "tool": "call_answered",
                             "input": {"to": "inbound"}, "result": {}})
@@ -192,6 +195,142 @@ def models_set(s: ModelSwitch):
         else:
             llm.OVERRIDE.pop(tier, None)
     return models_get()
+
+
+# ---------------------------------------------------------------- logistics: brief the owner, then merge calls
+from . import logistics, video_invite  # noqa: E402
+
+
+class CallRegister(BaseModel):
+    uuid: str
+
+
+@app.post("/api/calls/{rid}/register")
+def register_call(rid: str, c: CallRegister):
+    """A live guest call (Vonage uuid) for this reservation: needed to merge a colleague into it."""
+    if rid not in engine.reservations:
+        raise HTTPException(404, "unknown reservation")
+    logistics.live_guest_calls[rid] = c.uuid
+    return {"ok": True}
+
+
+@app.post("/api/tickets/{tid}/call-owner")
+def call_owner(tid: str):
+    """AI calls the ticket's owner, briefs them and offers to merge them into the guest's live call."""
+    tk = engine.tickets.get(tid)
+    if not tk:
+        raise HTTPException(404, "unknown ticket")
+    rid = engine.cases[tk.case_id].reservation_id
+    return logistics.brief_and_connect(engine, rid, tid)
+
+
+@app.get("/api/contacts")
+def contacts_list():
+    """Who can be called (names only; numbers stay on the server)."""
+    return {"people": sorted(logistics.contacts())}
+
+
+@app.post("/api/phone/brief/{token}")
+async def brief_answer(token: str, request: Request):
+    if token not in logistics.briefs:
+        raise HTTPException(404, "unknown brief")
+    body = await request.json()
+    res = ((body.get("speech") or {}).get("results") or [])
+    said = ((res[0].get("text") if res else "") or "").lower()
+    if re.search(r"\b(yes|yeah|yep|sure|ok|okay|connect|ja)\b", said):
+        return logistics.merge(engine, token)
+    return logistics.declined(engine, token, "declined" if said else "no answer to the question")
+
+
+@app.post("/api/phone/brief/{token}/event")
+async def brief_event(token: str, request: Request):
+    ev = await request.json()
+    b = logistics.briefs.get(token)
+    if b and ev.get("status") in ("busy", "failed", "rejected", "unanswered", "timeout"):
+        logistics.declined(engine, token, f"call {ev['status']}")
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- video call by SMS link (public, token-scoped)
+class Invite(BaseModel):
+    reservation_id: str
+    phone: str
+
+
+@app.post("/api/video/invite")
+def video_invite_send(i: Invite):
+    if i.reservation_id not in engine.reservations:
+        raise HTTPException(404, "unknown reservation")
+    token = video_invite.create(i.reservation_id)
+    url = video_invite.link(token)
+    sms = video_invite.send_sms(i.phone, f"Arbio support would like to start a video call to help you. Tap to join: {url}")
+    engine.activity.append({"at": engine.now().isoformat(), "rid": i.reservation_id, "agent": "phone", "tool": "video_invite",
+                            "input": {"sms": sms.get("ok")}, "result": {}})
+    engine.version += 1
+    return {"ok": sms.get("ok"), "link": url, "sms": sms}
+
+
+def _invite_rid(token: str) -> str:
+    rid = video_invite.resolve(token)
+    if not rid:
+        raise HTTPException(404, "link expired")
+    return rid
+
+
+@app.get("/api/phone/v/{token}")
+def video_page(token: str):
+    _invite_rid(token)
+    return FileResponse(STATIC / "video_join.html")
+
+
+@app.post("/api/phone/v/{token}/start")
+def video_start(token: str):
+    rid = _invite_rid(token)
+    engine.channel[rid] = "video"
+    return _call_credentials(video_calls.start, rid)
+
+
+class VSay(BaseModel):
+    text: str
+    image_b64: str | None = None
+
+
+@app.post("/api/phone/v/{token}/say")
+def video_say(token: str, s: VSay):
+    rid = _invite_rid(token)
+    if s.image_b64 and len(s.image_b64) > 3_000_000:
+        raise HTTPException(413, "frame too large")
+    replies = engine.guest_message(rid, s.text.strip()[:2000] or "(showing camera)", s.image_b64, "video")
+    return {"reply": " ".join(m["text"] for m in replies if m["from"] == "host")}
+
+
+@app.post("/api/phone/v/{token}/tts")
+async def video_tts(token: str, s: Speak):
+    rid = _invite_rid(token)
+    audio = await voice.tts(s.text, engine.reservations[rid].get("language", "en"))
+    if audio is None:
+        raise HTTPException(503, "voice unavailable")
+    return Response(audio, media_type="audio/wav")
+
+
+@app.post("/api/phone/v/{token}/stt")
+async def video_stt(token: str, request: Request):
+    rid = _invite_rid(token)
+    body = await request.body()
+    if len(body) > 8_000_000:
+        raise HTTPException(413, "audio too large")
+    text = await voice.stt(body, engine.reservations[rid].get("language", "en"))
+    if text is None:
+        raise HTTPException(503, "speech recognition unavailable")
+    return {"text": text}
+
+
+@app.post("/api/phone/v/{token}/end")
+def video_end(token: str):
+    rid = _invite_rid(token)
+    video_calls.end(rid)
+    engine.channel[rid] = "chat"
+    return {"ok": True}
 
 
 @app.get("/test")

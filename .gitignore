@@ -35,3 +35,6 @@ coverage/
 *.gguf
 *.safetensors
 *.ckpt
+
+# real phone numbers for demo contacts (never commit)
+data/contacts.local.yaml

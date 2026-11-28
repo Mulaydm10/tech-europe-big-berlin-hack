@@ -102,6 +102,9 @@ async def start(rid: str, to: str, greeting: str, lang: str) -> dict:
         return {"ok": False, "error": f"Vonage {r.status_code}: {r.text[:300]}"}
     d = r.json()
     calls[token] = {"rid": rid, "uuid": d.get("uuid"), "to": number, "started": time.time(), "status": d.get("status")}
+    from . import logistics
+    if d.get("uuid"):
+        logistics.live_guest_calls[rid] = d["uuid"]
     return {"ok": True, "call": d.get("uuid"), "status": d.get("status"), "to": "+" + number[:3] + "…" + number[-2:]}
 
 

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arbio video help</title>
+<script defer src="https://static.opentok.com/v2.35.1/js/opentok.min.js"></script>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0b0c0e;color:#f4f4f5;height:100dvh;overflow:hidden}
+  #me{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
+  .shade{position:fixed;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,0) 35%,rgba(0,0,0,0) 60%,rgba(0,0,0,.75));pointer-events:none}
+  header{position:fixed;top:0;left:0;right:0;padding:18px 16px;display:flex;align-items:center;gap:10px}
+  .logo{width:36px;height:36px;border-radius:11px;background:#059669;display:grid;place-items:center;font-weight:700}
+  #state{font-size:13px;color:#a7f3d0}
+  #remote{position:fixed;top:76px;right:14px;width:110px;height:150px;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,.7);background:#27272a;display:none}
+  #said{position:fixed;left:16px;right:16px;bottom:120px;font-size:17px;line-height:1.4;text-shadow:0 1px 3px #000}
+  #heard{position:fixed;left:16px;right:16px;bottom:96px;font-size:13px;color:#a7f3d0;font-style:italic}
+  nav{position:fixed;bottom:22px;left:0;right:0;display:flex;justify-content:center;gap:18px}
+  nav button{width:62px;height:62px;border-radius:50%;border:0;color:#fff;font-size:13px;background:rgba(255,255,255,.16)}
+  nav .end{background:#ef4444}
+  #start{position:fixed;inset:0;display:grid;place-items:center;background:#0b0c0e;z-index:5;text-align:center;padding:24px}
+  #start button{margin-top:18px;padding:16px 28px;border-radius:999px;border:0;background:#059669;color:#fff;font-size:17px;font-weight:600}
+</style>
+</head>
+<body>
+<div id="start"><div><div class="logo" style="margin:0 auto">A</div><h2>Arbio guest help</h2>
+  <p style="color:#a1a1aa;max-width:320px">Start a video call with our assistant. Show us the problem with your camera.</p>
+  <button onclick="go()">Start video call</button><p id="err" style="color:#fca5a5"></p></div></div>
+<video id="me" autoplay playsinline muted></video><div class="shade"></div>
+<header><div class="logo">A</div><div><div style="font-weight:600">Arbio assistant</div><div id="state">Connecting…</div></div></header>
+<div id="remote"></div><div id="said"></div><div id="heard"></div>
+<nav><button onclick="mute()" id="mb">Mute</button><button class="end" onclick="end()">End</button><button onclick="show()">Show</button></nav>
+<canvas id="cv" hidden></canvas>
+<script>
+const T = location.pathname.split("/").filter(Boolean).pop();
+const B = `/api/phone/v/${T}`;
+let stream, actx, proc, muted = false, speaking = false, busy = false, chunks = [], sp = 0, si = 0, sess, pub, player;
+const $ = id => document.getElementById(id);
+const st = t => $("state").textContent = t;
+async function post(p, body, raw) { return fetch(B + p, {method: "POST", headers: raw ? {} : {"Content-Type": "application/json"}, body: raw ? body : JSON.stringify(body || {})}); }
+
+async function go() {
+  try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}, video: {facingMode: "environment"}}); }
+  catch (e) { $("err").textContent = "Please allow camera and microphone."; return; }
+  $("start").remove(); $("me").srcObject = stream;
+  const r = await post("/start");
+  if (r.ok && window.OT) {
+    const {applicationId, sessionId, token} = await r.json();
+    sess = OT.initSession(applicationId, sessionId);
+    sess.on("streamCreated", ev => { $("remote").style.display = "block"; sess.subscribe(ev.stream, "remote", {insertMode: "append", width: "100%", height: "100%"});
+      human = true; speechSynthesis.cancel(); if (player) player.pause(); st("A colleague joined"); });
+    sess.on("streamDestroyed", () => { $("remote").style.display = "none"; human = false; st("Listening…"); });
+    sess.connect(token, e => { if (e) return; pub = OT.initPublisher(null, {insertDefaultUI: false, audioSource: stream.getAudioTracks()[0], videoSource: stream.getVideoTracks()[0]});
+      sess.publish(pub); });
+  }
+  capture(); speak("Hi, this is the Arbio assistant. I can see your camera. What's going on?");
+}
+let human = false;
+function capture() {
+  actx = new AudioContext(); const src = actx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
+  proc = actx.createScriptProcessor(4096, 1, 1); src.connect(proc); proc.connect(actx.destination);
+  const fm = 4096 / actx.sampleRate * 1000;
+  proc.onaudioprocess = e => {
+    e.outputBuffer.getChannelData(0).fill(0);
+    if (muted || speaking || busy || human) { chunks = []; sp = 0; si = 0; return; }
+    const d = e.inputBuffer.getChannelData(0); let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] * d[i];
+    const rms = Math.sqrt(s / (d.length / 4));
+    if (rms > 0.02) { sp += fm; si = 0; chunks.push(new Float32Array(d)); st("Listening…"); }
+    else if (sp > 0) { si += fm; chunks.push(new Float32Array(d)); if (si > 850) { const c = chunks; const ok = sp > 350; chunks = []; sp = 0; si = 0; if (ok) utter(c, actx.sampleRate); } }
+  };
+  st("Listening…");
+}
+function wav(chs, rate) { const n = chs.reduce((a, c) => a + c.length, 0), b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+  const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+  let o = 44; for (const c of chs) for (let i = 0; i < c.length; i++, o += 2) { const x = Math.max(-1, Math.min(1, c[i])); v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+  return new Blob([b], {type: "audio/wav"}); }
+function frame() { const v = $("me"); if (!v.videoWidth) return null; const c = $("cv"), w = 640, h = Math.round(v.videoHeight * w / v.videoWidth);
+  c.width = w; c.height = h; c.getContext("2d").drawImage(v, 0, 0, w, h); return c.toDataURL("image/jpeg", .7).split(",")[1]; }
+async function utter(c, rate) {
+  busy = true; st("Thinking…");
+  try {
+    const r = await post("/stt", wav(c, rate), true); if (!r.ok) throw 0;
+    const {text} = await r.json(); $("heard").textContent = "“" + text + "”";
+    const a = await (await post("/say", {text, image_b64: frame()})).json();
+    if (a.reply) await speak(a.reply);
+  } catch (_) { st("Sorry, try again"); } finally { busy = false; }
+}
+async function speak(text) {
+  $("said").textContent = text.replace(/\*\*/g, ""); if (human) return;
+  speaking = true; st("Speaking…");
+  try { const r = await post("/tts", {text}); if (!r.ok) throw 0; const u = URL.createObjectURL(await r.blob());
+    player = new Audio(u); await new Promise(res => { player.onended = res; player.play().catch(res); }); }
+  catch (_) {} speaking = false; st("Listening…");
+}
+async function show() { const f = frame(); if (!f) return; busy = true; st("Looking…");
+  const a = await (await post("/say", {text: "Can you see this?", image_b64: f})).json(); busy = false; if (a.reply) speak(a.reply); }
+function mute() { muted = !muted; $("mb").textContent = muted ? "Unmute" : "Mute"; if (pub) pub.publishAudio(!muted); st(muted ? "Muted" : "Listening…"); }
+function end() { post("/end"); if (sess) sess.disconnect(); stream && stream.getTracks().forEach(t => t.stop()); document.body.innerHTML = "<p style='padding:40px;text-align:center'>Call ended. Thank you!</p>"; }
+</script>
+</body>
+</html>

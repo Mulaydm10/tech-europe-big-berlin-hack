@@ -149,6 +149,9 @@ async function sendHuman(rid){ const t=document.getElementById("cpReply").value.
   await api(`/api/conversations/${rid}/reply`,"POST",{text:t,by:document.getElementById("cpBy").value}); }
 function widgetGuest(){ const c=Object.values(S.cases).reverse().find(c=>c.type!=="double_booking"); return c?c.reservation_id:Object.keys(S.reservations)[0]; }
 function openWidget(rid){ window.open(`/static/stay.html?r=${encodeURIComponent(rid||widgetGuest())}`,"_blank"); }
+async function callOwner(tid){ const out=document.getElementById("callOwnerOut"); out.textContent="Calling…";
+  const r=await (await fetch(`/api/tickets/${tid}/call-owner`,{method:"POST"})).json();
+  out.textContent=r.ok?`Calling ${r.person}. Brief: “${(r.brief||"").slice(0,140)}…”`:("Not called: "+(r.error||("Vonage "+r.vonage))); V=null; load(); }
 async function resetDemo(){ sel=null; await api("/api/reset","POST"); }
 function go(v){ view=v; render(); }
 function pick(id){ sel=id; render(); }
@@ -395,6 +398,8 @@ function drawer(){
       <div><span class="text-slate-400">Due</span><div class="mt-1 font-medium">${dt(t.due)}</div></div>
     </div>
     <div class="flex gap-2 mt-4">${["open","in_progress","done"].map(s=>`<button onclick="patch('${t.id}',{status:'${s}'})" class="flex-1 text-xs py-2 rounded-md ${t.status===s?"bg-slate-900 text-white":"border border-slate-200 hover:bg-slate-50"}">${STATUS[s][0]}</button>`).join("")}</div>
+    <button onclick="callOwner('${t.id}')" class="mt-3 w-full flex items-center justify-center gap-1.5 text-xs py-2 rounded-md bg-emerald-600 text-white hover:bg-emerald-700"><i class="ph ph-phone-call"></i> AI calls ${esc((t.assignee||"owner").split(" ")[0])}, briefs and connects to the guest</button>
+    <div id="callOwnerOut" class="text-[11px] text-zinc-500 mt-1"></div>
     <form class="flex gap-2 mt-3" onsubmit="event.preventDefault();const v=this.n.value.trim();if(v)patch('${t.id}',{note:v})"><input name="n" placeholder="Add a note for the team…" class="flex-1 border border-slate-300 rounded-md px-2 py-1.5 text-xs"><button class="text-xs px-3 rounded-md bg-slate-100 hover:bg-slate-200">Add</button></form>
     <div class="mt-5 rounded-lg bg-slate-50 border border-slate-200 p-3">
       <div class="text-[11px] uppercase tracking-wide font-semibold text-slate-400">Guest & case</div>
