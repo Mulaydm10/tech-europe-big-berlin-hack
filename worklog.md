@@ -28,3 +28,7 @@ Format: `## YYYY-MM-DD HH:MM CET - author - short title` then bullets with IDs.
 - Without credentials, `/api/call/start` returns the specified 503 body and the browser call fallback remains usable.
 - Verified `uv run pytest -q` (22 passed), JavaScript syntax, and a headless Chrome guest/ops fallback smoke test. Actual Vonage media needs application credentials and two-browser verification.
 - Used `EXP-0008` because `EXP-0007` was already used by the Gradium commit, despite Issue #1 requesting that prefix.
+
+## 2026-11-28 15:12 CET - Codex - Issue #1 review handoff (EXP-0008)
+- Opened PR #2 from `ali/vonage-video` into `main` and requested review from Dhruv (`Mulaydm10`).
+- Released the Vonage work claim. The remaining live media check needs the team's Vonage application credentials; no private key was committed.

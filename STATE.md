@@ -15,7 +15,7 @@
 - `EXP-0008` Vonage guest/ops call implementation is committed on `ali/vonage-video`.
 
 ## In flight
-- Issue #1 (`EXP-0008`): branch ready for review; live Vonage media test awaits team credentials.
+- Issue #1 (`EXP-0008`): PR #2 open with Dhruv requested as reviewer; live Vonage media test awaits team credentials.
 
 ## Blocked
 - Public deployment is unsafe without access control: `/api/state` exposes guest data and
@@ -39,7 +39,7 @@ Add a row before starting; delete it the moment you stop. Rules are in `AGENTS.m
 
 | Surface / task | Claimed by (human or agent) | Since (CET) | Refs |
 |---|---|---|---|
-| Vonage live calls for guest and ops | Codex (Ali's Issue #1) | 2026-11-28 15:04 CET | Issue #1, EXP-0008, `ali/vonage-video` |
+| _none_ | | | |
 
 ---
-Last updated: 2026-11-28 15:11 CET by Codex (Issue #1 implementation)
+Last updated: 2026-11-28 15:12 CET by Codex (Issue #1 PR opened; claim released)
