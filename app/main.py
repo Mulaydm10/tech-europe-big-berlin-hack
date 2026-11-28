@@ -3,15 +3,17 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import voice
 from .engine import Engine
+from .vonage_video import NoCall, NotConfigured, VideoCalls
 
 app = FastAPI(title="FixFlow")
 engine = Engine()
+video_calls = VideoCalls()
 STATIC = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
@@ -25,6 +27,10 @@ class GuestMsg(BaseModel):
 
 class Status(BaseModel):
     status: str
+
+
+class CallRequest(BaseModel):
+    reservation_id: str
 
 
 @app.get("/")
@@ -80,7 +86,43 @@ def state(v: int | None = None):
         return {"unchanged": True, "version": v}
     snap = engine.snapshot()
     snap["voice"] = voice.enabled()
+    snap["live_calls"] = video_calls.active()
     return snap
+
+
+def _call_credentials(action, reservation_id: str):
+    if reservation_id not in engine.reservations:
+        raise HTTPException(404, "unknown reservation")
+    try:
+        return action(reservation_id)
+    except NotConfigured:
+        return JSONResponse(status_code=503, content={"error": "vonage not configured"})
+    except NoCall:
+        raise HTTPException(404, "no live call for reservation")
+    except Exception as ex:
+        raise HTTPException(502, "vonage video unavailable") from ex
+
+
+@app.post("/api/call/start")
+def call_start(request: CallRequest):
+    result = _call_credentials(video_calls.start, request.reservation_id)
+    if isinstance(result, dict):
+        engine.version += 1
+    return result
+
+
+@app.post("/api/call/join")
+def call_join(request: CallRequest):
+    return _call_credentials(video_calls.join, request.reservation_id)
+
+
+@app.post("/api/call/end")
+def call_end(request: CallRequest):
+    if request.reservation_id not in engine.reservations:
+        raise HTTPException(404, "unknown reservation")
+    video_calls.end(request.reservation_id)
+    engine.version += 1
+    return {"ok": True}
 
 
 @app.post("/api/message")
@@ -150,4 +192,5 @@ def copilot(cid: str):
 @app.post("/api/reset")
 def reset():
     engine.reset()
+    video_calls.reset()
     return {"ok": True}
