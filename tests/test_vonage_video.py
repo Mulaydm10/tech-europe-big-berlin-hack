@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
+from app import vonage_video
 from app.main import app, video_calls
 
 
@@ -13,9 +14,10 @@ def setup_function():
     client.post("/api/reset")
 
 
-def test_call_start_falls_back_when_vonage_is_unconfigured(monkeypatch):
+def test_call_start_falls_back_when_vonage_is_unconfigured(monkeypatch, tmp_path):
     monkeypatch.delenv("VONAGE_APPLICATION_ID", raising=False)
     monkeypatch.delenv("VONAGE_PRIVATE_KEY_PATH", raising=False)
+    monkeypatch.setattr(vonage_video, "ENV_FILE", tmp_path / "absent.env")
     response = client.post("/api/call/start", json={"reservation_id": "R-5001"})
     assert response.status_code == 503
     assert response.json() == {"error": "vonage not configured"}
@@ -66,8 +68,12 @@ def test_vonage_sdk_signs_distinct_publisher_tokens_without_network(monkeypatch,
     private_key = tmp_path / "private.key"
     private_key.write_bytes(key.private_bytes(
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
-    monkeypatch.setenv("VONAGE_APPLICATION_ID", "11111111-1111-1111-1111-111111111111")
-    monkeypatch.setenv("VONAGE_PRIVATE_KEY_PATH", str(private_key))
+    monkeypatch.delenv("VONAGE_APPLICATION_ID", raising=False)
+    monkeypatch.delenv("VONAGE_PRIVATE_KEY_PATH", raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text("VONAGE_APPLICATION_ID=11111111-1111-1111-1111-111111111111\n"
+                        "VONAGE_PRIVATE_KEY_PATH=private.key\n")
+    monkeypatch.setattr(vonage_video, "ENV_FILE", env_file)
     monkeypatch.setattr(Video, "create_session", lambda self, options=None: SimpleNamespace(session_id="test-session"))
 
     guest = client.post("/api/call/start", json={"reservation_id": "R-5001"})

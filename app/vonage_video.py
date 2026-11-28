@@ -9,6 +9,10 @@ import os
 from pathlib import Path
 from threading import Lock
 
+from dotenv import dotenv_values
+
+ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+
 
 class NotConfigured(Exception):
     pass
@@ -24,12 +28,19 @@ class VideoCalls:
         self._sessions: dict[str, str] = {}
         self._active: set[str] = set()
 
+    def _settings(self) -> tuple[str | None, str | None]:
+        """Read only Vonage settings from .env; leave other test/process settings alone."""
+        file_values = dotenv_values(ENV_FILE) if ENV_FILE.is_file() else {}
+        return (os.environ.get("VONAGE_APPLICATION_ID") or file_values.get("VONAGE_APPLICATION_ID"),
+                os.environ.get("VONAGE_PRIVATE_KEY_PATH") or file_values.get("VONAGE_PRIVATE_KEY_PATH"))
+
     def _client(self):
-        application_id = os.environ.get("VONAGE_APPLICATION_ID")
-        key_path = os.environ.get("VONAGE_PRIVATE_KEY_PATH")
+        application_id, key_path = self._settings()
         if not application_id or not key_path:
             raise NotConfigured
-        key = Path(key_path)
+        key = Path(key_path).expanduser()
+        if not key.is_absolute():
+            key = ENV_FILE.parent / key
         if not key.is_file():
             raise NotConfigured
         import vonage
@@ -41,7 +52,7 @@ class VideoCalls:
 
         token = client.video.generate_client_token(TokenOptions(session_id=session_id, role=TokenRole.PUBLISHER))
         return {
-            "applicationId": os.environ["VONAGE_APPLICATION_ID"],
+            "applicationId": self._settings()[0],
             "sessionId": session_id,
             "token": token.decode() if isinstance(token, bytes) else token,
         }
