@@ -167,6 +167,9 @@ def assess(engine, case, latest_text: str, now: datetime, wait: float | None = N
     elif pay and not pay["allowed"]:
         mode = "assist"
         reasons.append(f"payment gate: {pay['decider']} must confirm before more stay or access is granted")
+    elif (getattr(case, "repair", None) or {}).get("stopped"):
+        mode = "assist"
+        reasons.append("the guest asked us to stop troubleshooting and take it over")
     elif sig["asked_for_human"] or sig["money"]:
         mode = "assist"
         reasons.append("hard trigger: " + ("guest asked for a person" if sig["asked_for_human"] else "money involved")

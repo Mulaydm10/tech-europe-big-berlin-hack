@@ -68,6 +68,8 @@ class Case:
     resolved_by: str | None = None
     diagnosis: dict | None = None
     routing: dict | None = None
+    repair: dict | None = None     # the guided repair session: steps, what was tried, who fixes it
+    photo_asks: int = 0            # a guest is asked for a better photo once, never twice
 
     def log(self, text: str) -> None:
         self.timeline.append({"at": now().isoformat(), "text": text})
@@ -194,6 +196,11 @@ class Engine:
         self._say(rid, "guest", text, {"channel": self.channel.get(rid, "chat"), "image": bool(image_b64)})
         start = len(self.messages[rid])
         self._prefetch_openjev(rid, start)
+        # if they have had enough of troubleshooting, stop before the agent asks for anything else
+        c_open = self.open_case(rid)
+        if c_open is not None:
+            from . import repair as _repair
+            _repair.guest_has_had_enough(c_open, text)
         self._assess(rid, text)
         if self.agent.enabled():
             if image_b64:
@@ -367,6 +374,9 @@ class Engine:
                     priority=priority, due=due, linked_cases=[case.id])
         tk.assignee, why = decision.pick_assignee(self, team, case.type, unit["building_id"])
         tk.log(f"Created from {case.id}, owner: {PLAYBOOK['teams'][team]['label']} -> {tk.assignee} ({why}). {reason}")
+        if getattr(case, "repair", None):
+            from . import repair as _repair
+            tk.log(_repair.handover_note(case), "repair")   # never make the guest repeat themselves
         if note:
             tk.log(note)
         self.tickets[tk.id] = tk

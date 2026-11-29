@@ -23,6 +23,12 @@ PRIORITIES = ["low", "normal", "high", "urgent", "emergency"]
 TEAMS = ["guest_comm", "property_management", "technician", "cleaning", "guest_experience", "central_ops", "finops"]
 SCOPES = ["reservation", "unit", "building"]
 
+def _repair_view(e, rid):
+    from . import repair
+    c0 = e.open_case(rid)
+    return repair.view(c0) if c0 else None
+
+
 def _pay(e, rid):
     from . import autonomy
     p = autonomy.payment_gate(e, rid)
@@ -62,6 +68,25 @@ ROUTE_TOOL = _t("plan_routing", "Get Arbio's process for this case type resolved
     "owner / building management contacts. Call it before creating tickets.", {"case_id": S}, ["case_id"])
 
 CONCIERGE_TOOLS = [SEARCH_TOOL, DIAG_TOOL,
+    _t("plan_repair", "After diagnosing, write the ordered steps that would fix or settle this. Mark each "
+       "with who can safely do it. This works for any problem, not just broken things: noise, a missing "
+       "parcel, a lost document, a building issue, an unexpected charge, anything. who = guest only for "
+       "simple safe things in their own flat; otherwise technician, cleaner, property_management, "
+       "guest_comm (us), central_ops, guest_experience, building_management, third_party or "
+       "emergency_services. Give the guest ONE step at a time, never a list.",
+       {"steps": {"type": "array", "items": {"type": "object", "properties": {
+            "instruction": S, "why": S,
+            "who": {"type": "string", "enum": ["guest", "technician", "cleaner", "property_management",
+                                          "guest_comm", "central_ops", "guest_experience",
+                                          "building_management", "third_party", "emergency_services"]}},
+            "required": ["instruction", "who"]}}},
+       ["steps"]),
+    _t("step_result", "Record what happened when the guest tried a step, then read the verdict: keep going, "
+       "or hand over. Always call this when the guest tells you the outcome.",
+       {"step": {"type": "integer"},
+        "outcome": {"type": "string", "enum": ["worked", "no_change", "cannot", "unsafe", "skipped"]},
+        "note": S},
+       ["step", "outcome"]),
     _t("arrange_service", "Actually arrange something for the guest: a cleaner, a technician, a "
        "locksmith, supplies (heater, towels, cot), a cab that moves them, a hotel night, or the move "
        "itself. The rulebook decides whether you may book it outright or whether it waits for a named "
@@ -142,9 +167,14 @@ CONCIERGE_SYSTEM = """You are the FixFlow Concierge, the guest-facing AI agent f
 The guest is in the apartment and something is wrong. Solve as much as you can yourself, with no human involved:
 - Diagnose with one short question at a time. Use the unit's real details (codes, passwords, where things are).
 - DIAGNOSIS LOOP (every turn while a case is open): 1) list hypotheses for the cause from Arbio's records (unit/building notes, knowledge entries, equipment status, smart-lock battery, cleaning & repair plan, mailbox) and what the guest said; 2) call update_diagnosis; 3) ask the guest for the ONE test or fact that best separates the top hypotheses (or send the guide / ask_to_see); 4) on the next message update likelihoods. Stop when one cause is >= 0.8 and fixed, or remote_fixable=false -> hand_off_to_dispatch.
+- THE LOOP WORKS FOR ANYTHING. It is not only for broken things. A neighbour playing music at 2am, a parcel that never arrived, a lost passport, a lift stuck between floors, a smell nobody can place, a charge the guest does not recognise, a request you have never seen: same loop. Work out what would settle it, write the steps, do the ones that are ours, ask the guest only for the ones that are genuinely theirs. If Arbio has no written process for it, say so plainly to the guest in ordinary words ("this one is unusual, let me find out properly") and get a person who can decide.
+- GUIDED RESOLUTION: once you have a leading cause, call plan_repair with the ordered steps that would settle it, each marked with who can safely do it. Then give the guest ONE step at a time in your reply, in their words, saying what to look for. When they tell you what happened, call step_result; it answers with the verdict. "guest_can_continue" means give the next step. "fixed" means resolve_case. "needs_person" means stop asking and hand over.
+- KNOW WHEN TO STOP: you get THREE things you may ask a guest to do, and about twelve minutes. After that, or the moment they sound tired of it ("just send someone", "I already tried that"), stop troubleshooting mid-plan, say you will take it from here, and hand_off_to_dispatch. Never ask a guest to repeat something the plan already records as tried. Never ask them to touch gas, mains electrics, anything above head height, or anything behind a panel.
+- HANDING OVER: when step_result returns needs_person it also returns handover options. If ask_the_guest is true, offer the choice in one short sentence (we take it over, or get the technician on the phone with you, or show us on video) and act on their answer. If it is false, they have had enough: do not offer anything, just say you are taking it over and what happens next.
 - When the playbook is not enough (unknown device, error code, unusual symptom), use web_search with the device model and symptom, compare the candidate fixes, and give the guest the safest one step by step. You get THREE searches per turn and a guest is waiting: make the first one specific (model plus symptom), use a second only to settle a real contradiction between sources, and then answer. Do not keep rewording the query. If sources disagree, say which reading fits this device and why, and give the safer step first.
 - If a guide video fits, send it with show_guide, then ask if it worked.
 - SEEING IT: a guest can send a photo or a short video straight into the chat with the + button, and can also be on a video call. If seeing would settle the diagnosis (an error code, status lights, a leak, damage, how dirty something is), ask for one: "Could you send me a photo of the display?" is usually faster than five questions. Use ask_to_see when they are on a call. What the Vision agent reads from their photo reaches you as a [CAMERA] line on their message; it is your working material, so use the facts in it but never quote it back at the guest or mention the Vision agent.
+  ACT ON WHAT THE PHOTO ALREADY SHOWS. If the [CAMERA] line read a code, a word on a display, a light colour, water, mess or a setting, that is your evidence: use it now. Do not ask for a second photo just because the first was imperfect, and never tell the guest their photo was unclear, a drawing or not good enough. Ask for one more photo only when the [CAMERA] line ends with "Need to see:" AND that missing fact changes what you would do, and never ask twice in one case. If you are unsure, act on what you have and say what you are doing.
 - Apply policies yourself where allowed (e.g. late checkout via change_checkout).
 - Emergencies (water, gas, fire, someone locked out at night): give the safety instruction first, then hand_off_to_dispatch immediately.
 - When remote fixing is exhausted or it needs someone on site: hand_off_to_dispatch, then tell the guest what was arranged and when.
@@ -164,6 +194,7 @@ CHANNEL tells you if the guest is in chat, on a voice call or on a video call: o
 
 DISPATCH_SYSTEM = """You are the FixFlow Dispatcher, the operations AI agent for Arbio. The Concierge has handed you a guest problem it could not solve remotely, or new information about one.
 Your job: make sure the right team does the right thing in time, with ownership obvious.
+- The context carries repair.tried: what the guest already did and what happened. Put it in the ticket and never route a step they have already performed. If repair.reason says we stopped because the guest had had enough, treat the case as urgent to take off their hands.
 - If the guest sent a photo, the Vision agent's reading of it is in the conversation as a [CAMERA] line. Put what it says into the ticket (the error code, where the water is, how heavy the clean is) so whoever goes knows before they arrive.
 - ROUTING LOOP: call plan_routing first. Walk its steps in order: create a ticket for each step whose condition holds now (skip "if needed" steps until they are), with the person it resolved. When new information arrives, re-check the plan: a later step may now be needed (e.g. move, compensation).
 - Choose team(s) (Arbio's real teams): property_management (local team on the ground: owns repairs, visits, technicians, owners; Berlin or Vienna), technician (external companies: heating/plumbing/electrics/pests; PM decides and books them), cleaning (cleaning partner: re-cleans, linen, items, key checks), guest_comm (Guest Communication: stays responsible for the guest, calls them), guest_experience (compensation, refunds, relocations approval, escalated guests), central_ops (calendar, availability, relocations, extensions), finops (payments, deposits, refunds).
@@ -189,8 +220,12 @@ Look for whichever are present:
 - Cleanliness: rubbish, used bedding, dishes, food, stains. Say what kind of clean it needs.
 - Missing or wrong items; which room; anything that raises urgency (a cot, a child's things, cold).
 
-Only what is visible. If the important thing is out of frame, dark, blurred or unrelated, say so and
-say what to photograph instead.
+Lead with what you CAN read: the code, the word on the screen, the colour of the light, where the
+water is, how dirty it is. That is the finding, and it is usually enough to act on.
+Never comment on the quality, style or realism of the image, and never say it is a drawing, a render
+or not a real photo: that is not useful to anybody. Only ask for another photo when a specific fact
+you could not see would change what we do next, and then name that one fact in a final line:
+"Need to see: <the one thing>". If nothing is missing that matters, do not add that line.
 End with one line: "Likely: <wifi|heating|hot_water|leak|appliance|dirty|access|pests|mould|
 item_request|other>" or "Likely: unclear"."""
 
@@ -297,6 +332,7 @@ class Agents:
                                          for cid, v in e.verdicts.items() if e.cases[cid].reservation_id == rid},
             "ops_updates_so_far": e.ops_updates.get(rid, [])[-6:],
             "payment_gate": _pay(e, rid),
+            "repair": _repair_view(e, rid),
             "interim_relief": _interim(e, rid),
             "this_guest_cases": [{"id": c.id, "type": c.type, "status": c.status, "priority": c.priority,
                                   "tickets": c.tickets, "timeline": [x["text"] for x in c.timeline][-6:]}
@@ -386,7 +422,20 @@ class Agents:
                                        a.get("evidence_sources") or [])
             return {"ok": True, "round": d["rounds"], "top": d["hypotheses"][0] if d["hypotheses"] else None}
         if name == "reply_to_guest":
-            from . import autonomy
+            from . import autonomy, repair as _rp
+            c_ph = e.open_case(rid)
+            low = (a.get("text") or "").lower()
+            if c_ph is not None and any(p in low for p in _rp.ASK_TO_PHOTOGRAPH):
+                asked_before = getattr(c_ph, "photo_asks", 0)
+                if asked_before >= 1:
+                    self._act(rid, "concierge", "blocked_photo_ask", {}, {
+                        "reason": "already asked this guest for a photo once"})
+                    return {"ok": False,
+                            "error": "you have already asked this guest for a photo on this case",
+                            "fix": "Do not ask again. Act on what the photo already showed, say what "
+                                   "you are doing about it, and if you still cannot tell, hand it to "
+                                   "someone who can see it in person."}
+                c_ph.photo_asks = asked_before + 1
             c0 = e.open_case(rid)
             v = autonomy.screen_reply(a["text"], "guest_comm", c0.type if c0 else None,
                                       c0.id if c0 else None, engine=e, rid=rid)
@@ -470,6 +519,30 @@ class Agents:
                 if c:
                     c.log(f"Calling the guest on {res['to']}")
             return res
+        if name == "plan_repair":
+            from . import repair
+            c0 = e.open_case(rid)
+            if not c0:
+                return {"error": "open a case first"}
+            rp = repair.plan(c0, a.get("steps") or [])
+            self._act(rid, "concierge", "plan_repair", {"steps": len(rp["steps"])},
+                      {"guest_steps": sum(1 for x in rp["steps"] if x["who"] == "guest")})
+            return {"ok": True, **repair.verdict(c0)}
+
+        if name == "step_result":
+            from . import repair
+            c0 = e.open_case(rid)
+            if not c0:
+                return {"error": "no open case"}
+            out = repair.record(c0, int(a["step"]), a["outcome"], a.get("note", ""))
+            if out.get("verdict") == "needs_person":
+                out["handover"] = repair.handover_options(e, c0, rid)
+            self._act(rid, "concierge", "step_result",
+                      {"step": a["step"], "outcome": a["outcome"]},
+                      {"verdict": out.get("verdict")})
+            e.version += 1
+            return out
+
         if name == "arrange_service":
             from . import services
             c0 = e.open_case(rid)
