@@ -214,6 +214,15 @@ def check(team: str, capability: str, *, amount: float | None = None, case_type:
     if case_type:
         open_q = ledger.open_question(case_type, capability=capability)
         if open_q:
+            # somebody with the authority may already have signed for this rule, for tonight only
+            from . import authority
+            from .main import engine as _e  # the running world
+            signed = authority.authority_for(_e, open_q["id"], case_id)
+            if signed:
+                return {"allowed": True,
+                        "reason": f"{signed.signed_by} signed for this until "
+                                  f"{signed.valid_to[11:16]}: {signed.grant}",
+                        "rule": {"id": open_q["id"], "status": "delegated", "order": signed.id}}
             if case_id:
                 ledger.blocked(case_id, open_q["id"])
             return {"allowed": False, "ask": True, "decider": open_q.get("decider") or "Property Management",

@@ -189,7 +189,19 @@ def assess(engine, case, latest_text: str, now: datetime, wait: float | None = N
     else:
         mode = "auto"
         reasons.append("AI can solve this remotely")
+    try:
+        from . import authority, history
+        r_ = engine.reservations.get(case.reservation_id) or {}
+        own = authority.ownership(engine, case,
+                                  history.prior(engine, r_.get("unit_id"), case.type)
+                                  if r_.get("unit_id") else None)
+    except Exception:  # noqa: BLE001 - never let this break a verdict
+        own = None
+    if own and own["verdict"] != "ours":
+        reasons.append(f"whose problem: {own['label']} ({own['why']})")
     v = Verdict(mode, priority, score, can_ground, should_automate, reasons, sig)
+    if own:
+        v.signals["ownership"] = own
     if pay and not pay["allowed"]:
         v.signals["payment_gate"] = {"decider": pay["decider"], "reason": pay["reason"], "rule": pay["rule"]}
     if open_q:
