@@ -20,7 +20,7 @@ def _setup(monkeypatch, people=("Marco", "Yusuf")):
         return [{"action": "talk", "text": text}]
     monkeypatch.setattr(phone, "say", fake_say)
     calls = []
-    monkeypatch.setattr(logistics, "_post_call", lambda body: calls.append(body) or {"status": 201, "uuid": "u"})
+    monkeypatch.setattr(logistics, "_post_call", lambda body: calls.append(body) or {"http": 201, "status": "started", "uuid": "u"})
     c.post("/api/message", json={"reservation_id": "R-5003", "text": "The heating is broken and it's freezing"})
     c.post("/api/message", json={"reservation_id": "R-5003", "text": "no"})
     c.post("/api/message", json={"reservation_id": "R-5003", "text": "still nothing"})

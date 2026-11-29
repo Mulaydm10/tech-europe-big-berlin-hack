@@ -25,7 +25,7 @@ def _ticket(monkeypatch, person="Marco"):
         return [{"action": "talk", "text": text}]
     monkeypatch.setattr(phone, "say", fake_say)
     sent = {}
-    monkeypatch.setattr(logistics, "_post_call", lambda body: sent.update(body=body) or {"status": 201, "uuid": "colleague-leg"})
+    monkeypatch.setattr(logistics, "_post_call", lambda body: sent.update(body=body) or {"http": 201, "status": "started", "uuid": "colleague-leg"})
     return tk, sent
 
 
