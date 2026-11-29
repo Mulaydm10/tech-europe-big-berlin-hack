@@ -216,6 +216,12 @@ def inbox_open_case(item_id: str):
     return out
 
 
+@app.get("/api/lettable")
+def lettable_state():
+    from . import lettable
+    return lettable.state(engine)
+
+
 @app.get("/api/knowledge/audit")
 def knowledge_drift():
     """Articles the operator's own records have already contradicted, and who is about to be told."""

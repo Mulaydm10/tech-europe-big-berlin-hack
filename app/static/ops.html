@@ -68,6 +68,24 @@
   .sit{border-radius:16px;background:#fff;border:1px solid rgba(18,18,18,.10);padding:14px;text-align:left;transition:transform .5s cubic-bezier(.32,.72,0,1),box-shadow .5s cubic-bezier(.32,.72,0,1)}
   .sit:hover{transform:translateY(-2px);box-shadow:0 12px 30px -16px rgba(24,24,27,.25)}
   .sit .s-ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-size:19px}
+  /* the five steps: their structure, our ink and lime */
+  .step{display:flex;align-items:center;gap:8px;padding:8px 14px 10px;border-bottom:2px solid transparent;white-space:nowrap;
+        color:#939393;transition:color .35s cubic-bezier(.32,.72,0,1),border-color .35s cubic-bezier(.32,.72,0,1)}
+  .step:hover{color:#3f3f3f}
+  .step.on{color:#121212;border-bottom-color:#121212}
+  .step-n{display:grid;place-items:center;width:19px;height:19px;border-radius:6px;background:#f3f3f3;color:#939393;
+          font-family:"IBM Plex Mono",monospace;font-size:11px;transition:all .35s cubic-bezier(.32,.72,0,1)}
+  .step.on .step-n{background:#ddf299;color:#121212}
+  .step-l{font-size:14px;font-weight:500}
+  .sub{padding:4px 11px;border-radius:999px;font-size:12.5px;color:#3f3f3f;white-space:nowrap;
+       transition:all .3s cubic-bezier(.32,.72,0,1)}
+  .sub:hover{background:#f3f3f3}
+  .sub.on{background:#121212;color:#fff}
+  .sub-n{margin-left:6px;font-family:"IBM Plex Mono",monospace;font-size:10px;opacity:.75}
+  .kpi2{display:flex;align-items:baseline;gap:7px;white-space:nowrap}
+  .kpi2 .k-l{font-size:11px;color:#939393}
+  .kpi2 .k-v{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+  .kpi2 .k-s{font-size:10.5px;color:#939393}
   /* rulebook */
   .rb-card{border-radius:1.25rem;background:#fff;border:1px solid rgba(18,18,18,.10);padding:18px;display:flex;flex-direction:column;gap:10px}
   .rb-card.edited{border-color:#8fbf2f;box-shadow:0 0 0 3px rgba(221,242,153,.45)}
@@ -83,6 +101,7 @@
   .st{font-size:10px;text-transform:uppercase;letter-spacing:.1em;padding:2px 8px;border-radius:999px;font-weight:600}
   .st.contested{background:#fffbeb;color:#92400e}.st.gap{background:#fef2f2;color:#991b1b}
   .st.stale{background:#f3f3f3;color:#3f3f3f}.st.settled{background:#f4fae6;color:#121212}
+  .strike{text-decoration:line-through;text-decoration-color:#c0504a;text-decoration-thickness:2px}
   .quote{font-size:11.5px;color:#3f3f3f;background:#f7f6f3;border-left:3px solid #e2e2e2;padding:7px 10px;border-radius:0 8px 8px 0;line-height:1.5}
   /* context graph */
   .cg-wrap{background:#121212;border-radius:20px;padding:18px;color:#e2e2e2;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
@@ -113,40 +132,48 @@
   .nav-on{background:#0f172a;color:#fff}
 </style>
 </head>
-<body class="bg-mist text-ink h-screen flex overflow-hidden">
+<body class="bg-paper text-ink h-screen flex flex-col overflow-hidden">
 
-<!-- Sidebar -->
-<aside class="w-56 shrink-0 bg-mist border-r border-ink/10 flex flex-col">
-  <div class="px-4 py-4 flex items-center gap-2 border-b border-line">
-    <div class="w-8 h-8 rounded-lg bg-lime text-ink grid place-items-center font-bold">F</div>
-    <div><div class="font-semibold leading-tight">FixFlow</div><div class="mono text-muted">Arbio operations</div></div>
-  </div>
-  <nav class="p-2 space-y-0.5 text-sm" id="nav"></nav>
-  <div class="px-4 pt-4 text-[11px] uppercase tracking-wide font-semibold text-muted">Teams</div>
-  <div class="p-2 space-y-0.5 text-sm" id="teams"></div>
-  <div class="mt-auto p-3 border-t border-line space-y-2">
-    <a href="/guest" target="_blank" class="block text-center text-xs px-3 py-2 rounded-md bg-lime/30 text-ink hover:bg-lime/50">Open guest view ↗</a>
-    <button onclick="openWidget()" class="w-full flex items-center justify-center gap-1.5 text-xs px-3 py-2 rounded-md bg-ink text-white hover:bg-ink"><i class="ph ph-chat-teardrop-dots"></i> Chat via guest widget</button>
-    <button onclick="resetDemo()" class="w-full text-xs px-3 py-2 rounded-md border border-line hover:bg-mist">Reset demo</button>
-    <div id="ai" class="text-[11px] text-center"></div>
-  </div>
-</aside>
-
-<div class="flex-1 flex flex-col min-w-0">
-  <!-- KPIs -->
-  <div class="px-6 pt-5 pb-4 bg-paper border-b border-line">
-    <div class="flex items-center">
-      <h1 id="title" class="text-xl font-semibold">Tickets</h1>
-      <div class="ml-auto flex items-center gap-3 text-xs text-muted"><span id="clock" class="font-mono px-2 py-1 rounded bg-mist text-quiet"></span><span class="w-2 h-2 rounded-full bg-ink animate-pulse"></span>Live</div>
+<!-- the work, as five steps: a pipeline with a beginning and an end, not a pile of features -->
+<header class="shrink-0 border-b border-ink/10 bg-paper/95 backdrop-blur">
+  <div class="flex items-center gap-5 px-5 h-14">
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="w-7 h-7 rounded-md bg-lime text-ink grid place-items-center font-bold text-sm">F</div>
+      <span class="font-semibold tracking-tight">FixFlow</span>
     </div>
-    <div id="kpis" class="grid grid-cols-2 md:grid-cols-6 gap-3 mt-4"></div>
+    <span class="text-[13px] text-quiet truncate hidden md:block" id="orgline">Arbio · 10 apartments, Berlin and Vienna</span>
+    <nav id="steps" class="ml-auto flex items-end gap-1 overflow-x-auto"></nav>
+    <div class="ml-5 flex items-center gap-2.5 shrink-0">
+      <span id="clock" class="font-mono text-[11px] px-2 py-1 rounded bg-mist text-quiet"></span>
+      <span class="flex items-center gap-1.5 mono text-muted"><span class="w-1.5 h-1.5 rounded-full bg-lime animate-pulse"></span>Live</span>
+    </div>
   </div>
+  <div id="substeps" class="flex items-center gap-1 px-5 pb-2 overflow-x-auto"></div>
+</header>
 
-  <div class="flex-1 flex min-h-0">
-    <main id="scroller" class="flex-1 overflow-auto p-6 min-w-0"><div id="stage" class="mb-8"></div><div id="view"></div></main>
-    <aside id="drawer" class="hidden w-[420px] shrink-0 border-l border-line bg-paper overflow-y-auto"></aside>
-  </div>
+<div id="kpibar" class="shrink-0 border-b border-ink/10 bg-mist/40">
+  <div id="kpis" class="flex gap-6 px-5 py-2.5 overflow-x-auto"></div>
 </div>
+
+<div class="flex-1 flex min-h-0">
+  <main id="scroller" class="flex-1 overflow-auto px-5 py-5 min-w-0">
+    <div id="stage" class="mb-6"></div>
+    <div id="view"></div>
+  </main>
+  <aside id="drawer" class="hidden w-[420px] shrink-0 border-l border-line bg-paper overflow-y-auto"></aside>
+</div>
+
+<!-- small, like theirs: an assistant that does not take a panel -->
+<div class="fixed bottom-4 right-4 z-40 flex items-center gap-2">
+  <button onclick="resetDemo()" title="Reset the sample world"
+    class="h-9 px-3 rounded-full bg-paper border border-ink/10 mono text-quiet hover:bg-mist shadow-sm">Reset</button>
+  <a href="/guest" target="_blank"
+    class="h-9 px-3 rounded-full bg-paper border border-ink/10 mono text-quiet hover:bg-mist shadow-sm grid place-items-center">Guest view ↗</a>
+  <button onclick="openWidget()"
+    class="h-9 px-4 rounded-full bg-ink text-white mono shadow-sm hover:opacity-90">Open the chat</button>
+</div>
+<div id="teams" class="hidden"></div>
+<div id="ai" class="hidden"></div>
 
 <div id="callPanel" class="hidden fixed z-50 bottom-5 right-5 w-[380px] rounded-xl overflow-hidden border border-line bg-paper shadow-2xl">
   <div class="flex items-center justify-between px-3 py-2 bg-ink text-white text-sm">
@@ -278,19 +305,30 @@ function render(){
   if(!S) return;
   const st=S.stats, tk=Object.values(S.tickets);
   document.getElementById("clock").textContent=(S.arbio?"Arbio time · ":"")+new Date(S.now).toLocaleString([], {weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
-  document.getElementById("ai").innerHTML=S.llm?'<span class="text-ink">● AI agents online</span>':'<span class="text-muted">● Rule fallback (no AI key)</span>';
-  const views=[["flow","AI flow","live"],["situations","Situations",S.arbio?"14":""],["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions],["e2e","E2E results","14"],["graph","Context graph",""],["rulebook","Rulebook","RB"],["services","Services",""],["onboarding","Onboarding",""]];
-  const NI={onboarding:"ph-plugs-connected",services:"ph-hand-coins",rulebook:"ph-scales",graph:"ph-graph",e2e:"ph-check-square-offset",flow:"ph-graph",situations:"ph-film-script",tickets:"ph-ticket",board:"ph-kanban",conversations:"ph-chats-circle",agents:"ph-robot"};
-  document.getElementById("nav").innerHTML=views.map(([k,l,n])=>`<button onclick="go('${k}')" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl ${view===k?"nav-on":"hover:bg-mist"}"><i class="ph ${NI[k]} text-[17px]"></i>${l}<span class="ml-auto text-xs ${view===k?"text-line":"text-muted"}">${n||""}</span></button>`).join("");
-  document.getElementById("teams").innerHTML=`<button onclick="team='';render()" class="w-full flex px-3 py-1.5 rounded-md ${!team?"bg-mist font-medium":"hover:bg-mist"}">All teams<span class="ml-auto text-xs text-muted">${st.open_tickets}</span></button>`+
-    Object.entries(S.teams).map(([k,t])=>`<button onclick="team='${k}';render()" class="w-full flex items-center gap-2 px-3 py-1.5 rounded-md ${team===k?"bg-mist font-medium":"hover:bg-mist"}"><span class="w-2 h-2 rounded-full ${(C[t.color]||C.slate)[2]}"></span>${esc(t.label)}<span class="ml-auto text-xs text-muted">${st.by_team[k]||""}</span></button>`).join("");
-  const K=[["Guest cases",st.cases,""],["Solved by AI",st.resolved_without_human,st.auto_rate!=null?st.auto_rate+"% of resolved":"no resolutions yet"],
-    ["Open tickets",st.open_tickets,""],["Overdue",st.overdue,"",st.overdue?"text-red-600":""],["SLA met",st.sla_met!=null?st.sla_met+"%":"–","of closed tickets"],["AI actions",st.agent_actions,"tool calls by agents"]];
-  const KI=["ph-chats-circle","ph-robot","ph-ticket","ph-alarm","ph-seal-check","ph-lightning"];
-  document.getElementById("kpis").innerHTML=K.map(([l,v,s,c],i)=>`<div class="kpi ${i===1?"accent":c?"warn":""}"><div class="k-ic"><i class="ph ${KI[i]}"></i></div><div class="min-w-0"><div class="text-[11px] text-muted">${l}</div><div class="text-xl font-semibold tabular-nums leading-tight ${c||""}">${v}</div><div class="text-[10.5px] text-muted truncate">${s||"&nbsp;"}</div></div></div>`).join("");
-  document.getElementById("title").textContent=views.find(x=>x[0]===view)[1]+(team?" · "+S.teams[team].label:"");
+  if(document.getElementById("ai")) document.getElementById("ai").innerHTML=S.llm?'<span class="text-ink">● AI agents online</span>':'<span class="text-muted">● Rule fallback (no AI key)</span>';
+  // Five steps, in the order the work actually happens. Each owns a few views.
+  const STEPS=[
+    ["connect","Connect","their systems",[["onboarding","What we read",""]]],
+    ["found","What we found","before anyone writes in",[["found_knowledge","Stale knowledge",""],["found_inbox","The mailbox",""],["found_loops","Open loops",""]]],
+    ["rules","Rules","who may do what",[["rulebook","Rulebook","RB"],["services","Services",""]]],
+    ["live","Live","agents working now",[["flow","Agent map","live"],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["tickets","Tickets",st.open_tickets],["board","Board",""],["agents","Activity",st.agent_actions]]],
+    ["proof","Proof","that it holds up",[["situations","14 situations",S.arbio?"14":""],["e2e","Scored runs","14"],["graph","Context graph",""]]],
+  ];
+  const stepOf=k=>STEPS.find(([,,,vs])=>vs.some(([vk])=>vk===k))||STEPS[3];
+  const cur=stepOf(view);
+  document.getElementById("steps").innerHTML=STEPS.map(([k,label,hint,vs],i)=>{
+    const on=cur[0]===k;
+    return `<button onclick="go('${vs[0][0]}')" class="step ${on?"on":""}">
+      <span class="step-n">${i+1}</span><span class="step-l">${label}</span></button>`;
+  }).join("");
+  document.getElementById("substeps").innerHTML=cur[3].length<2?`<span class="mono text-muted">${esc(cur[2])}</span>`
+    :cur[3].map(([k,l,n])=>`<button onclick="go('${k}')" class="sub ${view===k?"on":""}">${esc(l)}${n?`<span class="sub-n">${n}</span>`:""}</button>`).join("");
+
+  const K=[["Guest cases",st.cases,""],["Solved by AI",st.resolved_without_human,st.auto_rate!=null?st.auto_rate+"% of resolved":"none yet"],
+    ["Open tickets",st.open_tickets,""],["Overdue",st.overdue,"",st.overdue?"text-red-600":""],["SLA met",st.sla_met!=null?st.sla_met+"%":"–","of closed"],["AI actions",st.agent_actions,"tool calls"]];
+  document.getElementById("kpis").innerHTML=K.map(([l,v,sub,c])=>`<div class="kpi2"><span class="k-l">${l}</span><span class="k-v ${c||""}">${v}</span>${sub?`<span class="k-s">${sub}</span>`:""}</div>`).join("");
   const el=document.getElementById("view");
-  el.innerHTML=view==="onboarding"?onboardingView():view==="services"?servicesView():view==="rulebook"?rulebookView():view==="graph"?graphView():view==="e2e"?e2eView():view==="flow"?flowView():view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
+  el.innerHTML=view==="found_knowledge"?staleView():view==="found_inbox"?inboxView():view==="found_loops"?loopsView():view==="onboarding"?onboardingView():view==="services"?servicesView():view==="rulebook"?rulebookView():view==="graph"?graphView():view==="e2e"?e2eView():view==="flow"?flowView():view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
   if(view==="tickets"){ const i=document.getElementById("q"); i.value=q; }
   const stage=document.getElementById("stage"); const showMap=view==="flow"||(view==="situations"&&curSit);
   stage.style.display=showMap?"":"none"; if(window.FlowViz) FlowViz.mount(stage); if(window.FlowViz) FlowViz.focusTeam(team);
@@ -334,6 +372,80 @@ function board(tk){
       <div class="flex items-center mt-2 text-[11px]"><span class="text-muted">${esc(t.assignee||"")}</span><span class="ml-auto" data-sla="${t.id}">${sla(t)}</span></div>
       ${s!=="done"?`<button onclick="event.stopPropagation();patch('${t.id}',{status:'${s==="open"?"in_progress":"done"}'})" class="mt-2 w-full text-xs py-1.5 rounded-md ${s==="open"?"bg-ink text-white":"bg-ink text-white"}">${s==="open"?"Start work":"Mark done"}</button>`:""}
     </div>`).join("")}</div></div>`}).join("")}</div>`;
+}
+
+let FOUND={};
+async function loadFound(key, url){
+  if(FOUND[key]) return FOUND[key];
+  FOUND[key]=await (await fetch(url)).json(); render(); return FOUND[key];
+}
+
+/* Source on the left, what we derived in the middle, who it hits on the right.
+   The claim is provenance, so the source has to be on screen next to the claim. */
+function pane(title, body, tone){
+  return `<div class="rounded-card border ${tone||"border-ink/10"} bg-paper p-4 min-w-0">
+    <div class="pill mb-3">${esc(title)}</div>${body}</div>`;
+}
+
+function staleView(){
+  const d=FOUND.stale; if(!d){ loadFound("stale","/api/knowledge/audit"); return `<div class="text-sm text-muted">Reconciling what you have written against what you have done…</div>`; }
+  if(!d.findings.length) return `<div class="text-sm text-quiet">Nothing in the knowledge base is contradicted by a later job. That is the good outcome.</div>`;
+  return `<div class="text-sm text-quiet mb-5 max-w-[78ch]">Not staleness by age. A specific job, or a specific piece of post, that contradicts a specific sentence an article is about to say to a named guest.</div>
+  ${d.findings.map(f=>`<div class="grid lg:grid-cols-3 gap-3 mb-4">
+    ${pane("What it says", `<div class="text-[12px] text-muted mb-1">${esc(f.article.title)} · revision ${f.article.revision} · written ${esc(f.article.written||"")}</div>
+      <div class="quote"><span class="strike">${esc(f.quote||f.article_says.join(", "))}</span></div>`, "border-ink/10")}
+    ${pane(f.kind==="mail_invalidates_article"?"What the post says":"What was actually done",
+      f.kind==="mail_invalidates_article"
+        ? `<div class="text-[12px] text-muted mb-1">${esc(f.mail.subject)}</div>
+           <div class="text-sm">${esc(f.mail.from||"")} · ${esc(f.mail.received)} ${f.mail.read?"":`<span class="st gap ml-1">unread</span>`}</div>
+           <div class="mt-2 text-lg font-semibold">${f.reality_is.map(esc).join(", ")}</div>
+           <div class="text-[12px] text-quiet mt-1">valid from ${esc(f.mail.effective||"")}</div>`
+        : `<div class="text-[12px] text-muted mb-1">job ${f.job.id} · ${esc(f.job.on)}</div>
+           <div class="text-sm font-medium">${esc(f.job.name)}</div>
+           <div class="quote mt-2">${esc(f.job.notes)}</div>`, "border-lime")}
+    ${pane("Who is about to be told", `<div class="text-3xl font-semibold leading-none">${f.exposed.count_upcoming}</div>
+      <div class="text-[12px] text-quiet mb-2">arriving guests</div>
+      ${f.exposed.upcoming.map(g=>`<div class="flex gap-2 text-[13px] py-1 border-b border-ink/5 last:border-0"><span class="font-mono text-muted">${esc(g.arrival)}</span><span class="truncate">${esc(g.guest)}</span></div>`).join("")}`,
+      f.exposed.count_upcoming?"border-ink/10":"border-ink/10")}
+  </div>`).join("")}`;
+}
+
+function inboxView(){
+  const d=FOUND.inbox; if(!d){ loadFound("inbox","/api/inbox"); return `<div class="text-sm text-muted">Reading the operations mailbox…</div>`; }
+  const K=[["Messages",d.messages],["Unread",d.unread],["Need action",d.needing_action],["Guests affected",d.guests_affected],["In the flat right now",d.guests_in_the_flat_right_now]];
+  return `<div class="text-sm text-quiet mb-4 max-w-[78ch]">Guest chat is the channel everyone watches, and it is the late one. A door code changes on Monday, a neighbour reports a party: none of that arrives in chat.</div>
+  <div class="flex gap-6 mb-5">${K.map(([l,v])=>`<div class="kpi2"><span class="k-l">${l}</span><span class="k-v">${v}</span></div>`).join("")}</div>
+  ${d.items.map(i=>`<div class="rounded-card border ${i.kind==="invoice"?"border-ink/10":"border-lime"} bg-paper p-4 mb-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="st ${i.kind==="complaint_about_us"?"gap":i.kind==="invoice"?"stale":"contested"}">${esc(i.kind.replace(/_/g," "))}</span>
+      ${i.unread?`<span class="mono text-muted">unread</span>`:""}
+      <span class="text-sm font-medium truncate">${esc(i.subject)}</span>
+      <span class="ml-auto font-mono text-[11px] text-muted">${esc(i.received)}</span>
+    </div>
+    <div class="text-[12.5px] text-quiet mt-1">${esc(i.sender)} · ${esc(i.sender_kind.replace(/_/g," "))} → owned by <b>${esc(i.owner.replace(/_/g," "))}</b></div>
+    <div class="text-[13px] mt-1">${esc(i.means)}</div>
+    ${Object.keys(i.facts||{}).length?`<div class="quote mt-2">${Object.entries(i.facts).map(([k,v])=>`${esc(k.replace(/_/g," "))}: <b>${esc(String(v))}</b>`).join(" · ")}</div>`:""}
+    ${i.guests.length?`<div class="mt-2 text-[12.5px]"><b>${i.guests.length}</b> guests in ${i.units.length} flat(s):
+      ${i.guests.slice(0,4).map(g=>`<span class="inline-block mr-2">${esc(g.guest)} <span class="text-muted font-mono">${esc(g.arrival)}</span>${g.in_flat_now?` <span class="st gap">here now</span>`:""}</span>`).join("")}</div>`:""}
+  </div>`).join("")}`;
+}
+
+function loopsView(){
+  const d=FOUND.loops; if(!d){ loadFound("loops","/api/lettable"); return `<div class="text-sm text-muted">Looking for what was started and never finished…</div>`; }
+  const loops=d.open_loops||[];
+  return `<div class="text-sm text-quiet mb-4 max-w-[78ch]">Things their own notes say were never closed. Nobody owns these, and nothing is counting the days.</div>
+  ${loops.length?loops.map(l=>`<div class="rounded-card border border-ink/10 bg-paper p-4 mb-3">
+    <div class="flex items-center gap-2"><span class="font-mono text-[11px] text-muted">${esc(l.since||"")}</span>
+      <span class="text-sm font-medium">${esc(l.what||"")}</span>
+      <span class="ml-auto st gap">nobody owns it</span></div>
+    <div class="quote mt-2">${esc(l.note)}</div></div>`).join("")
+    :`<div class="text-sm text-quiet">No unfinished work found in the notes.</div>`}
+  ${(d.open||[]).length?`<div class="pill mt-5 mb-2">Deferred, with a clock</div>
+    ${d.open.map(p=>`<div class="rounded-card border ${p.overdue?"border-[#c0504a]":"border-ink/10"} bg-paper p-4 mb-2">
+      <div class="flex items-center gap-2"><span class="st ${p.overdue?"gap":"contested"}">category ${esc(p.category)}</span>
+        <span class="text-sm">${esc(p.what)}</span>
+        <span class="ml-auto font-mono text-[11px] text-muted">expires ${esc(p.expires)}</span></div>
+      <div class="text-[12.5px] text-quiet mt-1">next guest is told: ${esc(p.disclosure)}</div></div>`).join("")}`:""}`;
 }
 
 let ONB=null;

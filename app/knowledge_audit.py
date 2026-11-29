@@ -117,7 +117,7 @@ def check(today: date | None = None) -> list[dict]:
                     "thing": thing,
                     "article": {"id": a.get("resourceId"), "title": rev.get("title"),
                                 "revision": rev.get("revision"), "written": written.isoformat()},
-                    "article_says": sorted(gone),
+                    "article_says": sorted(re.sub(r"\*\*|__", "", g).strip() for g in gone),
                     "reality_is": sorted(now - said),
                     "job": {"id": job.get("jobId"), "on": done.isoformat(), "name": job.get("name"),
                             "notes": (job.get("notes") or "")[:240]},
@@ -145,7 +145,7 @@ def check(today: date | None = None) -> list[dict]:
                             "revision": rev.get("revision"), "written": written.isoformat() if written else None},
                 "article_says": sorted(old_codes),
                 "reality_is": sorted(new_codes),
-                "mail": {"from": m.get("from") or m.get("sender"), "subject": m.get("subject"),
+                "mail": {"from": _who(m), "subject": m.get("subject"),
                          "received": str(m.get("receivedAt"))[:16], "read": bool(m.get("isRead")),
                          "effective": from_when.isoformat() if from_when else None},
                 "units": units,
@@ -157,6 +157,14 @@ def check(today: date | None = None) -> list[dict]:
         f["exposed"] = _exposed(res, f["units"], today, f.get("mail", {}).get("effective"))
     findings.sort(key=lambda f: -len(f["exposed"]["upcoming"]))
     return findings
+
+
+def _who(mail: dict) -> str:
+    """A sender is a record, not a string: show the name a person would recognise."""
+    f = mail.get("from") or mail.get("sender") or ""
+    if isinstance(f, dict):
+        return f.get("name") or f.get("email") or "unknown sender"
+    return str(f)
 
 
 def _from_when(body: str) -> date | None:
@@ -172,9 +180,10 @@ def _from_when(body: str) -> date | None:
 
 
 def _sentence(text: str, needle: str) -> str:
+    """The sentence a guest would actually read, without the markdown it is stored with."""
     for part in re.split(r"(?<=[.!?])\s+|\n", text):
         if needle.lower() in part.lower():
-            return part.strip()[:220]
+            return re.sub(r"\*\*|__", "", part).strip()[:220]
     return ""
 
 
@@ -188,7 +197,9 @@ def _exposed(res: list[dict], units: list[str], today: date, effective: str | No
         arr = _day(r.get("arrivalDate") or r.get("checkInDate"))
         if not arr:
             continue
-        row = {"arrival": arr.isoformat(), "guest": r.get("guestName") or "guest",
+        g = r.get("guest") or {}
+        row = {"arrival": arr.isoformat(),
+               "guest": (g.get("fullName") if isinstance(g, dict) else None) or r.get("guestName") or "guest",
                "reservation": r.get("resourceId") or r.get("id")}
         (upcoming if arr >= (since or today) else past).append(row)
     upcoming.sort(key=lambda x: x["arrival"])
