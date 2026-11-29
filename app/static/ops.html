@@ -279,8 +279,8 @@ function render(){
   const st=S.stats, tk=Object.values(S.tickets);
   document.getElementById("clock").textContent=(S.arbio?"Arbio time · ":"")+new Date(S.now).toLocaleString([], {weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
   document.getElementById("ai").innerHTML=S.llm?'<span class="text-ink">● AI agents online</span>':'<span class="text-muted">● Rule fallback (no AI key)</span>';
-  const views=[["flow","AI flow","live"],["situations","Situations",S.arbio?"14":""],["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions],["e2e","E2E results","14"],["graph","Context graph",""],["rulebook","Rulebook","RB"],["services","Services",""]];
-  const NI={services:"ph-hand-coins",rulebook:"ph-scales",graph:"ph-graph",e2e:"ph-check-square-offset",flow:"ph-graph",situations:"ph-film-script",tickets:"ph-ticket",board:"ph-kanban",conversations:"ph-chats-circle",agents:"ph-robot"};
+  const views=[["flow","AI flow","live"],["situations","Situations",S.arbio?"14":""],["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions],["e2e","E2E results","14"],["graph","Context graph",""],["rulebook","Rulebook","RB"],["services","Services",""],["onboarding","Onboarding",""]];
+  const NI={onboarding:"ph-plugs-connected",services:"ph-hand-coins",rulebook:"ph-scales",graph:"ph-graph",e2e:"ph-check-square-offset",flow:"ph-graph",situations:"ph-film-script",tickets:"ph-ticket",board:"ph-kanban",conversations:"ph-chats-circle",agents:"ph-robot"};
   document.getElementById("nav").innerHTML=views.map(([k,l,n])=>`<button onclick="go('${k}')" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl ${view===k?"nav-on":"hover:bg-mist"}"><i class="ph ${NI[k]} text-[17px]"></i>${l}<span class="ml-auto text-xs ${view===k?"text-line":"text-muted"}">${n||""}</span></button>`).join("");
   document.getElementById("teams").innerHTML=`<button onclick="team='';render()" class="w-full flex px-3 py-1.5 rounded-md ${!team?"bg-mist font-medium":"hover:bg-mist"}">All teams<span class="ml-auto text-xs text-muted">${st.open_tickets}</span></button>`+
     Object.entries(S.teams).map(([k,t])=>`<button onclick="team='${k}';render()" class="w-full flex items-center gap-2 px-3 py-1.5 rounded-md ${team===k?"bg-mist font-medium":"hover:bg-mist"}"><span class="w-2 h-2 rounded-full ${(C[t.color]||C.slate)[2]}"></span>${esc(t.label)}<span class="ml-auto text-xs text-muted">${st.by_team[k]||""}</span></button>`).join("");
@@ -290,7 +290,7 @@ function render(){
   document.getElementById("kpis").innerHTML=K.map(([l,v,s,c],i)=>`<div class="kpi ${i===1?"accent":c?"warn":""}"><div class="k-ic"><i class="ph ${KI[i]}"></i></div><div class="min-w-0"><div class="text-[11px] text-muted">${l}</div><div class="text-xl font-semibold tabular-nums leading-tight ${c||""}">${v}</div><div class="text-[10.5px] text-muted truncate">${s||"&nbsp;"}</div></div></div>`).join("");
   document.getElementById("title").textContent=views.find(x=>x[0]===view)[1]+(team?" · "+S.teams[team].label:"");
   const el=document.getElementById("view");
-  el.innerHTML=view==="services"?servicesView():view==="rulebook"?rulebookView():view==="graph"?graphView():view==="e2e"?e2eView():view==="flow"?flowView():view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
+  el.innerHTML=view==="onboarding"?onboardingView():view==="services"?servicesView():view==="rulebook"?rulebookView():view==="graph"?graphView():view==="e2e"?e2eView():view==="flow"?flowView():view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
   if(view==="tickets"){ const i=document.getElementById("q"); i.value=q; }
   const stage=document.getElementById("stage"); const showMap=view==="flow"||(view==="situations"&&curSit);
   stage.style.display=showMap?"":"none"; if(window.FlowViz) FlowViz.mount(stage); if(window.FlowViz) FlowViz.focusTeam(team);
@@ -336,6 +336,58 @@ function board(tk){
     </div>`).join("")}</div></div>`}).join("")}</div>`;
 }
 
+let ONB=null;
+async function loadONB(){ ONB=await (await fetch("/api/onboarding")).json(); render(); }
+async function onbAct(src, what){ await fetch(`/api/onboarding/${what}/${src}`,{method:"POST"}); ONB=null; await loadONB(); }
+const SEV={high:"gap",medium:"contested",low:"stale"};
+function onboardingView(){
+  if(!ONB){ loadONB(); return `<div class="text-sm text-muted">Reading the operator's systems…</div>`; }
+  const st=ONB.status, fl=ONB.first_look;
+  const kpi=[["Systems connected",`${st.connected}/${st.total}`,"ph-plugs-connected",""],
+    ["Records read",st.records.toLocaleString(),"ph-database",""],
+    ["Things found already",fl.found,"ph-warning-diamond",fl.found?"warn":""],
+    ["Guests about to be told something false",
+      (fl.findings.find(f=>f.headline.includes("contradicted"))||{}).detail?.match(/^\d+/)?.[0]||0,
+      "ph-user-focus","accent"]];
+  return `<div class="text-sm text-muted mb-4 max-w-[80ch]">An operator already runs a PMS, a cleaning app, a mailbox and a knowledge base somebody wrote years ago. We read them where they are. Then, before a single guest message is handled, we say what we can already see.</div>
+  <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">${kpi.map(([l,v,i,k])=>`<div class="kpi ${k==="accent"?"accent":k==="warn"&&v?"warn":""}"><div class="k-ic"><i class="ph ${i}"></i></div><div class="min-w-0"><div class="text-[11px] text-muted leading-tight">${l}</div><div class="text-xl font-semibold">${v}</div></div></div>`).join("")}</div>
+
+  ${fl.findings.length?`<div class="rounded-card border border-ink/10 bg-paper p-4 mb-5">
+    <div class="flex items-center gap-2 mb-3"><span class="pill">First look</span>
+      <span class="text-[12px] text-quiet">what their own data says, no setup needed</span></div>
+    ${fl.findings.map(f=>`<div class="py-3 border-b border-ink/10 last:border-0">
+      <div class="flex items-start gap-2">
+        <span class="st ${SEV[f.severity]||"stale"}">${esc(f.severity)}</span>
+        <div class="min-w-0">
+          <div class="text-sm font-medium">${esc(f.headline)}</div>
+          <div class="text-[12.5px] text-quiet mt-0.5">${esc(f.detail)}</div>
+          ${(f.evidence||[]).map(ev=>`<div class="quote mt-2">${esc(JSON.stringify(ev).replace(/[{}"]/g,"").replace(/,/g," · "))}</div>`).join("")}
+          <div class="text-[11px] text-muted mt-1">source: ${esc(f.where)}</div>
+        </div></div></div>`).join("")}
+  </div>`:""}
+
+  <div class="flex items-center gap-2 mb-3">
+    <button onclick="onbAct('all','connect')" class="text-xs px-3 py-1.5 rounded-md bg-ink text-white">Connect everything</button>
+    <span class="text-[12px] text-quiet">${st.ready?"Everything we need is connected.":"Missing: "+st.blocked_by.map(b=>esc(b.label)).join(", ")}</span>
+  </div>
+  <div class="grid md:grid-cols-2 gap-3">
+    ${st.sources.map(s=>`<div class="rounded-card border ${s.state==="connected"?"border-lime":"border-ink/10"} bg-paper p-4">
+      <div class="flex items-center gap-2">
+        <span class="st ${s.state==="connected"?"settled":s.state==="failed"?"gap":"stale"}">${esc(s.state.replace("_"," "))}</span>
+        <span class="text-sm font-medium">${esc(s.label)}</span>
+        ${s.optional?`<span class="text-[10px] px-1.5 rounded bg-mist text-quiet">optional</span>`:""}
+        <button onclick="onbAct('${s.key}','${s.state==="connected"?"disconnect":"connect"}')"
+          class="ml-auto text-xs px-2.5 py-1 rounded-md ${s.state==="connected"?"bg-paper border border-line":"bg-ink text-white"}">
+          ${s.state==="connected"?"Disconnect":"Connect"}</button>
+      </div>
+      <div class="text-[12px] text-quiet mt-1.5">gives us: ${s.gives.map(esc).join(", ")}</div>
+      ${s.state==="connected"
+        ? `<div class="font-mono text-[11px] text-muted mt-1.5">${Object.entries(s.detail).map(([k,v])=>`${esc(k)} ${v}`).join(" · ")}</div>`
+        : `<div class="text-[12px] text-ink mt-1.5">without it: ${s.needed_for.map(esc).join("; ")}</div>`}
+      ${s.error?`<div class="text-[11.5px] text-quiet mt-1">${esc(s.error)}</div>`:""}
+    </div>`).join("")}
+  </div>`;
+}
 let SVC=null;
 async function loadSVC(){ SVC=await (await fetch("/api/services")).json(); render(); }
 async function svcAct(id, what){

@@ -177,6 +177,35 @@ class ModelSwitch(BaseModel):
     smart: str | None = None  # Dispatcher model
 
 
+# ---------------------------------------------------------------- onboarding onto an operator's systems
+from . import connect, knowledge_audit  # noqa: E402
+
+
+@app.get("/api/onboarding")
+def onboarding():
+    """Which of the operator's systems we are reading, and what we can already tell them."""
+    return {"status": connect.status(), "first_look": connect.first_look(engine)}
+
+
+@app.post("/api/onboarding/connect/{source}")
+def onboarding_connect(source: str):
+    out = connect.connect(source) if source != "all" else connect.connect_all()
+    engine.version += 1
+    return out
+
+
+@app.post("/api/onboarding/disconnect/{source}")
+def onboarding_disconnect(source: str):
+    engine.version += 1
+    return connect.disconnect(source)
+
+
+@app.get("/api/knowledge/audit")
+def knowledge_drift():
+    """Articles the operator's own records have already contradicted, and who is about to be told."""
+    return knowledge_audit.summary(engine.now().date())
+
+
 # ---------------------------------------------------------------- services the agents can buy
 from . import services  # noqa: E402
 
@@ -552,6 +581,16 @@ def public_e2e():
 @app.get("/public/api/graph/{rid}")
 def public_graph(rid: str):
     return context_graph(rid)
+
+
+@app.get("/public/api/onboarding")
+def public_onboarding():
+    return onboarding()
+
+
+@app.get("/public/api/knowledge/audit")
+def public_knowledge_audit():
+    return knowledge_drift()
 
 
 @app.get("/public/api/services")

@@ -49,3 +49,6 @@ web/.next/
 web/.vercel/
 web/next-env.d.ts
 web/.env.local
+
+# onboarding runtime state
+data/onboarding.json
