@@ -11,7 +11,7 @@ Length limits for the video and the pitch: [`COMPETITION.md`](COMPETITION.md#sub
 
 ---
 
-## DEMO-0001: submission video (2 min) — superseded by DEMO-0003
+## DEMO-0001: submission video (2 min) — superseded by DEMO-0007
 - **Status:** runnable, but predates the rulebook, the autonomy cards, onboarding and the watch (all 14 situations take over live; verified 2026-11-28)
 - **Preconditions:** server running with `.env` (Gemini, Tavily, Gradium, Vonage keys); browser at `/` (guest left, ops right); press **Reset demo** first.
 - **Steps and expected output:**
@@ -31,7 +31,103 @@ Length limits for the video and the pitch: [`COMPETITION.md`](COMPETITION.md#sub
 - **Last successful run (CET, by):** 2026-11-28 ~16:00, Claude (14/14 take-overs, live map verified)
 
 ---
-## DEMO-0003: submission video (2 min, everything)
+## DEMO-0007: submission video, re-cut for the judges' question (1:45)
+
+- **Status:** draft — written 2026-11-29 12:20 CET after the judges asked how the dynamic
+  ticketing works, from a product rather than a technical angle. Supersedes DEMO-0003 for the
+  submission cut.
+- **Why it differs from DEMO-0003:** DEMO-0003 answered "what did you find in their data", which is
+  the strongest asset but not the question that was asked. This one answers "what happens when a
+  new issue arrives, and where does a human come in". The door-code finding stays in the deck as a
+  spoken answer, not in the cut.
+- **Length:** 1:45 hard cap. Narration is 7 beats, roughly 200 words.
+- **Everything below is behaviour the running system actually has.** Verified 2026-11-29:
+  - `ticket_worker._question()` asks a technician, verbatim: *"When can you be at the apartment?
+    Please say a time, and any extra cost like a weekend surcharge."*
+  - `ticket_worker.extract()` returns `accepted / time / day / extra_cost_eur / needs_approval`.
+  - `ticket_worker.answered()` sets `tk.due` from the spoken time, logs the technician's words
+    verbatim, and on any extra cost calls `autonomy.check("property_management","approve_spend")`.
+  - On an unapproved cost the guest is told *"we're confirming the details right now"* and is
+    never given the time — that line is in the code, not in the script.
+  - `history.for_unit()` is this flat; `history.building_prior()` is the same fault across flats in
+    the building ("several flats with one fault is one fault").
+  - Replacement-flat search order is Arbio's own written process: same building and same type,
+    same building and equal or better, nearby and the same category, anywhere in the city.
+  - Declined by the technician → `_reroute()`. No answer → retry in `RETRY_MIN` = 15 minutes.
+
+### The idea
+
+**ONE → MANY → ONE → STOP.** The frame itself is the argument: the screen subdivides as the system
+starts working in parallel, and collapses when the work resolves. Someone watching with the sound
+off should still see that several things happened at once and ended in one place. Then money stops
+everything.
+
+The whole film accelerates for ninety seconds so that the silence at 1:14 has something to land
+against. Governance is normally the dull slide; here it is the only still moment in the cut.
+
+### Shot list
+
+| # | Time | Frame | On screen | Voice-over |
+|---|------|-------|-----------|------------|
+| 1 | 0:00–0:07 | ONE | `scene-pressure.mp4` as built: tickets stacking, messages unanswered, the line sagging. Freeze, name lands | "Guest problems arrive faster than people can answer them. This is FixFlow — it runs the ticket, not just the chat." |
+| 2 | 0:07–0:20 | ONE | Calm. A message arrives, one thing is tried, it works, the thread closes itself. Deliberately unremarkable — the baseline the rest departs from | "A new issue doesn't become a ticket straight away. It tries to solve it first — but on a leash. It can tell the difference between helping a guest and making them repeat themselves." |
+| 3 | 0:20–0:38 | TWO (60/40) | A hairline draws down. Left: the ticket assembling line by line. Right: four cards landing — *what broke in this flat before · what the guest already tried · what the building emailed this morning · whose problem it is*. Each card writes a line into the ticket across the seam | "When a ticket does open, it opens knowing things. What broke in this exact flat before. Every step the guest already tried, so nobody asks twice. What building management emailed this morning. And whether it's even ours to fix." |
+| 4 | 0:38–0:58 | **FOUR** | Two more hairlines snap on to a 2×2 on a music beat. **TL "CALLING THE TECHNICIAN"**: his words typing in — *half eight, plus a hundred and twenty, weekend rate*. **TR "FINDING SOMEWHERE WARM"**: flats ticking off in order, one goes green — *Studio 14, two floors up, free tonight*. **BL "THE GUEST"**: a short reassurance, a heater already moving. **BR "THE TICKET"**: lines appearing, fed by the other three | "Then it does several things at once. It calls the technician — when can you be there, what will it cost. It goes looking for somewhere warm tonight: same building first, then equal or better, then nearby. And it keeps the guest warm while it works." |
+| 5 | 0:58–1:14 | FOUR → ONE | The three source panes slide inward and dissolve into the ticket, which expands to full frame; each pane's content condenses into one ticket line as it arrives. End on a person opening the ticket to find it already complete | "Every answer lands in the same ticket, and it writes itself down. By the time a person opens it, there's nothing left to ask." |
+| 6 | 1:14–1:30 | ONE, STILL | The €120 turns amber and **all motion halts**. Music cuts dead. 1.5 s of silence before the voice returns. Then two quiet labels: guest sees *"confirming the details"*, property management sees *approve €120* | "Until it reaches money. A hundred and twenty euros is somebody's decision — so it stops. The guest is told we're confirming, never handed a time nobody approved." |
+| 7 | 1:30–1:38 | ONE | The closing line, full screen, nothing else | "Autonomous until money, urgency, or a call it shouldn't make alone." |
+| 8 | 1:38–1:45 | ONE | QR, large and centred, "Try it yourself", with the honesty card | *(silence)* |
+
+### Direction notes
+
+- **Beat 4 is the signature shot.** The four panes must run at **different paces and never pulse
+  together**. Synchronised panes read as a grid of videos; staggered, overlapping panes read as
+  parallel work. That difference is the entire shot.
+- **Beat 6 must be a hard cut to silence, not a fade.** It has to read as the system *choosing* to
+  stop, not failing. If this softens, the film loses its ending.
+- Hairlines are the theme line colour and **draw on**, they do not cut in. Each pane carries a tiny
+  mono label top-left, eyebrow style.
+- No letterboxing and no floating cards on empty space: when the frame is split, every region works.
+
+### Sound
+
+Energy climbs from beat 1. A drop on the quadrant snap at 0:38 — the moment the film is selling.
+Keep building under the collapse. **Hard cut to silence at 1:14.** Music returns only under beat 7,
+one warm chord, ringing out beneath the QR. Made in code, ducked under the voice throughout.
+
+### 9:16
+
+A 2×2 does not read vertically. Run beat 4 as a vertical stack of four full-width bands in the same
+order, with the ticket band taller than the others. Everything else follows the 16:9 structure.
+
+### Reuse (this is a re-cut, not a re-shoot)
+
+17 takes, 5 built scenes, `theme.css`, `fonts.html`, `timing.json`, 50 cached `vo/` files, `stems/`
+and both EDLs already exist in `~/Dhruv/videos/fixflow-arbio`. Re-record nothing that exists.
+`scene-pressure.mp4` is beat 1 as is; `ops-dispatch.mp4` and `ops-rulebook.mp4` supply beat 3's
+plates; `guest.mp4` supplies the guest-side inserts. **Only beats 4, 5 and 6 need new scene work.**
+
+### Rules
+
+- Hard cap 1:45; `ffprobe` both finals and report exact durations. Beats 4–6 are protected; if
+  something must go, cut from 1–3.
+- Check `~/.config/elevenlabs/api_key` has quota **before** spending any; draft with `say` until then.
+- Beats 4–6 are **simulated**: no real technician, no flat actually held, no real surcharge. The
+  honesty card stays.
+
+### Known-broken edges, reset, fallback
+
+As DEMO-0003: warm the model before recording; never film the canned sample (check for **Call me /
+Show them**, not **Read replies**); `curl -X POST localhost:8077/api/reset` and confirm the clock
+reads `2026-11-28T10:00:00`.
+
+### Last successful run (CET, by)
+
+never — written 2026-11-29 12:20, not yet cut.
+
+---
+
+## DEMO-0003: submission video (2 min, everything) — superseded by DEMO-0007
 
 - **Status:** draft — numbers verified live 2026-11-29 08:10 CET, not yet filmed
 - **Supersedes nothing.** DEMO-0001 predates the rulebook, the autonomy cards, onboarding and the
