@@ -58,6 +58,26 @@ def relocation_candidates(engine, rid: str, limit: int = 3) -> list[dict]:
     return [{k: v for k, v in c.items() if k != "_rank"} for c in sorted(out, key=lambda c: c["_rank"])[:limit]]
 
 
+# Relief that applies to any problem at all, including one nobody wrote a playbook for. Without this,
+# an unfamiliar case fell through OPTIONS.get(type, []) and the guest was offered nothing while they
+# waited.
+GENERIC: list[tuple[str, str]] = [
+    ("always", "Say plainly what is happening, who is dealing with it, and when you will next update them"),
+    ("vulnerable", "Someone here is vulnerable (a child, an infant, illness, mobility): raise the urgency "
+                   "and offer to move them rather than make them wait it out"),
+    ("no_fix_today", "If nobody can fix it today, say so honestly and offer what makes the wait bearable "
+                     "for this particular problem"),
+    ("unusable", "If the flat is not reasonably usable tonight, offer a move to another Arbio flat; if "
+                 "none is free, a nearby hotel or free cancellation of the unused nights (Guest "
+                 "Experience approves, so say it is being arranged, never promise it)"),
+]
+
+# A flat nobody should be expected to sleep in tonight, whatever we called the problem.
+UNUSABLE_WORDS = ("cockroach", "bed bug", "bedbug", "infest", "mould", "mold", "sewage", "flood",
+                  "no water", "no heating", "no electricity", "cannot get in", "locked out",
+                  "smoke", "gas", "faeces", "feces", "vomit", "rats", "mice", "maggots")
+
+
 def plan(engine, case) -> dict:
     """Interim relief for this case now: which options apply at this severity, and whether a move is possible."""
     v = engine.verdicts.get(case.id) or {}
@@ -67,10 +87,21 @@ def plan(engine, case) -> dict:
     vulnerable = bool(sig.get("vulnerable")) or any(w in (r.get("notes") or "") for w in ("child", "infant"))
     tickets = [engine.tickets[t] for t in case.tickets if engine.tickets[t].status != "done"]
     fix_today = any(t.due.date() == engine.now().date() and t.team == "technician" and t.status == "in_progress" for t in tickets)
-    unusable = case.priority in ("urgent", "emergency") or case.type in ("pests",)
+    # Unusable is a judgement about the night ahead, not a list of case types: an unfamiliar problem
+    # can make a flat just as unliveable as a known one.
+    said = " ".join(m.get("text", "") for m in engine.messages.get(case.reservation_id, [])
+                    if m.get("from") == "guest")[-1200:].lower()
+    unusable = (case.priority in ("urgent", "emergency")
+                or case.type in ("pests", "mould", "leak", "access", "double_booking")
+                or bool(sig.get("safety"))
+                or any(w in said for w in UNUSABLE_WORDS))
     applies = {"always": True, "vulnerable": vulnerable, "no_fix_today": case.status == "escalated" and not fix_today,
                "unusable": unusable}
-    opts = [text for level, text in OPTIONS.get(case.type, []) if applies.get(level)]
+    # the specific options for this kind of problem, then the ones that hold for anything
+    known = OPTIONS.get(case.type, [])
+    opts = [text for level, text in known if applies.get(level)]
+    opts += [text for level, text in GENERIC
+             if applies.get(level) and not any(text[:28].lower() in o.lower() for o in opts)]
     wants_move = any("relocation" in o.lower() or "move" in o.lower() for o in opts)
     cands = relocation_candidates(engine, case.reservation_id) if wants_move else []
     return {"severity": v.get("priority") or case.priority, "vulnerable": vulnerable, "nights_left": nights_left,
