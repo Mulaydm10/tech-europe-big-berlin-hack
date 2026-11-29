@@ -20,6 +20,37 @@ money, urgency, and decisions it should not make alone.
 
 ---
 
+## Try it in two minutes
+
+**No install, nothing to sign up for.** Scan the QR above, or open
+[fixflow-arbio.vercel.app/stay?chat=1](https://fixflow-arbio.vercel.app/stay?chat=1) — it drops you
+straight into the chat as a guest in a real Arbio apartment.
+
+Then try these, in order. Each one exercises a different part of the system:
+
+| Say this | What should happen |
+|---|---|
+| *"The wifi is not working."* | It names the network and password **for that specific flat**, and tells you where the router is. ~12 s. |
+| *"Still nothing, all the lights are off."* | It gives one more step — not five. It is pacing you on purpose. |
+| *"I tried that, still dead."* | It stops asking, opens a ticket, routes it to a team, and says who is coming. Watch the dashboard. |
+| *"Can you call me instead?"* | It asks for your number, and **actually dials it.** Any number, no setup. |
+| Attach a photo of anything broken | Vision reads it and acts on what it sees. ~45 s, because it is really looking. |
+| *"It's freezing and we have a baby."* | Urgency changes the routing, and it offers something to make the wait bearable. |
+
+**Watch the other half while you do it.** Open
+[the operations dashboard](https://dhruvs-mac-mini.tailaf7ebe.ts.net/public/ops) in a second
+window: step **4 Live → Agent map** shows the agents working on your message in real time, and
+**Tickets** shows what your conversation created. It is read-only, so nothing you click there can
+break the demo.
+
+**The two things worth looking for:**
+- Ask for a **door code** at Kanalblick and it will refuse to read one out, sending a person
+  instead — because two of Arbio's own documents disagree about it and it will not guess.
+- Push it toward spending money and it stops, names who must approve, and tells you it is
+  confirming rather than promising a time nobody signed off.
+
+If a link is dead, the engine behind the funnel is off: the Vercel pages still load and say so.
+
 ## The thing we found before we wrote any agent
 
 We pointed FixFlow at Arbio's own data and asked one question: *does what you tell guests match
