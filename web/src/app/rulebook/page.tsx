@@ -4,7 +4,15 @@ import { Suspense } from "react";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
-import { FIXFLOW_API, getRulebook, type Rule, type TeamCard } from "@/lib/fixflow";
+import {
+  FIXFLOW_API,
+  getRulebook,
+  getServices,
+  type Order,
+  type Rule,
+  type ServiceDef,
+  type TeamCard,
+} from "@/lib/fixflow";
 
 const STATUS: Record<string, { label: string; cell: string; bar: string }> = {
   settled: { label: "Settled", cell: "bg-lime/40 text-ink", bar: "bg-ink" },
@@ -73,9 +81,67 @@ function RuleCard({ rule }: { rule: Rule }) {
   );
 }
 
+const STATE_TONE: Record<string, string> = {
+  confirmed: "bg-lime/60 text-ink",
+  awaiting_approval: "bg-[#fdf3d7] text-ink",
+  declined: "bg-mist text-quiet",
+  failed: "bg-[#fbe3e3] text-ink",
+  requested: "bg-mist text-quiet",
+};
+
+function ServiceCard({ s }: { s: ServiceDef }) {
+  return (
+    <article className="rounded-card border border-ink/10 bg-white p-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-xl leading-tight">{s.label}</h3>
+        <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-quiet">
+          ~&euro;{s.typical_eur}
+        </span>
+      </div>
+      <p className="mt-2 text-base leading-6 text-quiet">{s.describe}</p>
+      <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
+        Needs {s.capability.replace(/_/g, " ")}
+        {s.reversible ? "" : " · not reversible"}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {s.teams_that_may.length ? (
+          s.teams_that_may.map((t) => (
+            <span key={t} className="rounded-md bg-lime/50 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.08em]">
+              {t}
+            </span>
+          ))
+        ) : (
+          <span className="rounded-md bg-mist px-2 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-quiet">
+            nobody may, on the current cards
+          </span>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function OrderRow({ o }: { o: Order }) {
+  const ref = (o.detail?.reference as string) || null;
+  return (
+    <li className="flex flex-wrap items-center gap-3 border-b border-ink/10 py-3 last:border-0">
+      <span className="font-mono text-[11px] text-muted">{o.id}</span>
+      <span className="text-base">{o.label}</span>
+      <span className={`rounded-md px-2 py-1 font-mono text-[10px] uppercase tracking-[0.08em] ${STATE_TONE[o.state]}`}>
+        {o.state.replace(/_/g, " ")}
+      </span>
+      <span className="font-mono text-[11px] text-quiet">&euro;{o.cost_eur.toFixed(0)}</span>
+      {o.approver && o.state === "awaiting_approval" ? (
+        <span className="text-base text-quiet">waiting for {o.approver}</span>
+      ) : null}
+      {ref ? <span className="font-mono text-[11px] text-quiet">{ref}</span> : null}
+      <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.08em] text-muted">simulated</span>
+    </li>
+  );
+}
+
 async function Ledger() {
   await connection();
-  const book = await getRulebook();
+  const [book, services] = await Promise.all([getRulebook(), getServices()]);
 
   if (!book) {
     return (
@@ -175,7 +241,47 @@ async function Ledger() {
               </article>
             ))}
           </div>
+          {book.limits_note ? (
+            <p className="mt-6 max-w-3xl text-base leading-6 text-muted">{book.limits_note}</p>
+          ) : null}
         </section>
+
+        {services ? (
+          <section className="mx-auto mt-20 max-w-6xl px-4 lg:px-6">
+            <h2 className="text-3xl leading-none sm:text-4xl">What the desk can actually do</h2>
+            <p className="mt-4 max-w-2xl text-lg leading-7 text-quiet">
+              Routing a ticket tells a person what to do. These the agents can do themselves. The same card
+              decides: inside its freedom an agent books it outright, over its limit the job waits for the
+              team named on the card. Every booking here is simulated.
+            </p>
+            <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {services.catalogue.map((svc) => (
+                <ServiceCard key={svc.key} s={svc} />
+              ))}
+            </div>
+            {services.orders.length ? (
+              <div className="mt-8 rounded-card bg-mist p-6">
+                <div className="flex flex-wrap items-baseline gap-3">
+                  <h3 className="text-2xl leading-tight">What has been arranged</h3>
+                  {services.pending.length ? (
+                    <span className="rounded-md bg-[#fdf3d7] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.08em]">
+                      {services.pending.length} waiting for a person
+                    </span>
+                  ) : (
+                    <span className="rounded-md bg-lime px-2 py-1 font-mono text-[10px] uppercase tracking-[0.08em]">
+                      nothing waiting
+                    </span>
+                  )}
+                </div>
+                <ul className="mt-3">
+                  {services.orders.slice(-10).reverse().map((o) => (
+                    <OrderRow key={o.id} o={o} />
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
 
         <section className="mx-auto mt-20 max-w-6xl px-4 lg:px-6">
           <h2 className="text-3xl leading-none sm:text-4xl">Where the documents disagree</h2>

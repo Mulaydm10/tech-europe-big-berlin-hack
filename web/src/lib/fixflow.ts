@@ -42,7 +42,46 @@ export type Rulebook = {
     counts: Record<string, number>;
     rules: Rule[];
   };
+  limits_note?: string;
 };
+
+export type ServiceDef = {
+  key: string;
+  label: string;
+  describe: string;
+  capability: string;
+  typical_eur: number;
+  reversible: boolean;
+  teams_that_may: string[];
+  simulated: boolean;
+};
+
+export type Order = {
+  id: string;
+  service: string;
+  label: string;
+  team: string;
+  cost_eur: number;
+  state: "requested" | "awaiting_approval" | "confirmed" | "declined" | "failed";
+  approver: string | null;
+  simulated: boolean;
+  detail: Record<string, unknown>;
+  history: string[];
+};
+
+export type Services = { catalogue: ServiceDef[]; orders: Order[]; pending: Order[] };
+
+export async function getServices(): Promise<Services | null> {
+  for (const path of ["/public/api/services", "/api/services"]) {
+    try {
+      const r = await fetch(`${FIXFLOW_API}${path}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+      if (r.ok) return (await r.json()) as Services;
+    } catch {
+      // try the next path
+    }
+  }
+  return null;
+}
 
 export async function getRulebook(): Promise<Rulebook | null> {
   // /public/rulebook is the read-only mirror: it is the only path exposed beyond the tailnet, so a

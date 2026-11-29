@@ -279,8 +279,8 @@ function render(){
   const st=S.stats, tk=Object.values(S.tickets);
   document.getElementById("clock").textContent=(S.arbio?"Arbio time · ":"")+new Date(S.now).toLocaleString([], {weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
   document.getElementById("ai").innerHTML=S.llm?'<span class="text-ink">● AI agents online</span>':'<span class="text-muted">● Rule fallback (no AI key)</span>';
-  const views=[["flow","AI flow","live"],["situations","Situations",S.arbio?"14":""],["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions],["e2e","E2E results","14"],["graph","Context graph",""],["rulebook","Rulebook","RB"]];
-  const NI={rulebook:"ph-scales",graph:"ph-graph",e2e:"ph-check-square-offset",flow:"ph-graph",situations:"ph-film-script",tickets:"ph-ticket",board:"ph-kanban",conversations:"ph-chats-circle",agents:"ph-robot"};
+  const views=[["flow","AI flow","live"],["situations","Situations",S.arbio?"14":""],["tickets","Tickets",st.open_tickets],["board","Board",""],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["agents","AI activity",st.agent_actions],["e2e","E2E results","14"],["graph","Context graph",""],["rulebook","Rulebook","RB"],["services","Services",""]];
+  const NI={services:"ph-hand-coins",rulebook:"ph-scales",graph:"ph-graph",e2e:"ph-check-square-offset",flow:"ph-graph",situations:"ph-film-script",tickets:"ph-ticket",board:"ph-kanban",conversations:"ph-chats-circle",agents:"ph-robot"};
   document.getElementById("nav").innerHTML=views.map(([k,l,n])=>`<button onclick="go('${k}')" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl ${view===k?"nav-on":"hover:bg-mist"}"><i class="ph ${NI[k]} text-[17px]"></i>${l}<span class="ml-auto text-xs ${view===k?"text-line":"text-muted"}">${n||""}</span></button>`).join("");
   document.getElementById("teams").innerHTML=`<button onclick="team='';render()" class="w-full flex px-3 py-1.5 rounded-md ${!team?"bg-mist font-medium":"hover:bg-mist"}">All teams<span class="ml-auto text-xs text-muted">${st.open_tickets}</span></button>`+
     Object.entries(S.teams).map(([k,t])=>`<button onclick="team='${k}';render()" class="w-full flex items-center gap-2 px-3 py-1.5 rounded-md ${team===k?"bg-mist font-medium":"hover:bg-mist"}"><span class="w-2 h-2 rounded-full ${(C[t.color]||C.slate)[2]}"></span>${esc(t.label)}<span class="ml-auto text-xs text-muted">${st.by_team[k]||""}</span></button>`).join("");
@@ -290,7 +290,7 @@ function render(){
   document.getElementById("kpis").innerHTML=K.map(([l,v,s,c],i)=>`<div class="kpi ${i===1?"accent":c?"warn":""}"><div class="k-ic"><i class="ph ${KI[i]}"></i></div><div class="min-w-0"><div class="text-[11px] text-muted">${l}</div><div class="text-xl font-semibold tabular-nums leading-tight ${c||""}">${v}</div><div class="text-[10.5px] text-muted truncate">${s||"&nbsp;"}</div></div></div>`).join("");
   document.getElementById("title").textContent=views.find(x=>x[0]===view)[1]+(team?" · "+S.teams[team].label:"");
   const el=document.getElementById("view");
-  el.innerHTML=view==="rulebook"?rulebookView():view==="graph"?graphView():view==="e2e"?e2eView():view==="flow"?flowView():view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
+  el.innerHTML=view==="services"?servicesView():view==="rulebook"?rulebookView():view==="graph"?graphView():view==="e2e"?e2eView():view==="flow"?flowView():view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
   if(view==="tickets"){ const i=document.getElementById("q"); i.value=q; }
   const stage=document.getElementById("stage"); const showMap=view==="flow"||(view==="situations"&&curSit);
   stage.style.display=showMap?"":"none"; if(window.FlowViz) FlowViz.mount(stage); if(window.FlowViz) FlowViz.focusTeam(team);
@@ -336,6 +336,60 @@ function board(tk){
     </div>`).join("")}</div></div>`}).join("")}</div>`;
 }
 
+let SVC=null;
+async function loadSVC(){ SVC=await (await fetch("/api/services")).json(); render(); }
+async function svcAct(id, what){
+  await fetch(`/api/services/${id}/${what}`,{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({by:"ops"})});
+  SVC=null; V=null; await loadSVC();
+}
+function servicesView(){
+  if(!SVC){ loadSVC(); return `<div class="text-sm text-muted">Loading services…</div>`; }
+  const pend=SVC.pending, orders=[...SVC.orders].reverse();
+  const kpi=[["Services the agents can call",SVC.catalogue.length,"ph-wrench",""],
+    ["Arranged so far",SVC.orders.filter(o=>o.state==="confirmed").length,"ph-check-circle",""],
+    ["Waiting for a person",pend.length,"ph-hand-palm",pend.length?"warn":""],
+    ["Spent (simulated)","€"+SVC.orders.filter(o=>o.state==="confirmed").reduce((a,o)=>a+o.cost_eur,0).toFixed(0),"ph-currency-eur","accent"]];
+  return `<div class="text-sm text-muted mb-4 max-w-[80ch]">Routing a ticket tells a person what to do; these the agents do themselves. The team's card decides: inside its freedom an agent books outright, over its limit the job waits here. Every booking is <b>simulated</b>.</div>
+  <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">${kpi.map(([l,v,i,k])=>`<div class="kpi ${k==="accent"?"accent":k==="warn"&&v?"warn":""}"><div class="k-ic"><i class="ph ${i}"></i></div><div class="min-w-0"><div class="text-[11px] text-muted leading-tight">${l}</div><div class="text-xl font-semibold">${v}</div></div></div>`).join("")}</div>
+  ${pend.length?`<div class="rounded-card border border-amber-300 bg-amber-50/60 p-4 mb-5">
+    <div class="pill mb-3">Needs a human</div>
+    ${pend.map(o=>`<div class="flex flex-wrap items-center gap-3 py-2 border-b border-ink/10 last:border-0">
+      <span class="font-mono text-[11px] text-muted">${o.id}</span>
+      <span class="text-sm font-medium">${esc(o.label)}</span>
+      <span class="font-mono text-[11px]">€${o.cost_eur.toFixed(0)}</span>
+      <span class="text-[12px] text-quiet">${esc(o.team)} asked · ${esc(o.approver||"")} decides</span>
+      <span class="ml-auto flex gap-2">
+        <button onclick="svcAct('${o.id}','approve')" class="text-xs px-3 py-1.5 rounded-md bg-ink text-white">Approve</button>
+        <button onclick="svcAct('${o.id}','decline')" class="text-xs px-3 py-1.5 rounded-md bg-paper border border-line">Decline</button>
+      </span></div>`).join("")}
+  </div>`:""}
+  <div class="grid lg:grid-cols-2 gap-4">
+    <div class="rounded-card bg-paper border border-ink/10 p-4">
+      <div class="pill mb-3">Catalogue</div>
+      ${SVC.catalogue.map(s=>`<div class="py-2.5 border-b border-ink/10 last:border-0">
+        <div class="flex items-baseline gap-2"><span class="text-sm font-medium">${esc(s.label)}</span>
+          <span class="font-mono text-[11px] text-muted">~€${s.typical_eur}</span>
+          ${s.reversible?"":`<span class="text-[10px] px-1.5 rounded bg-mist text-quiet">not reversible</span>`}</div>
+        <div class="text-[12px] text-quiet mt-0.5">${esc(s.describe)}</div>
+        <div class="text-[11px] text-muted mt-1">may be called by: ${s.teams_that_may.map(esc).join(", ")||"nobody on the current cards"}</div>
+      </div>`).join("")}
+    </div>
+    <div class="rounded-card bg-paper border border-ink/10 p-4">
+      <div class="pill mb-3">Orders</div>
+      ${orders.length?orders.map(o=>`<div class="py-2.5 border-b border-ink/10 last:border-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-mono text-[11px] text-muted">${o.id}</span>
+          <span class="text-sm">${esc(o.label)}</span>
+          <span class="st ${o.state==="confirmed"?"settled":o.state==="awaiting_approval"?"contested":o.state==="failed"?"gap":"stale"}">${esc(o.state.replace(/_/g," "))}</span>
+          <span class="font-mono text-[11px] text-quiet">€${o.cost_eur.toFixed(0)}</span>
+          ${o.detail&&o.detail.reference?`<span class="font-mono text-[11px] text-muted">${esc(o.detail.reference)}</span>`:""}
+        </div>
+        ${(o.history||[]).slice(-2).map(h=>`<div class="text-[11.5px] text-quiet mt-0.5">${esc(h)}</div>`).join("")}
+      </div>`).join(""):`<div class="text-sm text-muted">Nothing arranged yet.</div>`}
+    </div>
+  </div>`;
+}
 let RB=null, rbTab="teams", rbFilter="all";
 async function loadRB(){ RB=await (await fetch("/api/rulebook")).json(); render(); }
 async function rbPatch(team, body){ await fetch(`/api/rulebook/teams/${team}`,{method:"PATCH",headers:{"Content-Type":"application/json"},
