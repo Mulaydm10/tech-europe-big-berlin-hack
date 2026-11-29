@@ -57,17 +57,32 @@ def draft(engine, hours: int = 14) -> dict:
     arriving = [r for r in engine.reservations.values()
                 if r.get("check_in") and now <= r["check_in"] <= until]
     book = ledger.view()
-    risky = [r for r in book["rules"] if r["status"] in ("contested", "gap")
-             and r.get("scope") != "internal" and not r.get("amendments")]
+    # one contradiction, one signature: rules posing the same question are grouped, so the decider
+    # is not asked the same thing four times in a row
+    risky: list[dict] = []
+    by_question: dict[str, dict] = {}
+    for r in book["rules"]:
+        if r["status"] not in ("contested", "gap") or r.get("scope") == "internal" or r.get("amendments"):
+            continue
+        key = ledger.question_key(r)
+        first = by_question.get(key)
+        if first is None:
+            by_question[key] = r
+            risky.append(r)
+        else:
+            first.setdefault("also", []).append(r["id"])
     return {
         "watch": {"from": now.isoformat(timespec="minutes"), "to": until.isoformat(timespec="minutes")},
         "arrivals": len(arriving),
         "unsettled_rules_in_play": len(risky),
+        # the honest pair: five questions standing in for twenty-one written lines
+        "rules_behind_them": len(risky) + sum(len(r.get("also", [])) for r in risky),
         "proposed": [{
             "rule_id": r["id"],
             "question": r.get("note") or r["if"],
             "decider": r.get("decider") or "Property Management",
             "quote": r["source"]["quote"][:200],
+            "also_settles": r.get("also", []),
             "suggest": "Grant the agent authority to take the reversible option and tell the guest, "
                        "or withhold it and be called.",
         } for r in risky[:6]],

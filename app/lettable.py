@@ -140,48 +140,131 @@ def state(engine) -> dict:
 
 
 # ---------------------------------------------------------------- the booking we should not take
+# The threshold is written in German, as an ordinal, inside a Hausordnung. Numbers in words.
+_ORDINALS = {"ersten": 1, "erste": 1, "first": 1, "one": 1, "1": 1,
+             "zweiten": 2, "zweite": 2, "second": 2, "two": 2, "2": 2,
+             "dritten": 3, "dritte": 3, "third": 3, "three": 3, "3": 3,
+             "vierten": 4, "fourth": 4, "four": 4, "4": 4}
+_THRESHOLD = re.compile(
+    r"\b(" + "|".join(sorted(_ORDINALS, key=len, reverse=True)) + r")\w*\b"
+    r"[^.]{0,60}?\b(beschwerde\w*|complaints?)\b[^.]{0,80}?"
+    r"\b(abmahnung|warning|verwarnung|kündigung|termination)\b",
+    re.I)
+
+
+def _written_threshold(unit_id: str) -> list[dict]:
+    """What the operator's own house rules say about how many complaints are survivable.
+
+    Scoped the way Arbio scopes articles: a Hausordnung attached to the property speaks for every
+    flat beneath it. Returns one row per written source, so a disagreement stays visible.
+    """
+    from . import knowledge_audit
+    found = []
+    for art in knowledge_audit._load("knowledge.json"):
+        rev = art.get("latestRevision") or {}
+        body = str(rev.get("bodyMarkdown") or rev.get("body") or "")
+        if unit_id not in knowledge_audit._units_for(art):
+            continue
+        for m in _THRESHOLD.finditer(body):
+            found.append({"article": rev.get("title") or art.get("resourceId"),
+                          "after": _ORDINALS[m.group(1).lower()],
+                          "then": m.group(3),
+                          "quote": " ".join(m.group(0).split())[:220]})
+    return found
+
+
+def _clip(text: str, n: int) -> str:
+    """Quoted evidence stops at a word, not mid-syllable; a cut is marked as a cut."""
+    flat = " ".join((text or "").split())
+    if len(flat) <= n:
+        return flat
+    return flat[:flat.rfind(" ", 0, n)].rstrip(",.;:") + " \u2026"
+
+
+def _complaints_on_record(engine, unit_id: str, within_days: int = 365) -> list[dict]:
+    """Complaints against our guests in this flat, from the two places they actually land:
+    the operations mailbox (where a Hausverwaltung writes) and the job history."""
+    from . import history, inbox
+    today = engine.now().date()
+    out: list[dict] = []
+    for item in inbox.read(today):
+        if item.kind != "complaint_about_us" or unit_id not in item.units:
+            continue
+        # the detail that changes the decision is usually in the body, not the subject line
+        body = next((str(m.get("body") or "") for m in json.loads((D / "emails.json").read_text())
+                     if str(m.get("subject") or "") == item.subject), "")
+        out.append({"on": (item.received or "")[:10], "what": item.subject,
+                    "from": item.sender, "source": "operations mailbox",
+                    "police": bool(re.search(r"polizei|police", item.subject + " " + body, re.I)),
+                    "said": _clip(body, 240)})
+    for j in history.for_unit(unit_id, "noise", limit=8):
+        if j["when"] and (today - j["when"]).days <= within_days:
+            out.append({"on": j["when"].isoformat(), "what": j["name"],
+                        "from": j.get("department") or "", "source": "job history", "police": False})
+    out.sort(key=lambda x: x["on"], reverse=True)
+    return out
+
+
 def screen_booking(engine, unit_id: str, nights: int, guests: int, arrival: date | None = None) -> dict:
-    """Should we take this booking at all? The check belongs before the stay, not after it."""
-    from . import history, ledger
-    noise = history.for_unit(unit_id, "noise", limit=8)
-    recent = [j for j in noise if j["when"] and (date.today() - j["when"]).days <= 365]
+    """Should we take this booking at all? The check belongs before the stay, not in the apology after.
+
+    Nothing here is guessed. A flag names its evidence, and when the written sources disagree about
+    the threshold the gate refuses to pick a number and hands the decision to a person.
+    """
     unit = engine.units.get(unit_id, {})
-    rules_text = " ".join(str(v) for v in unit.values() if isinstance(v, str))
-    allowed = _complaints_allowed(rules_text)
+    complaints = _complaints_on_record(engine, unit_id)
+    thresholds = _written_threshold(unit_id)
+    limits = sorted({t["after"] for t in thresholds})
 
     flags = []
-    if len(recent) >= 2:
-        flags.append({"flag": "noise history", "detail": f"{len(recent)} noise jobs here in the last year",
-                      "evidence": [j["name"] for j in recent[:3]]})
+    if complaints:
+        police = [c for c in complaints if c["police"]]
+        flags.append({"flag": "complaint on record",
+                      "detail": f"{len(complaints)} complaint(s) about this flat in the last year"
+                                + (", one with the police called" if police else ""),
+                      "evidence": [f"{c['on']} · {c['what']}" for c in complaints[:3]]})
     if guests >= 6:
-        flags.append({"flag": "party shape", "detail": f"{guests} guests for {nights} night(s)"})
-    if nights <= 2 and guests >= 4:
-        flags.append({"flag": "party shape", "detail": "short stay, large group"})
+        flags.append({"flag": "party shape", "detail": f"{guests} guests for {nights} night(s)",
+                      "evidence": []})
+    elif nights <= 2 and guests >= 4:
+        flags.append({"flag": "party shape", "detail": f"short stay, {guests} guests over {nights} night(s)",
+                      "evidence": []})
+
+    headroom = None
+    if limits and complaints:
+        nearest = min(limits)
+        headroom = {"allowed": nearest, "on_record": len(complaints),
+                    "left": max(nearest - len(complaints), 0),
+                    "then": thresholds[0]["then"]}
 
     contested = None
-    if allowed and len(allowed) > 1:
+    if len(limits) > 1:
         contested = {"question": "how many complaints before the owner is warned",
-                     "sources_disagree": sorted(allowed),
+                     "sources_disagree": [{"article": t["article"], "after": t["after"]} for t in thresholds],
                      "so": "we do not guess; the decision goes to a person"}
 
+    log("lettable", "booking_screened", unit=unit_id, guests=guests, nights=nights,
+        flags=len(flags), complaints=len(complaints))
     return {
         "unit": unit.get("name") or unit_id,
+        "unit_id": unit_id,
         "take_it": not flags,
         "flags": flags,
+        "complaints": complaints,
+        "written_threshold": thresholds,
+        "headroom": headroom,
         "contested": contested,
-        "ask": ("This flat has a noise history and this booking looks like the ones that caused it. "
-                "Take it, take it with a written house-rules note, or decline?") if flags else None,
+        "ask": ("This flat has a complaint on record and this booking looks like the one that caused it. "
+                "Take it, take it with the house rules in writing, or decline?") if flags else None,
+        "options": [
+            {"key": "take", "label": "Take it", "costs": "nothing now"},
+            {"key": "take_with_note", "label": "Take it, house rules in writing",
+             "costs": "one message before arrival", "reversible": True},
+            {"key": "decline", "label": "Decline", "costs": f"{nights} night(s) of revenue",
+             "reversible": False},
+        ] if flags else [],
         "decider": "Guest Experience",
     }
-
-
-def _complaints_allowed(text: str) -> set[str]:
-    """Written sources often disagree about the threshold; collect every number anybody wrote down."""
-    found = set()
-    for m in re.finditer(r"\b(one|two|three|1|2|3)\b[^.]{0,40}\b(complaint|beschwerde|abmahnung|warning)",
-                         text, re.I):
-        found.add(m.group(1).lower())
-    return found
 
 
 # ---------------------------------------------------------------- the cleaner's running order

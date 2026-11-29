@@ -284,6 +284,40 @@
   .flash{animation:flash 1.6s ease}@keyframes flash{0%{background:#d1fae5}100%{background:transparent}}
   ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px}
   .nav-on{background:#0f172a;color:#fff}
+
+  /* ----- the watch: authority, speech, the day ---------------------------- */
+  /* a read-back item: the four things that had to come back, each one visibly got or lost */
+  .chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
+        font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.04em;
+        background:#f3f3f3;color:#939393;border:1px solid rgba(18,18,18,.06)}
+  .chip i{font-size:12px}
+  .chip.got{background:linear-gradient(180deg,#eefbcf,#ddf299);color:#121212;border-color:rgba(143,191,47,.4)}
+  .chip.lost{background:#fdf3f2;color:#8d3a34;border-color:rgba(192,80,74,.3);text-decoration:line-through;
+             text-decoration-color:rgba(192,80,74,.55)}
+
+  /* the PACE ladder: four rungs, the one we are standing on is lit */
+  .rung{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:14px;
+         border:1px solid transparent;transition:all .35s var(--ease)}
+  .rung + .rung{margin-top:2px}
+  .rung-n{flex:none;width:26px;height:26px;border-radius:9px;display:grid;place-items:center;
+          background:#f3f3f3;color:#939393;font-family:"IBM Plex Mono",monospace;font-size:12px}
+  .rung.on{border-color:rgba(143,191,47,.35);background:linear-gradient(180deg,#fff,#fbfdf4);
+           box-shadow:inset 0 1px 0 #fff, 0 10px 24px -20px rgba(18,18,18,.4)}
+  .rung.on .rung-n{background:#ddf299;color:#121212}
+
+  /* the running order: a numbered list where an arrival makes a row heavier */
+  .ord{display:flex;gap:14px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--rule)}
+  .ord:last-of-type{border-bottom:0}
+  .ord-n{flex:none;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;
+         background:#f3f3f3;color:#939393;font-family:"IBM Plex Mono",monospace;font-size:13px;
+         transition:all .35s var(--ease)}
+  .ord.hot .ord-n{background:linear-gradient(180deg,#232323,#121212);color:#fff;
+                  box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 8px 18px -12px rgba(18,18,18,.7)}
+  .ord-t{flex:none;font-family:"IBM Plex Mono",monospace;font-size:15px;letter-spacing:-.01em;
+         font-variant-numeric:tabular-nums}
+  .ord.hot .ord-t{color:#121212}
+  .ord:not(.hot) .ord-t{color:#939393}
+
 </style>
 </head>
 <body class="bg-paper text-ink h-screen flex flex-col overflow-hidden">
@@ -462,8 +496,8 @@ function render(){
   const STEPS=[
     ["connect","Connect","their systems",[["onboarding","What we read",""]]],
     ["found","What we found","before anyone writes in",[["found_knowledge","Stale knowledge",""],["found_inbox","The mailbox",""],["found_loops","Open loops",""]]],
-    ["rules","Rules","who may do what",[["rulebook","Rulebook","RB"],["services","Services",""]]],
-    ["live","Live","agents working now",[["flow","Agent map","live"],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["tickets","Tickets",st.open_tickets],["board","Board",""],["agents","Activity",st.agent_actions]]],
+    ["rules","Rules","who may do what",[["rulebook","Rulebook","RB"],["services","Services",""],["night","Night orders",""]]],
+    ["live","Live","agents working now",[["flow","Agent map","live"],["conversations","Conversations",Object.values(S.cases).filter(c=>c.status!=="resolved").length],["tickets","Tickets",st.open_tickets],["board","Board",""],["dispatch","Dispatch",""],["today","Today",""],["agents","Activity",st.agent_actions]]],
     ["proof","Proof","that it holds up",[["situations","14 situations",S.arbio?"14":""],["e2e","Scored runs","14"],["graph","Context graph",""]]],
   ];
   const stepOf=k=>STEPS.find(([,,,vs])=>vs.some(([vk])=>vk===k))||STEPS[3];
@@ -480,7 +514,7 @@ function render(){
     ["Open tickets",st.open_tickets,""],["Overdue",st.overdue,"",st.overdue?"text-red-600":""],["SLA met",st.sla_met!=null?st.sla_met+"%":"–","of closed"],["AI actions",st.agent_actions,"tool calls"]];
   document.getElementById("kpis").innerHTML=K.map(([l,v,sub,c])=>`<div class="kpi2"><span class="k-l">${l}</span><span class="k-v ${c||""}">${v}</span>${sub?`<span class="k-s">${sub}</span>`:""}</div>`).join("");
   const el=document.getElementById("view");
-  el.innerHTML=view==="found_knowledge"?staleView():view==="found_inbox"?inboxView():view==="found_loops"?loopsView():view==="onboarding"?onboardingView():view==="services"?servicesView():view==="rulebook"?rulebookView():view==="graph"?graphView():view==="e2e"?e2eView():view==="flow"?flowView():view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
+  el.innerHTML=view==="found_knowledge"?staleView():view==="found_inbox"?inboxView():view==="found_loops"?loopsView():view==="night"?nightView():view==="dispatch"?dispatchView():view==="today"?todayView():view==="onboarding"?onboardingView():view==="services"?servicesView():view==="rulebook"?rulebookView():view==="graph"?graphView():view==="e2e"?e2eView():view==="flow"?flowView():view==="situations"?situations():view==="tickets"?ticketTable(tk):view==="board"?board(tk):view==="conversations"?conversations():agents();
   if(view==="tickets"){ const i=document.getElementById("q"); i.value=q; }
   const stage=document.getElementById("stage"); const showMap=view==="flow"||(view==="situations"&&curSit);
   stage.style.display=showMap?"":"none"; if(window.FlowViz) FlowViz.mount(stage); if(window.FlowViz) FlowViz.focusTeam(team);
@@ -925,6 +959,230 @@ function rulesChart(c){
   ${step(6,tks.length>0,"Tickets created and kept current"+(tks.length?` · ${tks.length}`:""),tks.length?tks.map(t=>`${t.id} ${esc(S.teams[t.team]?.label||t.team)} → ${esc(t.assignee||"")} (${t.priority}, ${t.status.replace("_"," ")})`).join(" · "):"Scope: this stay / apartment / building. Duplicate reports are linked. Deadline is pulled before the next arrival. Outside events update tickets.")}
   ${step(7,watcher,"Watcher loop","Overdue → priority up + re-route to whoever is on duty · shift ends → hand over · emergencies → guest update every 30 min · decision waiting 60 min → Property Management lead · conflict scan (double bookings).")}
   <div class="fc-step ${c&&c.status==="resolved"?"on":""}"><span class="n">8</span><div class="pl-3"><div class="text-sm font-semibold">Done only when the fix is confirmed AND the guest is told</div><div class="text-xs text-muted mt-1">Arbio rule. A refund alone never closes a case. Guest hears only what they need, no promises nobody confirmed.</div></div></div>
+  </div>`;
+}
+
+/* ---------------- 3 · Night orders — delegated authority with an expiry ------------- */
+let WATCH=null, noDraft=null;
+async function loadWATCH(){ WATCH=await (await fetch("/api/watch")).json(); render(); }
+async function signOrder(ruleId, grant){
+  await fetch("/api/watch/night-orders",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({rule_id:ruleId,grant,by:"ops",hours:14})});
+  WATCH=null; noDraft=null; V=null; await loadWATCH();
+}
+function nightView(){
+  if(!WATCH){ loadWATCH(); return `<div class="text-sm text-muted">Reading tonight's watch…</div>`; }
+  const d=WATCH.draft, live=WATCH.signed.live_orders||[], all=WATCH.signed.night_orders||[];
+  const kpi=[["Arrivals this watch",d.arrivals,"ph-moon-stars",""],
+    ["Questions wanting a signature",d.unsettled_rules_in_play,"ph-scales",d.unsettled_rules_in_play?"warn":""],
+    ["Signed and live now",live.length,"ph-signature",live.length?"accent":""],
+    ["Expire by",d.watch.to.slice(11),"ph-hourglass",""]];
+  return `<div class="lede mb-4">Who may decide what, while the deciders are asleep.</div>
+  <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">${kpi.map(([l,v,i,k])=>`<div class="kpi ${k==="accent"?"accent":k==="warn"&&v?"warn":""}"><div class="k-ic"><i class="ph ${i}"></i></div><div class="min-w-0"><div class="text-[11px] text-muted leading-tight">${l}</div><div class="text-xl font-semibold">${v}</div></div></div>`).join("")}</div>
+
+  ${live.length?`<div class="bezel mb-5"><div class="core p-5">
+    <div class="eyebrow lime mb-3">On the watch</div>
+    ${live.map(o=>`<div class="py-3 rowline">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-mono text-[11px] text-muted">${esc(o.id)}</span>
+        <span class="text-sm font-medium">${esc(o.question||o.rule_id)}</span>
+        <span class="st settled">signed</span>
+        <span class="ml-auto font-mono text-[11px] text-muted">${esc(o.signed_by)} · until ${esc(o.valid_to.slice(11,16))}</span></div>
+      <div class="evidence kept mt-2">${esc(o.grant)}</div>
+      ${o.used.length?`<div class="text-[11.5px] text-quiet mt-1">used on ${o.used.map(esc).join(", ")}</div>`
+        :`<div class="text-[11.5px] text-muted mt-1">not needed yet</div>`}</div>`).join("")}
+  </div></div>`:""}
+
+  <div class="bezel"><div class="core p-5">
+    <div class="eyebrow mb-1">Wants a signature</div>
+    <div class="text-[12.5px] text-quiet mb-4">${d.rules_behind_them} written lines, ${d.unsettled_rules_in_play} actual questions. Only the ones tonight's arrivals put at risk.</div>
+    ${d.proposed.length?d.proposed.map(p=>{const open=noDraft===p.rule_id;
+      return `<div class="py-4 rowline">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-mono text-[11px] text-muted">${esc(p.rule_id)}</span>
+        <span class="text-sm font-medium">${esc(p.question)}</span>
+        <span class="ml-auto text-[11.5px] text-quiet">${esc(p.decider)} would normally decide</span></div>
+      ${p.also_settles.length?`<div class="text-[11.5px] text-muted mt-1">one signature also settles ${p.also_settles.length} identical rule${p.also_settles.length>1?"s":""}: ${p.also_settles.map(esc).join(", ")}</div>`:""}
+      <div class="evidence mt-2">${esc(p.quote)}</div>
+      ${open?`<div class="mt-3">
+          <textarea id="no-${p.rule_id}" rows="2" placeholder="${esc(p.suggest)}"
+            class="w-full border border-line rounded-lg px-3 py-2 text-sm"></textarea>
+          <div class="flex gap-2 mt-2">
+            <button onclick="signOrder('${p.rule_id}',document.getElementById('no-${p.rule_id}').value||'Take the reversible option and tell the guest.')" class="key key-dark mono" style="height:34px;padding:0 18px">Sign for this watch</button>
+            <button onclick="noDraft=null;render()" class="key mono" style="height:34px;padding:0 18px">Cancel</button>
+          </div></div>`
+        :`<div class="flex gap-2 mt-3">
+            <button onclick="noDraft='${p.rule_id}';render()" class="key mono" style="height:34px;padding:0 18px"><i class="ph ph-signature"></i>Grant authority</button>
+            <span class="text-[11.5px] text-muted self-center">or withhold it, and be called</span>
+          </div>`}</div>`}).join("")
+      :`<div class="text-sm text-quiet">Nothing tonight's arrivals put at risk.</div>`}
+  </div></div>
+  ${all.length>live.length?`<div class="text-[11.5px] text-muted mt-3">${all.length-live.length} order(s) have expired. Authority ends; the rule never changed.</div>`:""}`;
+}
+
+/* ---------------- 4 · Dispatch — read-back, the PACE ladder, the sterile window ----- */
+let dTicket=null, dFn="reach_the_guest", dElapsed=0;
+async function sendDispatch(tid){
+  const r=await (await fetch("/api/watch/dispatch",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({ticket_id:tid})})).json();
+  WATCH=null; V=null; await loadWATCH();
+}
+async function hearBack(did, said){
+  await fetch(`/api/watch/dispatch/${did}/read-back`,{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({said})});
+  WATCH=null; V=null; await loadWATCH();
+}
+async function releaseHeld(){ await fetch("/api/watch/sterile/release",{method:"POST"}); WATCH=null; await loadWATCH(); }
+const RBST={confirmed:["settled","accepted"],partial:["contested","half heard"],failed:["gap","said yes, heard nothing"],transmitted:["stale","not accepted yet"]};
+function dispatchView(){
+  if(!WATCH){ loadWATCH(); return `<div class="text-sm text-muted">Loading the dispatch log…</div>`; }
+  const ds=WATCH.dispatches, open=WATCH.dispatchable, held=WATCH.held, L=WATCH.ladders[dFn];
+  const unconfirmed=ds.filter(d=>d.state!=="confirmed").length;
+  const kpi=[["Jobs out by voice",ds.length,"ph-megaphone",""],
+    ["Not accepted yet",unconfirmed,"ph-warning-diamond",unconfirmed?"warn":""],
+    ["Messages held at the door",held.length,"ph-pause-circle",held.length?"accent":""],
+    ["Quiet window",`${WATCH.sterile_window.from}–${WATCH.sterile_window.to}`,"ph-door",""]];
+  return `<div class="lede mb-4">A job is not accepted because somebody said yes.</div>
+  <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">${kpi.map(([l,v,i,k])=>`<div class="kpi ${k==="accent"?"accent":k==="warn"&&v?"warn":""}"><div class="k-ic"><i class="ph ${i}"></i></div><div class="min-w-0"><div class="text-[11px] text-muted leading-tight">${l}</div><div class="text-xl font-semibold">${v}</div></div></div>`).join("")}</div>
+
+  <div class="grid lg:grid-cols-2 gap-4 items-start">
+    <div class="bezel"><div class="core p-5">
+      <div class="eyebrow mb-1">Read-back</div>
+      <div class="text-[12.5px] text-quiet mb-4">Four items go out. Four items must come back.</div>
+      ${ds.length?ds.slice().reverse().map(d=>`<div class="py-3 rowline">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-mono text-[11px] text-muted">${esc(d.id)}</span>
+          <span class="text-sm font-medium">${esc(d.person)}</span>
+          <span class="st ${RBST[d.state][0]}">${RBST[d.state][1]}</span>
+          <span class="ml-auto font-mono text-[11px] text-muted">${esc(d.ticket_id)}</span></div>
+        <div class="flex flex-wrap gap-1.5 mt-2">${Object.entries(d.items).map(([k,v])=>
+          `<span class="chip ${d.heard[k]!==undefined?"got":d.missing.includes(k)?"lost":""}">
+             <i class="ph ${d.heard[k]!==undefined?"ph-check":"ph-minus"}"></i>${esc(k)} ${esc(String(v))}</span>`).join("")}</div>
+        ${d.state!=="confirmed"?`<div class="flex flex-wrap gap-2 mt-3">
+          <button onclick="hearBack('${d.id}','ja alles klar')" class="key mono" style="height:32px;padding:0 14px">They say “ja, alles klar”</button>
+          <button onclick="hearBack('${d.id}',${JSON.stringify(Object.values(d.items).join(', ')).replace(/"/g,'&quot;')})" class="key key-lime mono" style="height:32px;padding:0 14px">They read it back</button>
+        </div>`:""}</div>`).join("")
+        :`<div class="text-sm text-quiet mb-3">Nothing has gone out by voice yet.</div>`}
+      ${open.length?`<div class="mt-4 pt-4" style="border-top:1px solid var(--rule)">
+        <div class="t-micro mb-2">Send one now</div>
+        ${open.slice(0,4).map(t=>`<div class="flex items-center gap-2 py-1.5">
+          <span class="text-[13px] min-w-0 truncate">${esc(t.title)}</span>
+          <span class="font-mono text-[11px] text-muted">${esc(t.unit)}</span>
+          <button onclick="sendDispatch('${t.id}')" class="key mono ml-auto" style="height:30px;padding:0 14px">Transmit</button>
+        </div>`).join("")}</div>`:""}
+    </div></div>
+
+    <div>
+      <div class="bezel mb-4"><div class="core p-5">
+        <div class="eyebrow mb-1">The ladder</div>
+        <div class="text-[12.5px] text-quiet mb-3">As the channel degrades, what we may say narrows.</div>
+        <div class="flex flex-wrap gap-1.5 mb-4">${Object.keys(WATCH.ladders).map(f=>
+          `<button onclick="dFn='${f}';render()" class="sub ${dFn===f?"on":""}">${esc(f.replace(/_/g," "))}</button>`).join("")}</div>
+        ${L.ladder.map(r=>{const on=L.on===r.name;
+          return `<div class="rung ${on?"on":""}">
+            <div class="rung-n">${r.name[0].toUpperCase()}</div>
+            <div class="min-w-0">
+              <div class="flex items-baseline gap-2"><span class="text-[13.5px] font-medium">${esc(r.channel)}</span>
+                <span class="font-mono text-[10.5px] text-muted">after ${r.after_minutes}m</span></div>
+              <div class="text-[12px] text-quiet">${esc(r.carries)}</div>
+              <div class="text-[11px] text-muted mt-0.5"><i class="ph ph-fingerprint"></i> ${esc(r.authentication)}</div>
+            </div></div>`}).join("")}
+        <div class="evidence mt-3">${esc(L.rule)}</div>
+      </div></div>
+
+      <div class="bezel"><div class="core p-5">
+        <div class="eyebrow mb-1">The quiet window</div>
+        <div class="text-[12.5px] text-quiet mb-3">Around an arrival, only arrival traffic goes out.</div>
+        ${held.length?held.map(h=>`<div class="py-2 rowline">
+          <div class="flex items-center gap-2"><span class="st stale">held</span>
+            <span class="font-mono text-[11px] text-muted">${esc(h.rid)}</span>
+            <span class="ml-auto font-mono text-[11px] text-muted">goes at ${esc((h.release_at||"").slice(11,16))}</span></div>
+          <div class="evidence mt-1.5">${esc(h.text)}</div></div>`).join("")
+          +`<button onclick="releaseHeld()" class="key mono mt-3" style="height:32px;padding:0 16px">Release them now</button>`
+          :`<div class="text-sm text-quiet">Nothing is being held. ${esc(WATCH.sterile_window.from)} to ${esc(WATCH.sterile_window.to)} is the window.</div>`}
+      </div></div>
+    </div>
+  </div>`;
+}
+
+/* ---------------- 4 · Today — the running order, and the booking we should not take -- */
+let DAY=null, dayPerson=null, GATE=null, GUNITS=null, gUnit=null, gN=2, gG=6;
+async function loadDAY(){ DAY=await (await fetch(`/api/day${dayPerson?`?person=${encodeURIComponent(dayPerson)}`:""}`)).json(); render(); }
+async function loadGUNITS(){ GUNITS=await (await fetch("/api/booking/units")).json();
+  if(!gUnit && GUNITS.units.length) gUnit=GUNITS.units[0].id; render(); }
+async function screen(){ GATE=await (await fetch(`/api/booking/screen?unit_id=${encodeURIComponent(gUnit)}&nights=${gN}&guests=${gG}`)).json(); render(); }
+function todayView(){
+  if(!DAY){ loadDAY(); return `<div class="text-sm text-muted">Working out today's order…</div>`; }
+  if(!GUNITS){ loadGUNITS(); }
+  const r=DAY.running_order, jobs=r.jobs||[];
+  return `<div class="lede mb-4">The order the arrivals board says, not the order on the doorstep.</div>
+  <div class="grid lg:grid-cols-5 gap-4 items-start">
+    <div class="lg:col-span-3 bezel"><div class="core p-5">
+      <div class="flex items-center gap-2 mb-4">
+        <span class="eyebrow">Running order</span>
+        <span class="font-mono text-[11px] text-muted">${esc(r.day)}</span>
+        ${r.at_risk.length?`<span class="st gap ml-auto">${r.at_risk.length} not started, someone arriving</span>`:`<span class="st settled ml-auto">on track</span>`}
+      </div>
+      <div class="flex flex-wrap gap-1.5 mb-4">
+        <button onclick="dayPerson=null;DAY=null;loadDAY()" class="sub ${dayPerson?"":"on"}">Everyone</button>
+        ${(DAY.people||[]).map(p=>`<button onclick="dayPerson='${esc(p)}';DAY=null;loadDAY()" class="sub ${dayPerson===p?"on":""}">${esc(p.split(" ")[0])}</button>`).join("")}
+      </div>
+      ${jobs.length?jobs.map(t=>`<div class="ord ${t.someone_arriving?"hot":""}">
+        <div class="ord-n">${t.order}</div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-baseline gap-2">
+            <span class="text-[14px] font-medium">${esc(t.unit_name)}</span>
+            <span class="st ${t.status==="not_started"?(t.someone_arriving?"gap":"stale"):"settled"}">${esc(String(t.status).replace(/_/g," "))}</span>
+          </div>
+          <div class="text-[12px] text-quiet">${esc(t.what)}</div>
+          <div class="text-[11.5px] ${t.someone_arriving?"text-ink":"text-muted"} mt-0.5"><i class="ph ph-user"></i> ${esc(t.why)}</div>
+        </div>
+        ${t.arrives_at?`<div class="ord-t">${esc(t.arrives_at)}</div>`:""}
+      </div>`).join("")
+        :`<div class="text-sm text-quiet">No cleans scheduled for this day.</div>`}
+      ${r.say_it?`<div class="mt-4 pt-4" style="border-top:1px solid var(--rule)">
+        <div class="t-micro mb-1.5">Said out loud, to somebody holding a mop</div>
+        <div class="evidence kept">${esc(r.say_it)}</div></div>`:""}
+    </div></div>
+
+    <div class="lg:col-span-2 bezel"><div class="core p-5">
+      <div class="eyebrow mb-1">The front door</div>
+      <div class="text-[12.5px] text-quiet mb-4">The gate belongs before the stay, not in the apology after.</div>
+      ${GUNITS?`<select onchange="gUnit=this.value;GATE=null;screen()" class="w-full border border-line rounded-lg px-3 py-2 text-sm mb-2">
+        ${GUNITS.units.map(u=>`<option value="${esc(u.id)}" ${gUnit===u.id?"selected":""}>${esc(u.name)}${u.complaints?` · ${u.complaints} complaint${u.complaints>1?"s":""}`:""}</option>`).join("")}
+      </select>
+      <div class="flex gap-2 mb-3">
+        <label class="flex-1 text-[11px] text-muted">guests
+          <input type="number" min="1" max="12" value="${gG}" oninput="gG=+this.value" class="w-full border border-line rounded-lg px-2 py-1.5 text-sm"></label>
+        <label class="flex-1 text-[11px] text-muted">nights
+          <input type="number" min="1" max="30" value="${gN}" oninput="gN=+this.value" class="w-full border border-line rounded-lg px-2 py-1.5 text-sm"></label>
+      </div>
+      <button onclick="screen()" class="key key-dark mono w-full" style="height:36px">Screen this booking</button>`:""}
+      ${GATE?`<div class="mt-4">
+        <div class="big ${GATE.take_it?"":"text-[#c0504a]"}">${GATE.take_it?"Take it":"Ask first"}</div>
+        <div class="big-unit">${esc(GATE.unit)}</div>
+        ${GATE.flags.map(f=>`<div class="mt-3">
+          <div class="flex items-center gap-2"><span class="st gap">${esc(f.flag)}</span></div>
+          <div class="text-[12.5px] text-ink mt-1">${esc(f.detail)}</div>
+          ${(f.evidence||[]).map(e=>`<div class="evidence killed mt-1.5">${esc(e)}</div>`).join("")}</div>`).join("")}
+        ${(GATE.complaints||[]).filter(c=>c.said).slice(0,1).map(c=>`<div class="mt-3">
+          <div class="t-micro mb-1">${esc(c.from)} wrote${c.police?" · police attended":""}</div>
+          <div class="evidence killed">${esc(c.said)}</div></div>`).join("")}
+        ${GATE.headroom?`<div class="mt-3 flex items-end gap-2">
+          <div><div class="big" style="font-size:30px">${GATE.headroom.left}</div><div class="big-unit">left before an ${esc(GATE.headroom.then)}</div></div>
+          <div class="text-[11.5px] text-muted ml-auto text-right">${esc((GATE.written_threshold[0]||{}).article||"")}<br>“${esc((GATE.written_threshold[0]||{}).quote||"")}”</div>
+        </div>`:""}
+        ${GATE.contested?`<div class="mt-3"><span class="st contested">sources disagree</span>
+          <div class="text-[12.5px] mt-1">${esc(GATE.contested.question)}</div>
+          <div class="text-[11.5px] text-muted">${GATE.contested.sources_disagree.map(s=>esc(s.article+" says "+s.after)).join(" · ")}</div>
+          <div class="text-[12px] text-ink mt-1">${esc(GATE.contested.so)}</div></div>`:""}
+        ${GATE.options.length?`<div class="mt-4 flex flex-col gap-1.5">
+          ${GATE.options.map(o=>`<div class="flex items-center gap-2 py-1.5 rowline">
+            <span class="text-[13px]">${esc(o.label)}</span>
+            <span class="ml-auto text-[11.5px] text-muted">${esc(o.costs)}</span></div>`).join("")}
+          <div class="text-[11.5px] text-muted mt-1">${esc(GATE.decider)} decides</div></div>`:""}
+      </div>`:""}
+    </div></div>
   </div>`;
 }
 

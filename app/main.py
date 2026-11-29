@@ -228,6 +228,119 @@ def knowledge_drift():
     return knowledge_audit.summary(engine.now().date())
 
 
+# ---------------------------------------------------------------- the watch: authority, speech, the day
+# Five mechanisms that had working code and no way in. Each is a thin wrapper: the judgement
+# lives in authority.py / discipline.py / lettable.py, not here.
+from . import authority, discipline, lettable  # noqa: E402
+
+
+@app.get("/api/watch")
+def watch_state(hours: int = 14):
+    """Everything about tonight's watch in one read: what wants signing, what is signed,
+    which dispatches are still unconfirmed, and what is being held back around an arrival."""
+    return {
+        "draft": authority.draft(engine, hours),
+        "signed": authority.view(engine),
+        "dispatches": [d.__dict__ for d in discipline.dispatches.values()],
+        "held": discipline.held(engine),
+        "sterile_window": {"from": discipline.STERILE_FROM.strftime("%H:%M"),
+                           "to": discipline.STERILE_TO.strftime("%H:%M")},
+        "ladders": {fn: discipline.ladder(fn) for fn in discipline.PACE},
+        "dispatchable": [
+            {"id": t.id, "title": t.title, "team": t.team, "assignee": t.assignee,
+             "unit": engine.units[engine.reservations[engine.cases[t.case_id].reservation_id]["unit_id"]]["name"],
+             "expect": discipline.expected(engine, t)}
+            for t in engine.tickets.values() if t.status != "done"
+        ],
+    }
+
+
+class NightOrder(BaseModel):
+    rule_id: str
+    grant: str
+    by: str = "ops"
+    hours: int = 14
+    scope: str = "all"
+
+
+@app.post("/api/watch/night-orders")
+def sign_night_order(body: NightOrder):
+    """A named person takes the watch for one unsettled rule. Authority expires; the rule does not change."""
+    out = authority.sign(engine, body.rule_id, body.grant, body.by, body.hours, body.scope)
+    engine.version += 1
+    return out
+
+
+class Transmit(BaseModel):
+    ticket_id: str
+    person: str = ""
+
+
+@app.post("/api/watch/dispatch")
+def dispatch_ticket(body: Transmit):
+    """Give a job by voice. It is not accepted until the four items come back."""
+    if body.ticket_id not in engine.tickets:
+        raise HTTPException(404, "no such ticket")
+    person = body.person or engine.tickets[body.ticket_id].assignee or "the technician"
+    out = discipline.transmit(engine, body.ticket_id, person)
+    engine.version += 1
+    return out
+
+
+class ReadBack(BaseModel):
+    said: str
+
+
+@app.post("/api/watch/dispatch/{dispatch_id}/read-back")
+def dispatch_read_back(dispatch_id: str, body: ReadBack):
+    """What they actually said back. 'Ja, alles klar' is a failed read-back, not an acceptance."""
+    out = discipline.hear(engine, dispatch_id, body.said)
+    if not out.get("ok"):
+        raise HTTPException(404, out.get("error", "unknown dispatch"))
+    engine.version += 1
+    return out
+
+
+@app.post("/api/watch/sterile/release")
+def sterile_release():
+    """Let the held, non-arrival messages go once the window has passed."""
+    return {"released": discipline.release(engine)}
+
+
+@app.get("/api/watch/may-say")
+def pace_may_say(function: str, elapsed: int = 0, payload: str = ""):
+    """Is this safe to say on the rung we are actually on? Codes narrow as the channel degrades."""
+    return {"ladder": discipline.ladder(function, elapsed),
+            "verdict": discipline.may_say(function, elapsed, payload)}
+
+
+@app.get("/api/day")
+def day_state(person: str | None = None):
+    """The cleaner's running order, in arrival order, plus whose problem each open fault is."""
+    return {"running_order": lettable.running_order(engine, person),
+            "people": sorted({t["assignee"] for t in lettable.running_order(engine)["jobs"] if t["assignee"]})}
+
+
+@app.get("/api/booking/screen")
+def booking_screen(unit_id: str, nights: int = 2, guests: int = 4):
+    """Should we take this booking at all? The gate belongs at the front door."""
+    if unit_id not in engine.units:
+        raise HTTPException(404, "no such unit")
+    return lettable.screen_booking(engine, unit_id, nights, guests)
+
+
+@app.get("/api/booking/units")
+def booking_units():
+    """The flats a booking can be screened against, worst noise history first."""
+    rows = []
+    for uid, u in engine.units.items():
+        on_record = lettable._complaints_on_record(engine, uid)
+        rows.append({"id": uid, "name": u.get("name") or uid, "complaints": len(on_record),
+                     "last": on_record[0]["on"] if on_record else None})
+    rows.sort(key=lambda r: (-r["complaints"], r["name"]))
+    return {"units": rows}
+
+
 # ---------------------------------------------------------------- services the agents can buy
 from . import services  # noqa: E402
 
@@ -623,6 +736,32 @@ def public_knowledge_audit():
 @app.get("/public/api/services")
 def public_services():
     return service_catalogue()
+
+
+# the read-only mirror of the watch. GETs only; every write is refused in the page and absent here.
+@app.get("/public/api/watch")
+def public_watch(hours: int = 14):
+    return watch_state(hours)
+
+
+@app.get("/public/api/watch/may-say")
+def public_may_say(function: str, elapsed: int = 0, payload: str = ""):
+    return pace_may_say(function, elapsed, payload)
+
+
+@app.get("/public/api/day")
+def public_day(person: str | None = None):
+    return day_state(person)
+
+
+@app.get("/public/api/booking/screen")
+def public_booking_screen(unit_id: str, nights: int = 2, guests: int = 4):
+    return booking_screen(unit_id, nights, guests)
+
+
+@app.get("/public/api/booking/units")
+def public_booking_units():
+    return booking_units()
 
 
 @app.get("/public/api/rulebook")
