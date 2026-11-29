@@ -1,103 +1,203 @@
-# Big Berlin Hack: team repo
+# FixFlow — from guest problem to fixed
 
-> Judges: start with **Project** below, then open `/ops` → Situations.
+**Big Berlin Hack · {Tech: Europe} · Arbio track**
 
-## Project: FixFlow, from guest problem to fixed
-- **What it is:** A team of AI agents for Arbio. They solve a guest's problem by chat, voice or video call where they can. When they can't, they route it to the right operations team through tickets that update themselves, and they keep the guest informed without promising anything nobody has confirmed.
-- **Track:** Arbio, "From Guest Problem to Fixed". All three layers: solving it without a person, a copilot for the person who takes over, and self-managing tickets.
-- **Demo video:** TODO(Dhruv) (link)
-- **How to run:**
-  ```bash
-  uv sync
-  cp .env.example .env        # add keys (all optional; without them a deterministic rule engine runs)
-  uv run uvicorn app.main:app --port 8077
-  # open http://localhost:8077  (guest + ops side by side), /ops, /guest, /test, /static/stay.html
-  uv run pytest -q            # 30 tests
-  ```
-- **Data:** Arbio's own data pack (`data/arbio/`): 10 apartments, about 90 bookings, 39 conversations, knowledge entries, people and shifts, the cleaning and repair plan, smart locks, the mailbox and 14 timed situations. It runs on a simulated clock that starts at their snapshot (Sat 28 Nov, 10:00).
+An autonomous property manager for short-stay apartments. It answers the guest, diagnoses the
+problem, books the work, calls the technician, and writes the ticket itself — and it stops at
+money, urgency, and decisions it should not make alone.
 
-### How it works
-| Piece | What it does | Code |
-|---|---|---|
-| **Concierge agent** | Talks to the guest (chat, voice, video), sends guide videos, asks to see things on camera, applies policies | `app/agent.py` |
-| **Diagnosis loop** | Ranks hypotheses with evidence from Arbio's records and web search, picks the one test that best separates them, then updates | `app/agent.py`, `app/loops.py` |
-| **Vision agent** | Reads camera frames from a video call (error codes, leaks, lights) | `app/agent.py` |
-| **Decision engine** | Two gates (can it be fixed remotely? should the AI act alone?), hard triggers (safety, money, a request for a human, chasing), a 0–100 priority score, and four outcomes: Auto, Assist, Escalate, Emergency | `app/decision.py` |
-| **Dispatcher and routing loop** | Arbio's HOW_WE_WORK processes as a routing matrix, resolved to the person actually on duty (on duty, then city, then skill, then workload), with owner and building-management contacts | `app/agent.py`, `app/loops.py` |
-| **Self-updating tickets** | Scope (this stay, the apartment or the building), duplicates linked, deadline pulled before the next arrival, updated by outside events | `app/engine.py` |
-| **Watcher loop** | Escalates overdue tickets and re-routes them, hands over at shift change, sends guest updates every 30 min in emergencies, flags decisions waiting over 60 min | `app/loops.py` |
-| **Conflict detector** | Finds problems before a guest does, such as the double booking hidden in Arbio's data (S08) | `app/loops.py` |
-| **Ops dashboard** | Live agent map (who is thinking, on what, for how long), decision flowchart, tickets and board, conversations, a copilot with "Send to guest", and replay of all 14 situations | `app/static/ops.html`, `app/static/flow.js` |
-
-### Partner technologies
-| Partner | Used for | Code |
-|---|---|---|
-| **Google DeepMind Gemini** (Gemini 4 Argon, falling back to Carbon, then Neon, then Hydrogen) | Every agent decision, vision, the copilot and translation | `app/llm.py` |
-| **Tavily** | Web search inside the diagnosis loop (device manuals, error codes, outages) | `app/llm.py` (`web_search`) |
-| **Gradium** | Call voice: speech-to-text for the guest and text-to-speech for the concierge | `app/voice.py`, `app/static/guest.html` |
-| **Vonage** | Video and audio calls in the browser; an ops colleague joins the live call and the AI steps back | `app/vonage_video.py`, `app/static/guest.html`, `app/static/ops.html` |
-
-## Find it fast
-| I need | Go to |
+| | |
 |---|---|
-| Deadline, submission rules, tracks, team | [`COMPETITION.md`](COMPETITION.md) |
-| What is happening right now | [`STATE.md`](STATE.md) |
-| What we are building and why | [`VISION.md`](VISION.md) |
-| How to run the demo or reset it | [`DEMO.md`](DEMO.md) |
-| What judges score | [`notes/judging_alignment.md`](notes/judging_alignment.md) |
-| What to hand in | [`submissions/README.md`](submissions/README.md) |
-| Open questions | [`research/open_questions.md`](research/open_questions.md) |
-| Candidate ideas | [`ideas/README.md`](ideas/README.md) |
+| **Guest side (live)** | https://fixflow-arbio.vercel.app/stay?chat=1 |
+| **Operations dashboard (read-only)** | https://dhruvs-mac-mini.tailaf7ebe.ts.net/public/ops |
+| **The rulebook, public** | https://fixflow-arbio.vercel.app/rulebook |
+| **Scan to try it** | ![QR](docs/qr-chat.png) |
 
-## Read order for a cold agent
-`CLAUDE.md` (or `AGENTS.md` if not Claude Code) → `STATE.md` → `VISION.md` → `COMPETITION.md` →
-`GOVERNANCE.md` → `AGENTS.md` → recent `worklog.md` tail → `experiments/experiment_log.md`
+> The engine runs on a Mac behind a Tailscale funnel; the guest site is on Vercel and proxies to it
+> at `/fx/*`, so the browser never makes a cross-origin request. If the funnel is off after the
+> event, the site still loads and says so.
 
-If a doc is still full of `TODO(Dhruv)`, say so rather than invent.
+---
 
-## End-of-session checklist
-- [ ] Overwrite `STATE.md` (keep other people's claim rows)
-- [ ] Append a dated and timestamped `worklog.md` entry
-- [ ] Append any new `EXP-####` row
-- [ ] Log any LOCKED-file edit in the `GOVERNANCE.md` audit table
-- [ ] Release any finished work claim
+## The thing we found before we wrote any agent
 
-## Layout
+We pointed FixFlow at Arbio's own data and asked one question: *does what you tell guests match
+what you have actually done?*
+
+> **The Kanalblick door code article says `4471#`.**
+> **An email nobody opened says it changed to `8124#`.**
+> **Ten arriving guests — Robert Kline, Mei Tanaka, Tim Krüger, Matteo Marino and six more — would
+> have been sent to a door that does not open.**
+
+Nobody had complained yet. That finding needs no AI conversation, no training and no setup: it
+falls out of reconciling two systems the operator already runs. It is in the product as
+**step 2 → Stale knowledge**, and it is why the system refuses to read that code aloud to a guest —
+two written sources disagree, so it sends a person instead.
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+  G[Guest<br/>chat · voice · video] --> C[Concierge]
+  C --> V[Vision<br/>reads photos]
+  C --> T[Tavily<br/>faults we have never seen]
+  C --> H[History<br/>this flat · this building]
+  C --> D{Decision engine}
+  D -->|within the card| S[Services<br/>cleaner · technician · cab · hotel]
+  D -->|over the line| P[A named person]
+  D --> K[Dispatcher] --> TK[(Self-updating ticket)]
+  TK --> W[Ticket worker<br/>phones the owner]
+  W -->|when · how much| TK
+  W -->|extra cost| P
+  WA[Watcher<br/>SLA · shifts · conflicts] --> TK
+  MB[Operations mailbox] --> TK
 ```
-design/       architecture and decisions (ADR-####)
-research/     prior art and open questions (Q-####)
-experiments/  spike log (EXP-####)
-ideas/        idea candidates (remove once Q-0001 closes)
-evals/        agent behaviour evals
-notes/        onboarding prompt, glossary, judging alignment
-logs/         raw run output, gitignored
-tests/        no baseline yet
-submissions/  deliverables staging
-scratch/      throwaway, gitignored
+
+### 1 · It tries first, on a leash
+A new issue does not become a ticket. The **guided repair loop** (`app/repair.py`) asks the guest
+one step at a time, capped at `MAX_GUEST_STEPS = 3` and `PATIENCE_MINUTES = 12`, with a
+`NOT_FOR_A_GUEST` list so nobody is asked to touch a fuse box or a boiler. Past that it stops,
+because it is annoying the guest rather than helping them.
+
+### 2 · When a ticket opens, it opens knowing things
+- `app/history.py` — **this flat**: `for_unit()`. **This building**: `building_prior()`, because
+  three flats with one fault is one fault, not three coincidences.
+- `app/inbox.py` — the **operations mailbox** worked as a queue: a Hausverwaltung notice is
+  resolved to a building, its flats, and the named guests arriving into them.
+- `app/authority.py` — **whose problem is it**: `ours` / `not_ours` / `already_refused`. Some faults
+  belong to the building and we do not hold the boiler-room key; saying so beats promising a repair.
+- Everything the guest already tried, so nobody asks twice.
+
+### 3 · It does several things at once
+For a cold flat at night it calls the technician *and* looks for somewhere warm, in parallel:
+
+- `app/ticket_worker.py` asks, verbatim: *"When can you be at the apartment? Please say a time, and
+  any extra cost like a weekend surcharge."* `extract()` returns
+  `accepted / time / day / extra_cost_eur / needs_approval`.
+- `app/interim.py` → `relocation_candidates()` ranks free flats **same building → same property →
+  same city**, which is Arbio's own written process, not our invention.
+
+### 4 · The ticket writes itself
+`answered()` sets `tk.due` from the spoken time, logs the technician's words verbatim, and moves the
+ticket to `in_progress`. Declined → `_reroute()` to somebody else. No answer → retry in 15 minutes.
+Read-back (`app/discipline.py`) means a job is **transmitted, not accepted** until the flat, the
+fault, the deadline and the spend limit all come back: *"ja, alles klar"* is a failed read-back.
+
+### 5 · It stops at money
+On any extra cost it calls `autonomy.check("property_management", "approve_spend", amount)`. The
+guest is told **"we're confirming the details right now"** and is never handed a time nobody has
+approved. That sentence is in the code, not in the pitch.
+
+---
+
+## Degrees of freedom — the part that makes it safe
+
+Every agent team carries a **profile card**: what it may do, what it may never do, and what it may
+spend. Human-editable in the dashboard and on the public rulebook page.
+
+| Team | May spend | Effect |
+|---|---|---|
+| Guest Communication | **€50** | orders €25 of supplies itself; a €180 technician is over the line |
+| Property Management | **€300** | takes the €180 technician without asking |
+| Guest Experience | **€2,000** | the only team that may commit money to a guest |
+| Technicians, Cleaning, Central Ops | €0 | act, never spend |
+| FinOps | €5,000 | approves only |
+
+Above the cards sits the **Playbook Ledger** (`app/ledger.py`): **75 rules read out of Arbio's own
+documents**, each quoting the line it came from. A rule whose quote cannot be matched back to its
+source is rejected rather than trusted.
+
+```
+75 rules → 39 settled · 13 contested · 12 no written process · 11 out of date
 ```
 
-## License
-MIT, see [`LICENSE`](LICENSE).
+**On the 13 contested rules the AI is not allowed to guess.** It asks. And because many rules pose
+the same question, `question_key()` collapses them: **21 unsettled written lines become 5 real
+questions** a human signs for, as **night orders** (`app/authority.py`) that expire at dawn rather
+than silently becoming policy.
 
-## Deploying the site
+---
 
-The Next.js site in `web/` deploys to Vercel. Two settings:
+## Everything in the repo
 
-- **Root directory:** `web`
-- **Environment variable:** `NEXT_PUBLIC_FIXFLOW_API` = the FixFlow engines public URL
-## Deploying the site
+| Module | What it is |
+|---|---|
+| `app/ledger.py` | 75 rules with provenance; contested rules block, scoped so internal ambiguity never blocks a guest |
+| `app/autonomy.py` | Team profile cards, capabilities, spend ceilings, `screen_reply()`, payment gate |
+| `app/services.py` | 7 bookable services, each gated by the card of the team calling it |
+| `app/repair.py` | The guided repair loop: ask, know when to stop, offer a handover |
+| `app/history.py` | This flat's past, and the same fault across the building |
+| `app/knowledge_audit.py` | Articles the operator's own records already contradict |
+| `app/connect.py` | Onboarding: 7 connectors, `first_look()` before a single guest message |
+| `app/inbox.py` | The operations mailbox as a work queue |
+| `app/authority.py` | Night orders, whose problem it is, second consent before money moves |
+| `app/discipline.py` | Read-back, the PACE ladder, the quiet window around an arrival |
+| `app/lettable.py` | Deferral placards with a clock, the booking gate, the cleaner's running order |
+| `app/interim.py` | Relief while they wait, and the ranked search for a free flat |
+| `app/ticket_worker.py` | Phones the ticket owner, extracts the commitment, updates the ticket |
+| `app/obs.py` | Ring buffer + `logs/events.jsonl`; readable at the private `/api/logs` |
+| `web/` | Next.js 16 guest site, public rulebook, the Help widget |
 
-The Next.js site in `web/` deploys to Vercel. Two settings:
+---
 
-- **Root directory:** `web`
-- **Environment variable:** `NEXT_PUBLIC_FIXFLOW_API` = the FixFlow engine's public URL
+## What is live, and what is simulated
 
-The engine itself (multi-agent AI, Playbook Ledger, phone and video) runs beside the Arbio data, not
-on Vercel. The deployed site reads it at `/public/rulebook`, a read-only mirror; the edit, amend and
-reset endpoints are never exposed beyond the private tailnet, so the live rulebook cannot be changed
-from outside. With no engine reachable, `/rulebook` says so and the rest of the site works on its own.
+**Live, verified on 29 Nov:**
 
-Public (read-only) paths: `/public/ops` is the live dashboard, `/public/rulebook` the ledger,
-`/public/api/*` the data behind them, `/public/health` liveness. Everything else, including the whole
-private `/api`, stays on the tailnet. The dashboard served at `/public/ops` rewrites its own reads to
-the mirror and refuses any write in the page, so a judge can watch the agents work and change nothing.
+| | |
+|---|---|
+| Gemini 4 | reasoning, two tiers |
+| Gradium | speech in and out, on the deployed site |
+| Vonage | real outbound calls — technician briefed, read-back collected |
+| Tavily | faults the system has never seen |
+| Tailscale + Vercel | funnel and hosting |
+
+**Simulated:** every booked service — cleaner, technician, locksmith, cab, hotel. Nothing is really
+ordered, no real surcharge exists, and the attestation of a flat being "held" is a record, not a
+booking. The data is the Arbio pack supplied by the track.
+
+### Measured, end to end, through the deployed site
+
+```
+text message → agent reply          12 s
+photo → diagnosis (Vision)          45 s
+reply → Gradium speech             2.8 s
+guest asks for a call → it rings   ~12 s to ringing, answered at 18 s
+```
+
+### Test runs
+
+```
+82 tests pass
+14 scored end-to-end situations, run against the Arbio data
+20 scored situations with images at 100% on MUST checks
+```
+
+`DEMO.md` holds every rehearsed demo, including the shot list for the submission video, and is kept
+runnable — a broken demo outranks a new feature.
+
+---
+
+## Running it
+
+```bash
+uv sync
+cp .env.example .env     # every key optional; without them a deterministic rule engine runs
+uv run uvicorn app.main:app --port 8077
+open http://localhost:8077/ops
+```
+
+Keys, all optional: `GEMINI_API_KEY`, `GRADIUM_API_KEY`, `TAVILY_API_KEY`,
+`VONAGE_APPLICATION_ID` + `VONAGE_PRIVATE_KEY_PATH` + `VONAGE_FROM_NUMBER`.
+Real phone numbers live in `data/contacts.local.yaml`, which is git-ignored and never committed.
+
+---
+
+## Honesty
+
+Services are simulated. The dataset is the one the track supplied. Numbers quoted on screen come
+from live endpoints and are reproducible with `curl`; where a number changed we changed the script
+rather than the number. The one real external effect the system has is **placing telephone calls**,
+which it really does.
