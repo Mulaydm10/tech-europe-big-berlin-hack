@@ -200,6 +200,22 @@ def onboarding_disconnect(source: str):
     return connect.disconnect(source)
 
 
+@app.get("/api/inbox")
+def ops_inbox():
+    """The operations mailbox worked as a queue: who wrote, what it means, who it affects."""
+    from . import inbox
+    return inbox.queue(engine.now().date())
+
+
+@app.post("/api/inbox/{item_id}/open-case")
+def inbox_open_case(item_id: str):
+    from . import inbox
+    out = inbox.to_case(engine, item_id, engine.now().date())
+    if not out.get("ok"):
+        raise HTTPException(400, out.get("error", "could not open a case"))
+    return out
+
+
 @app.get("/api/knowledge/audit")
 def knowledge_drift():
     """Articles the operator's own records have already contradicted, and who is about to be told."""
@@ -586,6 +602,11 @@ def public_graph(rid: str):
 @app.get("/public/api/onboarding")
 def public_onboarding():
     return onboarding()
+
+
+@app.get("/public/api/inbox")
+def public_inbox():
+    return ops_inbox()
 
 
 @app.get("/public/api/knowledge/audit")
