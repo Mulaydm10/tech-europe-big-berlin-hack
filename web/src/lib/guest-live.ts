@@ -1,7 +1,7 @@
 // Talking to the live FixFlow engine from the guest widget.
 // A session is a throwaway stay plus an HMAC guest token scoped to it: the browser never holds a
 // key that can reach anybody else's conversation.
-import { FIXFLOW_API } from "./fixflow";
+import { WIDGET_API } from "./fixflow";
 
 export type LiveMessage = {
   id?: string;
@@ -33,7 +33,7 @@ const auth = (s: Session) => ({ Authorization: `Bearer ${s.token}`, "Content-Typ
  *  Never send the token, the transcript or the audio: only names and numbers. */
 export function trace(s: Session | null, event: string, data: Record<string, unknown> = {}): void {
   if (!s) return;
-  void fetch(`${FIXFLOW_API}/api/widget/${s.reservation_id}/log`, {
+  void fetch(`${WIDGET_API}/api/widget/${s.reservation_id}/log`, {
     method: "POST",
     headers: auth(s),
     body: JSON.stringify({ event, data }),
@@ -43,7 +43,7 @@ export function trace(s: Session | null, event: string, data: Record<string, unk
 
 export async function startSession(name: string, language: string): Promise<Session | null> {
   try {
-    const r = await fetch(`${FIXFLOW_API}/api/widget/demo-session`, {
+    const r = await fetch(`${WIDGET_API}/api/widget/demo-session`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, language }),
@@ -62,7 +62,7 @@ export async function sendLive(
   imageB64?: string | null,
 ): Promise<LiveState | null> {
   try {
-    const r = await fetch(`${FIXFLOW_API}/api/widget/${s.reservation_id}/messages`, {
+    const r = await fetch(`${WIDGET_API}/api/widget/${s.reservation_id}/messages`, {
       method: "POST",
       headers: auth(s),
       body: JSON.stringify({ text, image_b64: imageB64 ?? null }),
@@ -77,7 +77,7 @@ export async function sendLive(
 
 export async function pollLive(s: Session, version: number): Promise<LiveState | null> {
   try {
-    const r = await fetch(`${FIXFLOW_API}/api/widget/${s.reservation_id}?v=${version}`, {
+    const r = await fetch(`${WIDGET_API}/api/widget/${s.reservation_id}?v=${version}`, {
       headers: auth(s),
       signal: AbortSignal.timeout(9000),
     });
@@ -93,7 +93,7 @@ export async function pollLive(s: Session, version: number): Promise<LiveState |
 export async function speakLive(s: Session, text: string): Promise<HTMLAudioElement | null> {
   // falls back to the browser voice in the caller when this returns null
   try {
-    const r = await fetch(`${FIXFLOW_API}/api/widget/${s.reservation_id}/tts`, {
+    const r = await fetch(`${WIDGET_API}/api/widget/${s.reservation_id}/tts`, {
       method: "POST",
       headers: auth(s),
       body: JSON.stringify({ text }),
@@ -112,7 +112,7 @@ export type Heard = { text: string | null; outage: boolean };
 
 export async function transcribeLive(s: Session, clip: Blob): Promise<Heard> {
   try {
-    const r = await fetch(`${FIXFLOW_API}/api/widget/${s.reservation_id}/stt`, {
+    const r = await fetch(`${WIDGET_API}/api/widget/${s.reservation_id}/stt`, {
       method: "POST",
       headers: { Authorization: `Bearer ${s.token}`, "Content-Type": "application/octet-stream" },
       body: clip,
@@ -145,7 +145,7 @@ export function browserDictation(onText: (text: string) => void, onEnd: () => vo
 
 export async function callMe(s: Session, phone: string): Promise<{ ok: boolean; error?: string }> {
   try {
-    const r = await fetch(`${FIXFLOW_API}/api/widget/${s.reservation_id}/call`, {
+    const r = await fetch(`${WIDGET_API}/api/widget/${s.reservation_id}/call`, {
       method: "POST",
       headers: auth(s),
       body: JSON.stringify({ phone }),
@@ -162,7 +162,7 @@ export async function callMe(s: Session, phone: string): Promise<{ ok: boolean; 
 
 export async function videoLink(s: Session): Promise<string | null> {
   try {
-    const r = await fetch(`${FIXFLOW_API}/api/widget/${s.reservation_id}/video`, {
+    const r = await fetch(`${WIDGET_API}/api/widget/${s.reservation_id}/video`, {
       method: "POST",
       headers: auth(s),
       signal: AbortSignal.timeout(20000),

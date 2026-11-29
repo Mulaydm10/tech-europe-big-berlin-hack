@@ -3,6 +3,11 @@
 export const FIXFLOW_API =
   process.env.NEXT_PUBLIC_FIXFLOW_API?.replace(/\/$/, "") ?? "http://127.0.0.1:8077";
 
+/** What the guest widget calls. Same-origin by default, proxied to the engine by a rewrite, so the
+ *  browser never makes a cross-origin request and the widget behaves identically on any network. */
+export const WIDGET_API =
+  process.env.NEXT_PUBLIC_FIXFLOW_WIDGET_BASE?.replace(/\/$/, "") ?? "/fx";
+
 export type Capability = string;
 
 export type TeamCard = {

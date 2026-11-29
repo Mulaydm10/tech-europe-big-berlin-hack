@@ -52,3 +52,4 @@ web/.env.local
 
 # onboarding runtime state
 data/onboarding.json
+.vercel

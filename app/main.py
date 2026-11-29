@@ -23,7 +23,13 @@ if widget_origins:
         allow_origins=widget_origins,
         allow_methods=["GET", "POST"],
         allow_headers=["Authorization", "Content-Type", "X-FixFlow-Issuer-Key"],
+        # A funnel hostname resolves to Tailscale's public ingress for the internet, but to the
+        # tailnet IP (100.64/10) for anyone on the tailnet -- including the laptop running the
+        # demo. Chrome calls that a private address and blocks the call unless it is granted.
+        # Scoped to the same allow-list, so it grants nothing a cross-origin POST could not do.
+        allow_private_network=True,
     )
+
 engine = Engine()
 video_calls = VideoCalls()
 app.include_router(register_widget_routes(engine))
