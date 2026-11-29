@@ -21,8 +21,8 @@
   button,a,tr,.node rect,.edge{transition:all .5s cubic-bezier(.32,.72,0,1)}
   button:active{transform:scale(.98)}
   /* Live agent map (dark stage, one accent: emerald) */
-  .flow-shell{background:rgba(18,18,18,.08);padding:6px;border-radius:24px;border:1px solid rgba(18,18,18,.08)}
-  .flow-core{position:relative;overflow:hidden;border-radius:18px;background:#121212;color:#e2e2e2;padding:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+  .flow-shell{background:rgba(18,18,18,.05);padding:6px;border-radius:1.5rem;border:1px solid rgba(18,18,18,.07)}
+  .flow-core{position:relative;overflow:hidden;border-radius:calc(1.5rem - 6px);background:#121212;color:#e2e2e2;padding:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
   .flow-core:before{content:"";position:absolute;inset:-40% -10% auto auto;width:640px;height:640px;border-radius:50%;background:radial-gradient(closest-side,rgba(221,242,153,.20),transparent);pointer-events:none}
   .flow-head{display:flex;align-items:center;gap:14px;position:relative}
   .eyebrow{display:inline-block;border-radius:999px;padding:4px 12px;font-size:10px;letter-spacing:.18em;text-transform:uppercase;font-weight:500;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);color:#ddf299}
@@ -68,6 +68,108 @@
   .sit{border-radius:16px;background:#fff;border:1px solid rgba(18,18,18,.10);padding:14px;text-align:left;transition:transform .5s cubic-bezier(.32,.72,0,1),box-shadow .5s cubic-bezier(.32,.72,0,1)}
   .sit:hover{transform:translateY(-2px);box-shadow:0 12px 30px -16px rgba(24,24,27,.25)}
   .sit .s-ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-size:19px}
+
+  /* ----- Operational Record: a document, not a dashboard -------------------
+     One modular type scale, a 4px spacing rhythm, hairlines instead of boxes,
+     and figures that line up because this is a record people audit.          */
+  :root{
+    --s1:4px; --s2:8px; --s3:12px; --s4:20px; --s5:32px; --s6:52px;
+    --rule:rgba(18,18,18,.09);
+    --ease:cubic-bezier(.32,.72,0,1);
+  }
+  body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  /* numbers in a record line up, always */
+  .tab,[class*="tabular"],.k-v,.big,td,th,.font-mono,.mono{font-variant-numeric:tabular-nums}
+
+  /* type scale: display / section / body / micro. Editorial weight comes from
+     tracking and size contrast rather than a display face. */
+  .t-display{font-size:30px;line-height:1.08;letter-spacing:-.022em;font-weight:600}
+  .t-section{font-size:19px;line-height:1.25;letter-spacing:-.014em;font-weight:600}
+  .t-body{font-size:14px;line-height:1.55}
+  .t-micro{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.09em;
+           text-transform:uppercase;color:#939393}
+  .lede{font-size:15px;line-height:1.6;color:#3f3f3f;max-width:72ch}
+
+  /* the evidence rule: the anchor. A hairline and a quiet ground, so a quoted
+     sentence reads as a source rather than as a styled box. */
+  .evidence{border-left:2px solid var(--rule);padding:var(--s2) 0 var(--s2) var(--s3);
+            background:linear-gradient(90deg,rgba(243,243,243,.7),transparent 62%);
+            font-size:13px;line-height:1.55;color:#3f3f3f}
+  .evidence.killed{border-left-color:#c0504a}
+  .evidence.kept{border-left-color:#8fbf2f}
+  .strike{text-decoration:line-through;text-decoration-color:#c0504a;text-decoration-thickness:2px;
+          text-decoration-skip-ink:none;color:#939393}
+
+  /* panels: a rule and air, not a card with a shadow */
+  .sheet{border:1px solid var(--rule);border-radius:1.25rem;background:#fff;padding:var(--s4)}
+  .sheet + .sheet{margin-top:var(--s3)}
+  .sheet-quiet{background:#fbfbfa}
+  .rowline{border-bottom:1px solid var(--rule)}
+  .rowline:last-child{border-bottom:0}
+
+  /* the five steps: the underline is the only moving part */
+  .step{position:relative}
+  .step::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:2px;background:#121212;
+               transform:scaleX(0);transform-origin:left;transition:transform .4s var(--ease)}
+  .step.on::after{transform:scaleX(1)}
+  .step.on{border-bottom-color:transparent}
+  .step:focus-visible{outline:2px solid #8fbf2f;outline-offset:-2px;border-radius:8px}
+
+  .sub:active{transform:translateY(.5px)}
+  .sub:focus-visible{outline:2px solid #8fbf2f;outline-offset:2px}
+
+  /* one number carries each view; the rest stays quiet */
+  .big{font-size:44px;line-height:.95;letter-spacing:-.03em;font-weight:600}
+  .big-unit{font-size:13px;color:#939393;margin-top:var(--s1)}
+
+  /* hover reveals provenance rather than decorating */
+  .reveal > .reveal-on{opacity:0;transform:translateY(-1px);transition:opacity .28s var(--ease),transform .28s var(--ease)}
+  .reveal:hover > .reveal-on{opacity:1;transform:none}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::after,*::before{animation-duration:.001ms !important;transition-duration:.001ms !important}
+  }
+
+
+  /* ----- borrowed from the high-end skill, kept to what suits an ops tool ----
+     Nested enclosures with concentric radii, diffused ambient shadow instead of
+     a hard drop, magnetic press on controls, and a nested icon well on the one
+     primary action. Not borrowed: macro whitespace and glass bento, which cost
+     density a dashboard cannot spare.                                        */
+
+  /* double bezel: a shell holding a core, corners mathematically concentric */
+  .bezel{background:rgba(18,18,18,.035);border:1px solid rgba(18,18,18,.06);
+         border-radius:1.5rem;padding:6px}
+  .bezel > .core{background:#fff;border-radius:calc(1.5rem - 6px);
+                 box-shadow:inset 0 1px 0 rgba(255,255,255,.8), 0 1px 2px rgba(18,18,18,.03),
+                            0 12px 30px -18px rgba(18,18,18,.18)}
+  .sheet{box-shadow:0 1px 2px rgba(18,18,18,.02), 0 14px 34px -26px rgba(18,18,18,.22)}
+
+  /* magnetic press: mass, not a colour swap */
+  button,.btn,a.btn{transition:transform .22s var(--ease),background-color .3s var(--ease),
+                    box-shadow .3s var(--ease),color .3s var(--ease)}
+  button:active,.btn:active{transform:scale(.985)}
+
+  /* the one primary action carries a nested icon well, flush inside its padding */
+  .cta{display:inline-flex;align-items:center;gap:10px;height:38px;padding:0 6px 0 18px;
+       border-radius:999px;background:#121212;color:#fff}
+  .cta .well{width:26px;height:26px;border-radius:999px;background:rgba(255,255,255,.12);
+             display:grid;place-items:center;font-size:12px;
+             transition:transform .4s var(--ease),background-color .4s var(--ease)}
+  .cta:hover .well{transform:translate(2px,-1px) scale(1.06);background:rgba(221,242,153,.9);color:#121212}
+
+  /* eyebrow: microscopic, wide-tracked, sits above a heading rather than beside it */
+  .eyebrow{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
+           background:#f3f3f3;color:#3f3f3f;font-family:"IBM Plex Mono",monospace;
+           font-size:10px;letter-spacing:.18em;text-transform:uppercase}
+  .eyebrow.lime{background:#ddf299;color:#121212}
+
+  /* a view enters once, gently, and never again */
+  @keyframes riseIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  #view > *{animation:riseIn .5s var(--ease) both}
+  #view > *:nth-child(2){animation-delay:.04s}
+  #view > *:nth-child(3){animation-delay:.08s}
+
   /* the five steps: their structure, our ink and lime */
   .step{display:flex;align-items:center;gap:8px;padding:8px 14px 10px;border-bottom:2px solid transparent;white-space:nowrap;
         color:#939393;transition:color .35s cubic-bezier(.32,.72,0,1),border-color .35s cubic-bezier(.32,.72,0,1)}
@@ -77,7 +179,7 @@
           font-family:"IBM Plex Mono",monospace;font-size:11px;transition:all .35s cubic-bezier(.32,.72,0,1)}
   .step.on .step-n{background:#ddf299;color:#121212}
   .step-l{font-size:14px;font-weight:500}
-  .sub{padding:4px 11px;border-radius:999px;font-size:12.5px;color:#3f3f3f;white-space:nowrap;
+  .sub{padding:6px 12px;min-height:30px;display:inline-flex;align-items:center;border-radius:999px;font-size:12.5px;color:#3f3f3f;white-space:nowrap;
        transition:all .3s cubic-bezier(.32,.72,0,1)}
   .sub:hover{background:#f3f3f3}
   .sub.on{background:#121212;color:#fff}
@@ -169,8 +271,8 @@
     class="h-9 px-3 rounded-full bg-paper border border-ink/10 mono text-quiet hover:bg-mist shadow-sm">Reset</button>
   <a href="/guest" target="_blank"
     class="h-9 px-3 rounded-full bg-paper border border-ink/10 mono text-quiet hover:bg-mist shadow-sm grid place-items-center">Guest view ↗</a>
-  <button onclick="openWidget()"
-    class="h-9 px-4 rounded-full bg-ink text-white mono shadow-sm hover:opacity-90">Open the chat</button>
+  <button onclick="openWidget()" class="cta mono shadow-sm">
+    Open the chat<span class="well">↗</span></button>
 </div>
 <div id="teams" class="hidden"></div>
 <div id="ai" class="hidden"></div>
@@ -383,37 +485,38 @@ async function loadFound(key, url){
 /* Source on the left, what we derived in the middle, who it hits on the right.
    The claim is provenance, so the source has to be on screen next to the claim. */
 function pane(title, body, tone){
-  return `<div class="rounded-card border ${tone||"border-ink/10"} bg-paper p-4 min-w-0">
-    <div class="pill mb-3">${esc(title)}</div>${body}</div>`;
+  // inside a bezel the panes share hairlines rather than each carrying a border
+  return `<div class="min-w-0 p-5 ${tone==="border-lime"?"bg-white":"bg-[#fbfbfa]"}">
+    <div class="eyebrow ${tone==="border-lime"?"lime":""} mb-3">${esc(title)}</div>${body}</div>`;
 }
 
 function staleView(){
   const d=FOUND.stale; if(!d){ loadFound("stale","/api/knowledge/audit"); return `<div class="text-sm text-muted">Reconciling what you have written against what you have done…</div>`; }
   if(!d.findings.length) return `<div class="text-sm text-quiet">Nothing in the knowledge base is contradicted by a later job. That is the good outcome.</div>`;
-  return `<div class="text-sm text-quiet mb-5 max-w-[78ch]">Not staleness by age. A specific job, or a specific piece of post, that contradicts a specific sentence an article is about to say to a named guest.</div>
-  ${d.findings.map(f=>`<div class="grid lg:grid-cols-3 gap-3 mb-4">
+  return `<div class="lede mb-5">Not staleness by age. A specific job, or a specific piece of post, that contradicts a specific sentence an article is about to say to a named guest.</div>
+  ${d.findings.map(f=>`<div class="bezel mb-4"><div class="core grid lg:grid-cols-3 gap-px" style="background:rgba(18,18,18,.06);overflow:hidden">
     ${pane("What it says", `<div class="text-[12px] text-muted mb-1">${esc(f.article.title)} · revision ${f.article.revision} · written ${esc(f.article.written||"")}</div>
-      <div class="quote"><span class="strike">${esc(f.quote||f.article_says.join(", "))}</span></div>`, "border-ink/10")}
+      <div class="evidence killed"><span class="strike">${esc(f.quote||f.article_says.join(", "))}</span></div>`, "border-ink/10")}
     ${pane(f.kind==="mail_invalidates_article"?"What the post says":"What was actually done",
       f.kind==="mail_invalidates_article"
         ? `<div class="text-[12px] text-muted mb-1">${esc(f.mail.subject)}</div>
            <div class="text-sm">${esc(f.mail.from||"")} · ${esc(f.mail.received)} ${f.mail.read?"":`<span class="st gap ml-1">unread</span>`}</div>
-           <div class="mt-2 text-lg font-semibold">${f.reality_is.map(esc).join(", ")}</div>
+           <div class="mt-2 big" style="font-size:30px">${f.reality_is.map(esc).join(", ")}</div>
            <div class="text-[12px] text-quiet mt-1">valid from ${esc(f.mail.effective||"")}</div>`
         : `<div class="text-[12px] text-muted mb-1">job ${f.job.id} · ${esc(f.job.on)}</div>
            <div class="text-sm font-medium">${esc(f.job.name)}</div>
-           <div class="quote mt-2">${esc(f.job.notes)}</div>`, "border-lime")}
-    ${pane("Who is about to be told", `<div class="text-3xl font-semibold leading-none">${f.exposed.count_upcoming}</div>
-      <div class="text-[12px] text-quiet mb-2">arriving guests</div>
+           <div class="evidence kept mt-2">${esc(f.job.notes)}</div>`, "border-lime")}
+    ${pane("Who is about to be told", `<div class="big">${f.exposed.count_upcoming}</div>
+      <div class="big-unit mb-3">arriving guests</div>
       ${f.exposed.upcoming.map(g=>`<div class="flex gap-2 text-[13px] py-1 border-b border-ink/5 last:border-0"><span class="font-mono text-muted">${esc(g.arrival)}</span><span class="truncate">${esc(g.guest)}</span></div>`).join("")}`,
       f.exposed.count_upcoming?"border-ink/10":"border-ink/10")}
-  </div>`).join("")}`;
+  </div></div>`).join("")}`;
 }
 
 function inboxView(){
   const d=FOUND.inbox; if(!d){ loadFound("inbox","/api/inbox"); return `<div class="text-sm text-muted">Reading the operations mailbox…</div>`; }
   const K=[["Messages",d.messages],["Unread",d.unread],["Need action",d.needing_action],["Guests affected",d.guests_affected],["In the flat right now",d.guests_in_the_flat_right_now]];
-  return `<div class="text-sm text-quiet mb-4 max-w-[78ch]">Guest chat is the channel everyone watches, and it is the late one. A door code changes on Monday, a neighbour reports a party: none of that arrives in chat.</div>
+  return `<div class="lede mb-4">Guest chat is the channel everyone watches, and it is the late one. A door code changes on Monday, a neighbour reports a party: none of that arrives in chat.</div>
   <div class="flex gap-6 mb-5">${K.map(([l,v])=>`<div class="kpi2"><span class="k-l">${l}</span><span class="k-v">${v}</span></div>`).join("")}</div>
   ${d.items.map(i=>`<div class="rounded-card border ${i.kind==="invoice"?"border-ink/10":"border-lime"} bg-paper p-4 mb-3">
     <div class="flex flex-wrap items-center gap-2">
@@ -433,7 +536,7 @@ function inboxView(){
 function loopsView(){
   const d=FOUND.loops; if(!d){ loadFound("loops","/api/lettable"); return `<div class="text-sm text-muted">Looking for what was started and never finished…</div>`; }
   const loops=d.open_loops||[];
-  return `<div class="text-sm text-quiet mb-4 max-w-[78ch]">Things their own notes say were never closed. Nobody owns these, and nothing is counting the days.</div>
+  return `<div class="lede mb-4">Things their own notes say were never closed. Nobody owns these, and nothing is counting the days.</div>
   ${loops.length?loops.map(l=>`<div class="rounded-card border border-ink/10 bg-paper p-4 mb-3">
     <div class="flex items-center gap-2"><span class="font-mono text-[11px] text-muted">${esc(l.since||"")}</span>
       <span class="text-sm font-medium">${esc(l.what||"")}</span>
@@ -461,7 +564,7 @@ function onboardingView(){
     ["Guests about to be told something false",
       (fl.findings.find(f=>f.headline.includes("contradicted"))||{}).detail?.match(/^\d+/)?.[0]||0,
       "ph-user-focus","accent"]];
-  return `<div class="text-sm text-muted mb-4 max-w-[80ch]">An operator already runs a PMS, a cleaning app, a mailbox and a knowledge base somebody wrote years ago. We read them where they are. Then, before a single guest message is handled, we say what we can already see.</div>
+  return `<div class="lede mb-4">An operator already runs a PMS, a cleaning app, a mailbox and a knowledge base somebody wrote years ago. We read them where they are. Then, before a single guest message is handled, we say what we can already see.</div>
   <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">${kpi.map(([l,v,i,k])=>`<div class="kpi ${k==="accent"?"accent":k==="warn"&&v?"warn":""}"><div class="k-ic"><i class="ph ${i}"></i></div><div class="min-w-0"><div class="text-[11px] text-muted leading-tight">${l}</div><div class="text-xl font-semibold">${v}</div></div></div>`).join("")}</div>
 
   ${fl.findings.length?`<div class="rounded-card border border-ink/10 bg-paper p-4 mb-5">
@@ -514,7 +617,7 @@ function servicesView(){
     ["Arranged so far",SVC.orders.filter(o=>o.state==="confirmed").length,"ph-check-circle",""],
     ["Waiting for a person",pend.length,"ph-hand-palm",pend.length?"warn":""],
     ["Spent (simulated)","€"+SVC.orders.filter(o=>o.state==="confirmed").reduce((a,o)=>a+o.cost_eur,0).toFixed(0),"ph-currency-eur","accent"]];
-  return `<div class="text-sm text-muted mb-4 max-w-[80ch]">Routing a ticket tells a person what to do; these the agents do themselves. The team's card decides: inside its freedom an agent books outright, over its limit the job waits here. Every booking is <b>simulated</b>.</div>
+  return `<div class="lede mb-4">Routing a ticket tells a person what to do; these the agents do themselves. The team's card decides: inside its freedom an agent books outright, over its limit the job waits here. Every booking is <b>simulated</b>.</div>
   <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">${kpi.map(([l,v,i,k])=>`<div class="kpi ${k==="accent"?"accent":k==="warn"&&v?"warn":""}"><div class="k-ic"><i class="ph ${i}"></i></div><div class="min-w-0"><div class="text-[11px] text-muted leading-tight">${l}</div><div class="text-xl font-semibold">${v}</div></div></div>`).join("")}</div>
   ${pend.length?`<div class="rounded-card border border-amber-300 bg-amber-50/60 p-4 mb-5">
     <div class="pill mb-3">Needs a human</div>
@@ -572,7 +675,7 @@ function rulebookView(){
     ["Contested — AI must not guess",c.contested,"ph-warning-diamond","warn"],["Gaps — no written process",c.gap,"ph-question","warn"],
     ["Cases blocked on an open rule",c.debt_cases,"ph-hand-palm",c.debt_cases?"warn":""],["Answered by a human",c.amended,"ph-seal-check","accent"]];
   const tabs=["teams","rules"].map(t=>`<button onclick="rbTab='${t}';render()" class="text-xs px-3 py-1.5 rounded-full ${rbTab===t?"bg-ink text-white":"bg-paper border border-line hover:bg-mist"}">${t==="teams"?"Team profile cards":"Rule ledger"}</button>`).join("");
-  return `<div class="text-sm text-muted mb-4 max-w-[80ch]">Arbio: <i>"What we do not have is the knowledge of what to do in a case… that lives in people's heads."</i>
+  return `<div class="lede mb-4">Arbio: <i>"What we do not have is the knowledge of what to do in a case… that lives in people's heads."</i>
     This is that knowledge, extracted from their own documents with the source quote attached — and it governs what each AI team may do on its own. Edit a card and the next decision changes.</div>
   <div class="grid sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5">${kpi.map(([l,v,i,k])=>`<div class="kpi ${k==="accent"?"accent":k==="warn"&&v?"warn":""}"><div class="k-ic"><i class="ph ${i}"></i></div><div class="min-w-0"><div class="text-[11px] text-muted leading-tight">${l}</div><div class="text-xl font-semibold">${v}</div></div></div>`).join("")}</div>
   <div class="flex items-center gap-2 mb-4">${tabs}<span class="ml-auto text-[11px] text-muted">built ${esc(L.built_at||"")} from ${L.sources.map(esc).join(" + ")}</span></div>
