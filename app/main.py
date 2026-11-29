@@ -177,6 +177,40 @@ class ModelSwitch(BaseModel):
     smart: str | None = None  # Dispatcher model
 
 
+# ---------------------------------------------------------------- services the agents can buy
+from . import services  # noqa: E402
+
+
+@app.get("/api/services")
+def service_catalogue():
+    """What the agents can arrange, what each needs, and who may approve it."""
+    return {"catalogue": services.catalogue(), "orders": services.all_orders(),
+            "pending": services.pending()}
+
+
+class Approval(BaseModel):
+    by: str = "ops"
+    why: str = ""
+
+
+@app.post("/api/services/{order_id}/approve")
+def approve_service(order_id: str, a: Approval):
+    out = services.approve(engine, order_id, a.by)
+    if not out.get("ok"):
+        raise HTTPException(400, out.get("error", "could not approve"))
+    engine.version += 1
+    return out
+
+
+@app.post("/api/services/{order_id}/decline")
+def decline_service(order_id: str, a: Approval):
+    out = services.decline(order_id, a.by, a.why)
+    if not out.get("ok"):
+        raise HTTPException(400, out.get("error", "could not decline"))
+    engine.version += 1
+    return out
+
+
 @app.get("/api/logs")
 def system_logs(after: int = 0, where: str | None = None, limit: int = 300):
     """Trace window for whoever is running the demo. Deliberately NOT on the public mirror:
@@ -466,7 +500,8 @@ from . import autonomy, ledger  # noqa: E402
 @app.get("/api/rulebook")
 def rulebook():
     """The rulebook as the dashboard shows it: team cards (degrees of freedom) + the rule ledger."""
-    return {"teams": autonomy.cards(), "capabilities": autonomy.CAPABILITIES, "ledger": ledger.view()}
+    return {"teams": autonomy.cards(), "capabilities": autonomy.CAPABILITIES, "ledger": ledger.view(),
+            "limits_note": autonomy.AMOUNTS_ARE_OURS}
 
 
 # ---------------------------------------------------------------- read-only public mirror
@@ -519,6 +554,11 @@ def public_graph(rid: str):
     return context_graph(rid)
 
 
+@app.get("/public/api/services")
+def public_services():
+    return service_catalogue()
+
+
 @app.get("/public/api/rulebook")
 def public_api_rulebook():
     return public_rulebook()
@@ -530,7 +570,7 @@ def public_rulebook():
     funnel: the edit, amend and reset endpoints stay on the tailnet so the live demo cannot be changed
     from outside."""
     return {"teams": autonomy.cards(), "capabilities": autonomy.CAPABILITIES, "ledger": ledger.view(),
-            "read_only": True}
+            "limits_note": autonomy.AMOUNTS_ARE_OURS, "read_only": True}
 
 
 @app.get("/public/health")
@@ -847,6 +887,7 @@ def after_call_review(rid: str):
 
 @app.post("/api/reset")
 def reset():
+    services.reset()
     ledger._debt.clear()
     engine.reset()
     video_calls.reset()

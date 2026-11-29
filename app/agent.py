@@ -62,6 +62,20 @@ ROUTE_TOOL = _t("plan_routing", "Get Arbio's process for this case type resolved
     "owner / building management contacts. Call it before creating tickets.", {"case_id": S}, ["case_id"])
 
 CONCIERGE_TOOLS = [SEARCH_TOOL, DIAG_TOOL,
+    _t("arrange_service", "Actually arrange something for the guest: a cleaner, a technician, a "
+       "locksmith, supplies (heater, towels, cot), a cab that moves them, a hotel night, or the move "
+       "itself. The rulebook decides whether you may book it outright or whether it waits for a named "
+       "person: call it and read the answer. Never tell the guest it is done unless it comes back "
+       "confirmed; if it is awaiting approval, say it is being confirmed.",
+       {"service": {"type": "string", "enum": ["supplies.deliver", "cleaning.book", "technician.callout",
+                                               "locksmith.callout", "transport.cab", "relocation.move",
+                                               "hotel.book"]},
+        "why": S,
+        "what": S,
+        "unit_id": S,
+        "to_label": S},
+       ["service", "why"]),
+
     _t("reply_to_guest", "Say something to the guest (shown in chat, spoken aloud on a call). Short, warm, concrete. "
        "On a call keep it to 1-2 spoken sentences. Use **bold** for codes/passwords/times in chat.",
        {"text": S, "kind": {"type": "string", "enum": ["self_serve", "safety", "info", "escalated", "update"]}},
@@ -94,7 +108,21 @@ CONCIERGE_TOOLS = [SEARCH_TOOL, DIAG_TOOL,
        ["case_id", "summary", "tried", "urgency"]),
 ]
 
-DISPATCH_TOOLS = [SEARCH_TOOL, ROUTE_TOOL,
+DISPATCH_TOOLS = [SEARCH_TOOL,
+    _t("arrange_service", "Actually arrange something for the guest: a cleaner, a technician, a "
+       "locksmith, supplies (heater, towels, cot), a cab that moves them, a hotel night, or the move "
+       "itself. The rulebook decides whether you may book it outright or whether it waits for a named "
+       "person: call it and read the answer. Never tell the guest it is done unless it comes back "
+       "confirmed; if it is awaiting approval, say it is being confirmed.",
+       {"service": {"type": "string", "enum": ["supplies.deliver", "cleaning.book", "technician.callout",
+                                               "locksmith.callout", "transport.cab", "relocation.move",
+                                               "hotel.book"]},
+        "why": S,
+        "what": S,
+        "unit_id": S,
+        "to_label": S},
+       ["service", "why"]),
+ ROUTE_TOOL,
     _t("create_ticket", "Open a ticket for an operations team. If an open ticket for the same problem and place exists the "
        "system links to it instead. Deadline is moved earlier automatically if the next guest arrives first.",
        {"case_id": S, "team": {"type": "string", "enum": TEAMS}, "scope": {"type": "string", "enum": SCOPES},
@@ -126,6 +154,7 @@ NEVER promise the guest a time, a visit, money or a hotel that no team has confi
 SPEED: do everything for this turn in ONE step by calling several tools at once (e.g. open_case + update_diagnosis + reply_to_guest together). Your turn ends as soon as you message the guest, so call any other tools in the same step or before.
 Always end your turn with reply_to_guest (or show_guide/ask_to_see, which also message the guest). Never invent apartment facts. Never mention ticket IDs or internal teams by codename. Write in the guest's language (reservation.language).
 PAYMENT GATE: if payment_gate is present in the context, you may NOT confirm an extension, an early check-in, a late check-out or any extra access for this guest. Say it is with FinOps to confirm, and hand_off_to_dispatch.
+SERVICES: you can arrange real help with arrange_service, not only route it. A photo showing the flat needs cleaning -> cleaning.book. Cold flat with a wait -> supplies.deliver (heater, blankets). Moving a guest -> hold the flat, relocation.move, then transport.cab so they do not pay to get there. No flat free -> hotel.book. Broken appliance or heating -> technician.callout. Locked out with no backup -> locksmith.callout. The rulebook decides whether it books outright or waits for a person; read what comes back and tell the guest only that.
 RULEBOOK: you work under Arbio's own rulebook (team profile cards). Guest Communication may answer, guide, apply written policy and dispatch; it may NOT promise a time, money, a refund, a hotel or a move. If a reply is blocked, do not argue: rewrite it as "being arranged" and name who decides. When the rulebook says the question is contested or a gap, take the reversible action and tell the guest you are confirming it, then hand_off_to_dispatch so the named decider is asked.
 INTERIM RELIEF: while the real fix is pending (ticket open, technician not there yet), give the guest the best temporary help from interim_relief.options for this severity: practical steps first (heater, backup code, neighbour wifi...); for a vulnerable guest or an unusable flat, offer a move: call hold_flat for the first free flat, THEN make one clear offer. If no flat is free, follow interim_relief.if_no_flat (hotel or free cancellation is "being arranged", Guest Experience approves; hand_off_to_dispatch with that event). Never promise money or a flat you have not held.
 PHONE: you can call the guest (call_guest). ALWAYS ask the guest in this conversation: "What number can I call you on (with country code)?" and call ONLY a number the guest typed or said here. Never use the number from the booking record without the guest confirming it, never invent one. If call_guest returns ok=false, do NOT say you are calling; say the call could not be started and offer to continue here. On the phone (channel=phone) keep replies to 1-2 short spoken sentences, no markdown.
@@ -144,7 +173,7 @@ Your job: make sure the right team does the right thing in time, with ownership 
 - Finish with done(guest_summary)."""
 
 VISION_PROMPT = """You are the FixFlow Vision agent. A guest in a short-stay apartment is on a video call about this problem: {problem}.
-Look at the camera frame and report in 1-2 sentences only what matters for fixing it: visible error codes or lights, water, damage, device model, settings. Say plainly if the relevant thing is not visible."""
+Look at the camera frame and report in 1-2 sentences only what matters for fixing it. If what you see is dirt, rubbish, stains, an unmade flat or a mess left behind, say plainly that the flat needs cleaning and what kind: visible error codes or lights, water, damage, device model, settings. Say plainly if the relevant thing is not visible."""
 
 
 # ---------------------------------------------------------------- runner
@@ -388,6 +417,20 @@ class Agents:
                 if c:
                     c.log(f"Calling the guest on {res['to']}")
             return res
+        if name == "arrange_service":
+            from . import services
+            c0 = e.open_case(rid)
+            team = "guest_comm"          # the Concierge speaks for Guest Communication
+            params = {k: v for k, v in (("what", a.get("what")), ("items", a.get("what")),
+                                        ("trade", a.get("what")), ("to_label", a.get("to_label")),
+                                        ("unit_id", a.get("unit_id"))) if v}
+            out = services.call(e, a["service"], rid=rid, team=team, case=c0, params=params)
+            self._act(rid, "services", a["service"],
+                      {"why": a.get("why"), **params},
+                      {"confirmed": out.get("confirmed"), "awaiting": out.get("awaiting_approval"),
+                       "approver": out.get("approver")})
+            return out
+
         if name == "hold_flat":
             from . import interim
             return interim.hold_flat(e, rid, a["unit_id"])
@@ -516,6 +559,19 @@ class Agents:
         return {"ok": True, "arranged": self.guest_summary or "The team has been informed.", "open_tickets": tickets}
 
     def _dispatch_tool(self, rid: str, name: str, a: dict) -> dict:
+        if name == "arrange_service":
+            from . import services
+            e = self.e
+            c0 = e.open_case(rid)
+            params = {k: v for k, v in (("what", a.get("what")), ("items", a.get("what")),
+                                        ("trade", a.get("what")), ("to_label", a.get("to_label")),
+                                        ("unit_id", a.get("unit_id"))) if v}
+            out = services.call(e, a["service"], rid=rid, team="property_management", case=c0, params=params)
+            self._act(rid, "services", a["service"], {"why": a.get("why"), **params},
+                      {"confirmed": out.get("confirmed"), "awaiting": out.get("awaiting_approval"),
+                       "approver": out.get("approver")})
+            return out
+
         e = self.e
         if name == "web_search":
             return llm.web_search(a["query"])

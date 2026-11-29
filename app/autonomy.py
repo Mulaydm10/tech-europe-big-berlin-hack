@@ -19,6 +19,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 EDITS = ROOT / "data" / "team_card_edits.json"   # human edits, kept separate from the derived defaults
 
+# Arbio's documents deliberately leave out money ("they leave out money amounts"), so every figure
+# below is ours, an illustration to make the gate demonstrable, not Arbio policy. The cards say so.
+AMOUNTS_ARE_OURS = ("Arbio's documents leave out money amounts, so these limits are our illustration, "
+                    "not their policy. Change them and the next decision changes with them.")
+
 CAPABILITIES = {
     "answer": "Answer the guest with information we hold",
     "guide": "Walk the guest through self-serve steps",
@@ -38,9 +43,11 @@ CAPABILITIES = {
 DEFAULTS: dict[str, dict] = {
     "guest_comm": {
         "label": "Guest Communication", "icon": "ph-chats-circle",
-        "may": ["answer", "guide", "apply_policy", "dispatch"],
-        "may_not": ["commit_time", "commit_money", "relocate", "approve_spend"],
-        "limits": {"spend_eur": 0, "compensation_eur": 0},
+        "may": ["answer", "guide", "apply_policy", "dispatch", "approve_spend"],
+        "may_not": ["commit_time", "commit_money", "relocate"],
+        # petty cash so "fix first" is possible at all: a heater, towels, a cot. Anything larger
+        # still waits for Property Management.
+        "limits": {"spend_eur": 50, "compensation_eur": 0},
         "cite": {"may": "Fix first, compensate second", "may_not": "Compensation",
                  "limits": "Guest Communication decides within set limits"},
         "note": "Stays responsible for the guest even after handing the case to another team.",
