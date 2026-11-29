@@ -7,6 +7,7 @@ Flow: Concierge asks for the guest's number -> call_guest tool -> Vonage outboun
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 import secrets
@@ -77,6 +78,35 @@ async def say(text: str, lang: str, cache: bool = False) -> list[dict]:
             _phrase_cache[(lang, clean)] = aid
         return [{"action": "stream", "streamUrl": [f"{PUBLIC}/api/phone/audio/{aid}.wav"]}]
     return [{"action": "talk", "text": clean[:1500], "language": LANG.get(lang, "en-GB")}]
+
+
+async def start_confirmed(rid: str, to: str, greeting: str, lang: str, tries: int = 6) -> dict:
+    """Start a call and only report success once the handset is really ringing.
+
+    Vonage answers 201 "started" the moment it accepts the request, long before it knows whether
+    the number is reachable. An unreachable handset comes back "failed" with zero duration a second
+    later. Telling a guest "calling you now" for a call that never rang is worse than saying it
+    could not be placed, so the claim waits for the evidence.
+    """
+    out = await start(rid, to, greeting, lang)
+    uuid = out.get("call")
+    if not out.get("ok") or not uuid:
+        return out
+    for _ in range(tries):
+        await asyncio.sleep(1.2)
+        status = await call_status(uuid)
+        if status in ("ringing", "answered", "completed"):
+            return {**out, "status": status}
+        if status in ("failed", "rejected", "unanswered", "busy", "timeout"):
+            from .obs import log
+            log("phone", "call_dropped", rid=rid, status=status)
+            calls.pop(uuid, None)
+            from . import logistics
+            logistics.live_guest_calls.pop(rid, None)
+            return {"ok": False, "status": status, "call": uuid,
+                    "error": f"the network did not connect the call ({status}); "
+                             f"the phone may be off or out of coverage"}
+    return {**out, "status": "started", "unconfirmed": True}
 
 
 def listen(token: str, lang: str) -> dict:

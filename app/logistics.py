@@ -91,7 +91,10 @@ def write_brief(engine, rid: str, ticket) -> str:
 def _post_call(body: dict) -> dict:
     r = httpx.post("https://api.nexmo.com/v1/calls", json=body, timeout=20,
                    headers={"Authorization": "Bearer " + phone._jwt()})
-    return {"status": r.status_code, **(r.json() if r.headers.get("content-type", "").startswith("application/json") else {})}
+    # Vonage's own body carries a "status" too ("started"), which would overwrite the HTTP code
+    # and make every successful call look like a failure. Keep ours under a key it cannot collide with.
+    body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+    return {"http": r.status_code, **body}
 
 
 def brief_and_connect(engine, rid: str, ticket_id: str, auto: bool = False) -> dict:
@@ -117,14 +120,15 @@ def brief_and_connect(engine, rid: str, ticket_id: str, auto: bool = False) -> d
     res = _post_call({"to": [{"type": "phone", "number": phone.normalize(number)}], "ncco": ncco,
                       **({"from": {"type": "phone", "number": phone.normalize(frm)}} if frm else {"random_from_number": True}),
                       "event_url": [f"{phone.PUBLIC}/api/phone/brief/{token}/event"]})
-    ok = res.get("status") in (200, 201)
+    ok = res.get("http") in (200, 201)
     briefs[token] = {"rid": rid, "ticket": ticket_id, "person": tk.assignee, "conv": conversation_name(rid),
                      "status": "calling" if ok else "failed", "brief": brief, "at": time.time(), "call": res.get("uuid")}
     tk.log(f"{'Auto: ' if auto else ''}AI called {tk.assignee} to brief them" + ("" if ok else f" (failed: {res})"), "phone")
     engine.activity.append({"at": engine.now().isoformat(), "rid": rid, "agent": "logistics", "tool": "brief_call",
                             "input": {"person": tk.assignee, "ticket": ticket_id}, "result": {"ok": ok}})
     engine.version += 1
-    return {"ok": ok, "token": token, "person": tk.assignee, "brief": brief, "vonage": res.get("status")}
+    return {"ok": ok, "token": token, "person": tk.assignee, "brief": brief,
+            "vonage": res.get("status"), "http": res.get("http"), "call": res.get("uuid")}
 
 
 def merge(engine, token: str) -> list[dict]:

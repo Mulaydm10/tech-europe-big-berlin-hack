@@ -88,12 +88,23 @@ function hops(a,S){ const t=a.tool, i=a.input||{}, r=a.result||{};
     if(t==="hand_off_to_dispatch") return [["concierge","decision"],["decision","dispatcher"]]; return [["guest","concierge"]]; }
   if(a.agent==="dispatcher"){ if(team) return [["dispatcher","t_"+team]]; return [["decision","dispatcher"]]; }
   return []; }
+// The Watcher re-reports the same conflict on every tick, so its actions string arrives as the
+// same sentence twenty times over. One line per distinct finding, with a count.
+function tidy(raw){
+  const parts = String(raw||"").split(/,\s*/).map(x=>x.trim()).filter(Boolean);
+  if (!parts.length) return "";
+  const seen = new Map();
+  for (const part of parts) seen.set(part, (seen.get(part)||0) + 1);
+  const rows = [...seen].slice(0,3).map(([text,n]) => esc(text) + (n>1 ? ` <em>&times;${n}</em>` : ""));
+  const rest = seen.size - rows.length;
+  return rows.join(", ") + (rest>0 ? ` <em>and ${rest} more</em>` : "");
+}
 function say(a){ const i=a.input||{}, r=a.result||{};
   const who={concierge:["ph-chat-circle-text","Concierge"],dispatcher:["ph-path","Dispatcher"],vision:["ph-eye","Vision"],human:["ph-headset","Colleague"],phone:["ph-phone","Phone line"],logistics:["ph-phone-call","Logistics"],worker:["ph-wrench","Ticket worker"],call:["ph-phone","Call"],openjev:["ph-git-fork","OpenJev"],watcher:["ph-timer","Watcher"],world:["ph-broadcast","Outside world"]}[a.agent]||["ph-dot","?"];
   const what={reply_to_guest:"replied to the guest",show_guide:"sent a video guide",ask_to_see:"asked to see it on camera",open_case:"opened a case",web_search:`searched “${esc((i.query||"").slice(0,46))}”`,
     update_diagnosis:"updated the diagnosis",hand_off_to_dispatch:"handed off to dispatch",plan_routing:"planned the routing",create_ticket:`opened a ticket for ${esc(TL[i.team]||i.team||"")}`,
     update_ticket:"updated a ticket",resolve_case:"resolved the case",change_checkout:"moved the checkout",look:"looked at the camera",done:"finished routing",
-    tick:esc(i.actions||"follow-up"),hold_flat:`held a flat for relocation`,joined_call:"joined the live call; AI paused",call_answered:"call answered by the guest",call_completed:"call ended",call_failed:"call failed",call_busy:"guest's line was busy",call_unanswered:"call not answered",call_guest:"is calling the guest",video_invite:"sent a video-call link by SMS",call_owner:`called ${esc((i.person||"").split(" ")[0])} to work the ticket`,committed:`${esc((i.person||"").split(" ")[0])} committed${r.eta?" for "+esc(r.eta):""}${r.needs_approval?" (needs approval)":""}`,started:`started (${esc(i.channel||"call")})`,ended:"ended",haru_said:`Mia (Haru) said “${esc((i.text||"").slice(0,60))}”`,gradium_said:`agents said (Gradium) “${esc((i.text||"").slice(0,60))}”`,brief_call:`called ${esc((i.person||"").split(" ")[0])} to brief them`,merge:`merged ${esc((i.person||"").split(" ")[0])} into the guest's call`,classify:`classified the case as ${esc((i.openjev||""))}`,dispatch:`routed to ${esc(TL[i.team]||i.team||"")} in one step`,conflict_scan:esc(i.actions||"conflict scan")}[a.tool]||esc(a.tool.replace(/_/g," "));
+    tick:tidy(i.actions)||"follow-up",hold_flat:`held a flat for relocation`,joined_call:"joined the live call; AI paused",call_answered:"call answered by the guest",call_completed:"call ended",call_failed:"call failed",call_busy:"guest's line was busy",call_unanswered:"call not answered",call_guest:"is calling the guest",video_invite:"sent a video-call link by SMS",call_owner:`called ${esc((i.person||"").split(" ")[0])} to work the ticket`,committed:`${esc((i.person||"").split(" ")[0])} committed${r.eta?" for "+esc(r.eta):""}${r.needs_approval?" (needs approval)":""}`,started:`started (${esc(i.channel||"call")})`,ended:"ended",haru_said:`Mia (Haru) said “${esc((i.text||"").slice(0,60))}”`,gradium_said:`agents said (Gradium) “${esc((i.text||"").slice(0,60))}”`,brief_call:`called ${esc((i.person||"").split(" ")[0])} to brief them`,merge:`merged ${esc((i.person||"").split(" ")[0])} into the guest's call`,classify:`classified the case as ${esc((i.openjev||""))}`,dispatch:`routed to ${esc(TL[i.team]||i.team||"")} in one step`,conflict_scan:tidy(i.actions)||"conflict scan"}[a.tool]||esc(a.tool.replace(/_/g," "));
   const dur=a.ms!=null?`<span class="dur">${(a.ms/1000).toFixed(1)}s</span>`:"";
   return `<i class="ph ${who[0]}"></i><span class="flex-1"><b>${who[1]}</b> ${what}${r.linked_to_existing?" <em>(linked)</em>":""}${r.error?' <em class="err">tool error</em>':""}</span>${dur}`; }
 function pushLog(html){ log.unshift(html); log=log.slice(0,40); const ol=document.getElementById("flowLog"); if(!ol) return;

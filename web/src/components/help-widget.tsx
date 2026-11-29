@@ -46,6 +46,16 @@ function speak(text: string, language: string) {
 export function HelpWidget() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+
+  // A QR on the table should land somebody IN the conversation, not next to a button they have
+  // to find. ?chat=1 (or #chat) opens the panel on arrival. Read from window rather than
+  // useSearchParams so the page needs no Suspense boundary.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const wants = new URLSearchParams(window.location.search).get("chat") === "1"
+      || window.location.hash === "#chat";
+    if (wants) setOpen(true);
+  }, []);
   const [stayId, setStayId] = useState("lena");
   const [data, setData] = useState<GuestSnapshot | null>(null);
   const [draft, setDraft] = useState("");

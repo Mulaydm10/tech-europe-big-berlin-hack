@@ -526,11 +526,11 @@ class Agents:
             from . import phone
             lang = e.reservations[rid].get("language", "en")
             try:
-                res = asyncio.run(phone.start(rid, a["phone_number"], a["greeting"], lang))
+                res = asyncio.run(phone.start_confirmed(rid, a["phone_number"], a["greeting"], lang))
             except RuntimeError:  # already inside an event loop
                 import concurrent.futures
                 with concurrent.futures.ThreadPoolExecutor(1) as ex:
-                    res = ex.submit(asyncio.run, phone.start(rid, a["phone_number"], a["greeting"], lang)).result()
+                    res = ex.submit(asyncio.run, phone.start_confirmed(rid, a["phone_number"], a["greeting"], lang)).result()
             if res.get("ok"):
                 e.channel[rid] = "phone"
                 c = e.open_case(rid)

@@ -91,7 +91,7 @@ def brief_on_arrival(engine, tid: str) -> dict:
                                 **({"from": {"type": "phone", "number": phone.normalize(frm)}} if frm
                                    else {"random_from_number": True}),
                                 "event_url": [f"{phone.PUBLIC}/api/phone/work/{token}/event"]})
-    ok = res.get("status") in (200, 201)
+    ok = res.get("http") in (200, 201)
     _state(tk)["arrival_briefed"] = True
     tk.log(("Briefed " + tk.assignee + " on arrival" if ok else f"Arrival brief failed: {res}"), "worker")
     log("worker", "arrival_brief", ticket=tid, person=tk.assignee, ok=ok,
@@ -118,7 +118,7 @@ def work(engine, tid: str, why: str = "new ticket") -> dict:
     res = logistics._post_call({"to": [{"type": "phone", "number": phone.normalize(number)}], "ncco": ncco,
                                 **({"from": {"type": "phone", "number": phone.normalize(frm)}} if frm else {"random_from_number": True}),
                                 "event_url": [f"{phone.PUBLIC}/api/phone/work/{token}/event"]})
-    ok = res.get("status") in (200, 201)
+    ok = res.get("http") in (200, 201)
     jobs[token] = {"ticket": tid, "person": tk.assignee, "at": time.time(), "rid": rid}
     tk.log(f"Ticket worker called {tk.assignee} ({why}, attempt {w['attempts']})" + ("" if ok else f": failed {res}"), "worker")
     if not ok:
