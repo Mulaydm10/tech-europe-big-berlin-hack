@@ -17,7 +17,7 @@
   body{font-family:Inter,system-ui,sans-serif;letter-spacing:-.005em;background:#f7f6f3;color:#121212}
   .font-mono,#clock{font-family:"IBM Plex Mono",ui-monospace,monospace}
   .mono{font-family:"IBM Plex Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;font-size:11px}
-  .pill{display:inline-flex;align-items:center;border-radius:6px;background:#ddf299;color:#121212;padding:3px 10px;font-family:"IBM Plex Mono",monospace;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+  .pill{display:inline-flex;align-self:flex-start;width:fit-content;align-items:center;border-radius:6px;background:#ddf299;color:#121212;padding:3px 10px;font-family:"IBM Plex Mono",monospace;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
   button,a,tr,.node rect,.edge{transition:all .5s cubic-bezier(.32,.72,0,1)}
   button:active{transform:scale(.98)}
   /* Live agent map (dark stage, one accent: emerald) */
@@ -88,7 +88,7 @@
   .t-body{font-size:14px;line-height:1.55}
   .t-micro{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.09em;
            text-transform:uppercase;color:#939393}
-  .lede{font-size:15px;line-height:1.6;color:#3f3f3f;max-width:72ch}
+  .lede{font-size:15px;line-height:1.5;color:#939393;max-width:62ch;letter-spacing:-.005em}
 
   /* the evidence rule: the anchor. A hairline and a quiet ground, so a quoted
      sentence reads as a source rather than as a styled box. */
@@ -159,7 +159,7 @@
   .cta:hover .well{transform:translate(2px,-1px) scale(1.06);background:rgba(221,242,153,.9);color:#121212}
 
   /* eyebrow: microscopic, wide-tracked, sits above a heading rather than beside it */
-  .eyebrow{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
+  .eyebrow{display:inline-flex;align-self:flex-start;width:fit-content;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
            background:#f3f3f3;color:#3f3f3f;font-family:"IBM Plex Mono",monospace;
            font-size:10px;letter-spacing:.18em;text-transform:uppercase}
   .eyebrow.lime{background:#ddf299;color:#121212}
@@ -169,6 +169,56 @@
   #view > *{animation:riseIn .5s var(--ease) both}
   #view > *:nth-child(2){animation-delay:.04s}
   #view > *:nth-child(3){animation-delay:.08s}
+
+
+  /* ----- gloss and air -----------------------------------------------------
+     Surfaces get a light source: a vertical gradient, a hairline highlight on
+     the top edge, and a soft specular sweep on hover. Controls get room.     */
+
+  /* every control breathes, and reads as a physical key */
+  .btn, button.px-3, button.px-4, .sub, .cta, .pillbtn{
+    --gloss: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,0));
+  }
+  .key{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:9px;
+       height:40px;padding:0 20px;border-radius:999px;font-size:13px;letter-spacing:-.005em;
+       background:linear-gradient(180deg,#ffffff,#f6f6f4);
+       box-shadow:inset 0 1px 0 #fff, 0 0 0 1px rgba(18,18,18,.07),
+                  0 1px 2px rgba(18,18,18,.04), 0 10px 22px -16px rgba(18,18,18,.35);
+       overflow:hidden;transition:transform .22s var(--ease),box-shadow .35s var(--ease)}
+  .key:hover{box-shadow:inset 0 1px 0 #fff, 0 0 0 1px rgba(18,18,18,.1),
+                        0 2px 4px rgba(18,18,18,.05), 0 16px 30px -18px rgba(18,18,18,.4)}
+  .key:active{transform:scale(.985)}
+  /* the specular sweep: a highlight that travels once across the surface */
+  .key::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+               background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.75) 46%,transparent 62%);
+               transform:translateX(-120%);transition:transform .75s var(--ease)}
+  .key:hover::before{transform:translateX(120%)}
+
+  .key-dark{background:linear-gradient(180deg,#232323,#121212);color:#fff;
+            box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 0 0 1px rgba(18,18,18,.9),
+                       0 10px 26px -14px rgba(18,18,18,.65)}
+  .key-dark:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.2), 0 0 0 1px #000,
+                             0 16px 34px -16px rgba(18,18,18,.8)}
+  .key-lime{background:linear-gradient(180deg,#e8fab4,#ddf299);color:#121212;
+            box-shadow:inset 0 1px 0 rgba(255,255,255,.85), 0 0 0 1px rgba(143,191,47,.35),
+                       0 10px 24px -14px rgba(143,191,47,.6)}
+
+  /* panels catch the same light */
+  .sheet, .bezel > .core{
+    background:linear-gradient(180deg,#ffffff,#fcfcfb);
+    box-shadow:inset 0 1px 0 #fff, 0 0 0 1px rgba(18,18,18,.055),
+               0 2px 4px rgba(18,18,18,.02), 0 20px 44px -30px rgba(18,18,18,.28)}
+  .bezel{background:linear-gradient(180deg,rgba(18,18,18,.055),rgba(18,18,18,.025));padding:7px}
+  .kpi, .kpi2{transition:opacity .3s var(--ease)}
+
+  /* the step row sits on a faint sheen rather than a flat bar */
+  header{background:linear-gradient(180deg,#ffffff,#fcfcfb)}
+  #kpibar{background:linear-gradient(180deg,rgba(243,243,243,.55),rgba(243,243,243,.25))}
+
+  /* more air between things, since the user asked for room */
+  #scroller{padding:28px 28px 72px}
+  #substeps{gap:8px;padding-bottom:12px}
+  .sheet{padding:22px}
 
   /* the five steps: their structure, our ink and lime */
   .step{display:flex;align-items:center;gap:8px;padding:8px 14px 10px;border-bottom:2px solid transparent;white-space:nowrap;
@@ -181,8 +231,10 @@
   .step-l{font-size:14px;font-weight:500}
   .sub{padding:6px 12px;min-height:30px;display:inline-flex;align-items:center;border-radius:999px;font-size:12.5px;color:#3f3f3f;white-space:nowrap;
        transition:all .3s cubic-bezier(.32,.72,0,1)}
-  .sub:hover{background:#f3f3f3}
-  .sub.on{background:#121212;color:#fff}
+  .sub:hover{background:linear-gradient(180deg,#fff,#f3f3f3);
+             box-shadow:inset 0 1px 0 #fff, 0 0 0 1px rgba(18,18,18,.06)}
+  .sub.on{background:linear-gradient(180deg,#232323,#121212);color:#fff;
+          box-shadow:inset 0 1px 0 rgba(255,255,255,.15), 0 6px 16px -10px rgba(18,18,18,.6)}
   .sub-n{margin-left:6px;font-family:"IBM Plex Mono",monospace;font-size:10px;opacity:.75}
   .kpi2{display:flex;align-items:baseline;gap:7px;white-space:nowrap}
   .kpi2 .k-l{font-size:11px;color:#939393}
@@ -267,11 +319,9 @@
 
 <!-- small, like theirs: an assistant that does not take a panel -->
 <div class="fixed bottom-4 right-4 z-40 flex items-center gap-2">
-  <button onclick="resetDemo()" title="Reset the sample world"
-    class="h-9 px-3 rounded-full bg-paper border border-ink/10 mono text-quiet hover:bg-mist shadow-sm">Reset</button>
-  <a href="/guest" target="_blank"
-    class="h-9 px-3 rounded-full bg-paper border border-ink/10 mono text-quiet hover:bg-mist shadow-sm grid place-items-center">Guest view ↗</a>
-  <button onclick="openWidget()" class="cta mono shadow-sm">
+  <button onclick="resetDemo()" title="Reset the sample world" class="key mono text-quiet">Reset</button>
+  <a href="/guest" target="_blank" class="key mono text-quiet">Guest view <span class="opacity-60">↗</span></a>
+  <button onclick="openWidget()" class="key key-dark mono">
     Open the chat<span class="well">↗</span></button>
 </div>
 <div id="teams" class="hidden"></div>
@@ -476,6 +526,7 @@ function board(tk){
     </div>`).join("")}</div></div>`}).join("")}</div>`;
 }
 
+const plain=t=>String(t||"").replace(/\*\*|__/g,"");
 let FOUND={};
 async function loadFound(key, url){
   if(FOUND[key]) return FOUND[key];
@@ -493,16 +544,16 @@ function pane(title, body, tone){
 function staleView(){
   const d=FOUND.stale; if(!d){ loadFound("stale","/api/knowledge/audit"); return `<div class="text-sm text-muted">Reconciling what you have written against what you have done…</div>`; }
   if(!d.findings.length) return `<div class="text-sm text-quiet">Nothing in the knowledge base is contradicted by a later job. That is the good outcome.</div>`;
-  return `<div class="lede mb-5">Not staleness by age. A specific job, or a specific piece of post, that contradicts a specific sentence an article is about to say to a named guest.</div>
+  return `<div class="lede mb-5">What you wrote, against what you actually did.</div>
   ${d.findings.map(f=>`<div class="bezel mb-4"><div class="core grid lg:grid-cols-3 gap-px" style="background:rgba(18,18,18,.06);overflow:hidden">
-    ${pane("What it says", `<div class="text-[12px] text-muted mb-1">${esc(f.article.title)} · revision ${f.article.revision} · written ${esc(f.article.written||"")}</div>
+    ${pane("What it says", `<div class="t-micro mb-2">${esc(f.article.title)} · rev ${f.article.revision}</div>
       <div class="evidence killed"><span class="strike">${esc(f.quote||f.article_says.join(", "))}</span></div>`, "border-ink/10")}
     ${pane(f.kind==="mail_invalidates_article"?"What the post says":"What was actually done",
       f.kind==="mail_invalidates_article"
         ? `<div class="text-[12px] text-muted mb-1">${esc(f.mail.subject)}</div>
            <div class="text-sm">${esc(f.mail.from||"")} · ${esc(f.mail.received)} ${f.mail.read?"":`<span class="st gap ml-1">unread</span>`}</div>
            <div class="mt-2 big" style="font-size:30px">${f.reality_is.map(esc).join(", ")}</div>
-           <div class="text-[12px] text-quiet mt-1">valid from ${esc(f.mail.effective||"")}</div>`
+           <div class="big-unit">from ${esc(f.mail.effective||"")}</div>`
         : `<div class="text-[12px] text-muted mb-1">job ${f.job.id} · ${esc(f.job.on)}</div>
            <div class="text-sm font-medium">${esc(f.job.name)}</div>
            <div class="evidence kept mt-2">${esc(f.job.notes)}</div>`, "border-lime")}
@@ -516,7 +567,7 @@ function staleView(){
 function inboxView(){
   const d=FOUND.inbox; if(!d){ loadFound("inbox","/api/inbox"); return `<div class="text-sm text-muted">Reading the operations mailbox…</div>`; }
   const K=[["Messages",d.messages],["Unread",d.unread],["Need action",d.needing_action],["Guests affected",d.guests_affected],["In the flat right now",d.guests_in_the_flat_right_now]];
-  return `<div class="lede mb-4">Guest chat is the channel everyone watches, and it is the late one. A door code changes on Monday, a neighbour reports a party: none of that arrives in chat.</div>
+  return `<div class="lede mb-4">The problems that never arrive in guest chat.</div>
   <div class="flex gap-6 mb-5">${K.map(([l,v])=>`<div class="kpi2"><span class="k-l">${l}</span><span class="k-v">${v}</span></div>`).join("")}</div>
   ${d.items.map(i=>`<div class="rounded-card border ${i.kind==="invoice"?"border-ink/10":"border-lime"} bg-paper p-4 mb-3">
     <div class="flex flex-wrap items-center gap-2">
@@ -525,8 +576,7 @@ function inboxView(){
       <span class="text-sm font-medium truncate">${esc(i.subject)}</span>
       <span class="ml-auto font-mono text-[11px] text-muted">${esc(i.received)}</span>
     </div>
-    <div class="text-[12.5px] text-quiet mt-1">${esc(i.sender)} · ${esc(i.sender_kind.replace(/_/g," "))} → owned by <b>${esc(i.owner.replace(/_/g," "))}</b></div>
-    <div class="text-[13px] mt-1">${esc(i.means)}</div>
+    <div class="t-micro mt-1.5">${esc(i.sender)} → ${esc(i.owner.replace(/_/g," "))}</div>
     ${Object.keys(i.facts||{}).length?`<div class="quote mt-2">${Object.entries(i.facts).map(([k,v])=>`${esc(k.replace(/_/g," "))}: <b>${esc(String(v))}</b>`).join(" · ")}</div>`:""}
     ${i.guests.length?`<div class="mt-2 text-[12.5px]"><b>${i.guests.length}</b> guests in ${i.units.length} flat(s):
       ${i.guests.slice(0,4).map(g=>`<span class="inline-block mr-2">${esc(g.guest)} <span class="text-muted font-mono">${esc(g.arrival)}</span>${g.in_flat_now?` <span class="st gap">here now</span>`:""}</span>`).join("")}</div>`:""}
@@ -536,7 +586,7 @@ function inboxView(){
 function loopsView(){
   const d=FOUND.loops; if(!d){ loadFound("loops","/api/lettable"); return `<div class="text-sm text-muted">Looking for what was started and never finished…</div>`; }
   const loops=d.open_loops||[];
-  return `<div class="lede mb-4">Things their own notes say were never closed. Nobody owns these, and nothing is counting the days.</div>
+  return `<div class="lede mb-4">Started, never finished. Nobody is counting the days.</div>
   ${loops.length?loops.map(l=>`<div class="rounded-card border border-ink/10 bg-paper p-4 mb-3">
     <div class="flex items-center gap-2"><span class="font-mono text-[11px] text-muted">${esc(l.since||"")}</span>
       <span class="text-sm font-medium">${esc(l.what||"")}</span>
@@ -564,7 +614,7 @@ function onboardingView(){
     ["Guests about to be told something false",
       (fl.findings.find(f=>f.headline.includes("contradicted"))||{}).detail?.match(/^\d+/)?.[0]||0,
       "ph-user-focus","accent"]];
-  return `<div class="lede mb-4">An operator already runs a PMS, a cleaning app, a mailbox and a knowledge base somebody wrote years ago. We read them where they are. Then, before a single guest message is handled, we say what we can already see.</div>
+  return `<div class="lede mb-4">We read the systems you already run.</div>
   <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">${kpi.map(([l,v,i,k])=>`<div class="kpi ${k==="accent"?"accent":k==="warn"&&v?"warn":""}"><div class="k-ic"><i class="ph ${i}"></i></div><div class="min-w-0"><div class="text-[11px] text-muted leading-tight">${l}</div><div class="text-xl font-semibold">${v}</div></div></div>`).join("")}</div>
 
   ${fl.findings.length?`<div class="rounded-card border border-ink/10 bg-paper p-4 mb-5">
@@ -582,7 +632,7 @@ function onboardingView(){
   </div>`:""}
 
   <div class="flex items-center gap-2 mb-3">
-    <button onclick="onbAct('all','connect')" class="text-xs px-3 py-1.5 rounded-md bg-ink text-white">Connect everything</button>
+    <button onclick="onbAct('all','connect')" class="key key-dark mono" style="height:32px;padding:0 16px">Connect everything</button>
     <span class="text-[12px] text-quiet">${st.ready?"Everything we need is connected.":"Missing: "+st.blocked_by.map(b=>esc(b.label)).join(", ")}</span>
   </div>
   <div class="grid md:grid-cols-2 gap-3">
@@ -617,7 +667,7 @@ function servicesView(){
     ["Arranged so far",SVC.orders.filter(o=>o.state==="confirmed").length,"ph-check-circle",""],
     ["Waiting for a person",pend.length,"ph-hand-palm",pend.length?"warn":""],
     ["Spent (simulated)","€"+SVC.orders.filter(o=>o.state==="confirmed").reduce((a,o)=>a+o.cost_eur,0).toFixed(0),"ph-currency-eur","accent"]];
-  return `<div class="lede mb-4">Routing a ticket tells a person what to do; these the agents do themselves. The team's card decides: inside its freedom an agent books outright, over its limit the job waits here. Every booking is <b>simulated</b>.</div>
+  return `<div class="lede mb-4">What the agents can buy themselves. Over the limit, it waits here.</div>
   <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">${kpi.map(([l,v,i,k])=>`<div class="kpi ${k==="accent"?"accent":k==="warn"&&v?"warn":""}"><div class="k-ic"><i class="ph ${i}"></i></div><div class="min-w-0"><div class="text-[11px] text-muted leading-tight">${l}</div><div class="text-xl font-semibold">${v}</div></div></div>`).join("")}</div>
   ${pend.length?`<div class="rounded-card border border-amber-300 bg-amber-50/60 p-4 mb-5">
     <div class="pill mb-3">Needs a human</div>
@@ -627,8 +677,8 @@ function servicesView(){
       <span class="font-mono text-[11px]">€${o.cost_eur.toFixed(0)}</span>
       <span class="text-[12px] text-quiet">${esc(o.team)} asked · ${esc(o.approver||"")} decides</span>
       <span class="ml-auto flex gap-2">
-        <button onclick="svcAct('${o.id}','approve')" class="text-xs px-3 py-1.5 rounded-md bg-ink text-white">Approve</button>
-        <button onclick="svcAct('${o.id}','decline')" class="text-xs px-3 py-1.5 rounded-md bg-paper border border-line">Decline</button>
+        <button onclick="svcAct('${o.id}','approve')" class="key key-dark mono" style="height:32px;padding:0 16px">Approve</button>
+        <button onclick="svcAct('${o.id}','decline')" class="key mono" style="height:32px;padding:0 16px">Decline</button>
       </span></div>`).join("")}
   </div>`:""}
   <div class="grid lg:grid-cols-2 gap-4">
@@ -675,8 +725,7 @@ function rulebookView(){
     ["Contested — AI must not guess",c.contested,"ph-warning-diamond","warn"],["Gaps — no written process",c.gap,"ph-question","warn"],
     ["Cases blocked on an open rule",c.debt_cases,"ph-hand-palm",c.debt_cases?"warn":""],["Answered by a human",c.amended,"ph-seal-check","accent"]];
   const tabs=["teams","rules"].map(t=>`<button onclick="rbTab='${t}';render()" class="text-xs px-3 py-1.5 rounded-full ${rbTab===t?"bg-ink text-white":"bg-paper border border-line hover:bg-mist"}">${t==="teams"?"Team profile cards":"Rule ledger"}</button>`).join("");
-  return `<div class="lede mb-4">Arbio: <i>"What we do not have is the knowledge of what to do in a case… that lives in people's heads."</i>
-    This is that knowledge, extracted from their own documents with the source quote attached — and it governs what each AI team may do on its own. Edit a card and the next decision changes.</div>
+  return `<div class="lede mb-4">Their own written rules, with the sentence each came from. Edit a card, the next decision changes.</div>
   <div class="grid sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5">${kpi.map(([l,v,i,k])=>`<div class="kpi ${k==="accent"?"accent":k==="warn"&&v?"warn":""}"><div class="k-ic"><i class="ph ${i}"></i></div><div class="min-w-0"><div class="text-[11px] text-muted leading-tight">${l}</div><div class="text-xl font-semibold">${v}</div></div></div>`).join("")}</div>
   <div class="flex items-center gap-2 mb-4">${tabs}<span class="ml-auto text-[11px] text-muted">built ${esc(L.built_at||"")} from ${L.sources.map(esc).join(" + ")}</span></div>
   ${rbTab==="teams"?rbTeams():rbRules()}`;
@@ -696,7 +745,7 @@ function rbTeams(){
         <label>Spend limit €<input type="number" value="${c.limits.spend_eur}" onchange="rbLimit('${k}','spend_eur',this.value)" class="w-20 ml-1 border border-line rounded px-1.5 py-0.5"></label>
         <label>Compensation €<input type="number" value="${c.limits.compensation_eur}" onchange="rbLimit('${k}','compensation_eur',this.value)" class="w-20 ml-1 border border-line rounded px-1.5 py-0.5"></label></div>
       ${c.note?`<div class="text-[11px] text-muted">${esc(c.note)}</div>`:""}
-      ${Object.entries(src).map(([f,s])=>`<div class="rb-src">“${esc(s.quote)}” <span class="not-italic text-muted">— ${esc(s.doc)} · ${esc(s.section)} · ${esc(s.rule)}</span></div>`).join("")}
+      ${Object.entries(src).map(([f,s])=>`<div class="rb-src">“${esc(plain(s.quote))}” <span class="not-italic text-muted">— ${esc(s.doc)} · ${esc(s.section)} · ${esc(s.rule)}</span></div>`).join("")}
     </div>`}).join("")}</div>`;
 }
 function rbRules(){
@@ -714,7 +763,7 @@ function rbRules(){
     ${r.then?`<div class="text-sm"><b>THEN</b> ${esc(r.then)}</div>`:""}
     ${r.because?`<div class="text-[12px] text-muted"><b>BECAUSE</b> ${esc(r.because)}</div>`:""}
     ${r.note?`<div class="text-[11.5px] text-amber-800 mt-1">⚠ ${esc(r.note)}</div>`:""}
-    <div class="quote mt-2">“${esc(r.source.quote)}”<div class="text-[10px] text-muted mt-1 not-italic">${esc(r.source.doc)} · ${esc(r.source.section)}${r.source.written?" · written "+esc(r.source.written):""}${r.source.author?" · "+esc(r.source.author):""}</div></div>
+    <div class="evidence mt-2">“${esc(plain(r.source.quote))}”<div class="text-[10px] text-muted mt-1 not-italic">${esc(r.source.doc)} · ${esc(r.source.section)}${r.source.written?" · written "+esc(r.source.written):""}${r.source.author?" · "+esc(r.source.author):""}</div></div>
     ${(r.amendments||[]).map(am=>`<div class="mt-2 text-[11.5px] bg-lime/30 border border-lime rounded-lg p-2"><b>Answered by ${esc(am.by)}</b> · ${esc(am.at)}<div>${esc(am.answer)}</div></div>`).join("")}
     ${["contested","gap"].includes(r.status)&&!(r.amendments||[]).length?`<div class="mt-2 flex gap-2">
       <input id="am-${r.id}" placeholder="${esc(r.decider||"Decider")}: settle this…" class="flex-1 text-xs border border-line rounded-md px-2 py-1.5">
