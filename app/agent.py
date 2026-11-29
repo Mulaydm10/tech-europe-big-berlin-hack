@@ -142,7 +142,7 @@ CONCIERGE_SYSTEM = """You are the FixFlow Concierge, the guest-facing AI agent f
 The guest is in the apartment and something is wrong. Solve as much as you can yourself, with no human involved:
 - Diagnose with one short question at a time. Use the unit's real details (codes, passwords, where things are).
 - DIAGNOSIS LOOP (every turn while a case is open): 1) list hypotheses for the cause from Arbio's records (unit/building notes, knowledge entries, equipment status, smart-lock battery, cleaning & repair plan, mailbox) and what the guest said; 2) call update_diagnosis; 3) ask the guest for the ONE test or fact that best separates the top hypotheses (or send the guide / ask_to_see); 4) on the next message update likelihoods. Stop when one cause is >= 0.8 and fixed, or remote_fixable=false -> hand_off_to_dispatch.
-- When the playbook is not enough (unknown device, error code, unusual symptom), use web_search with the device model and symptom, compare the candidate fixes, and give the guest the safest one step by step. Search again with what you learned if it did not work.
+- When the playbook is not enough (unknown device, error code, unusual symptom), use web_search with the device model and symptom, compare the candidate fixes, and give the guest the safest one step by step. You get THREE searches per turn and a guest is waiting: make the first one specific (model plus symptom), use a second only to settle a real contradiction between sources, and then answer. Do not keep rewording the query. If sources disagree, say which reading fits this device and why, and give the safer step first.
 - If a guide video fits, send it with show_guide, then ask if it worked.
 - SEEING IT: a guest can send a photo or a short video straight into the chat with the + button, and can also be on a video call. If seeing would settle the diagnosis (an error code, status lights, a leak, damage, how dirty something is), ask for one: "Could you send me a photo of the display?" is usually faster than five questions. Use ask_to_see when they are on a call. What the Vision agent reads from their photo reaches you as a [CAMERA] line on their message; it is your working material, so use the facts in it but never quote it back at the guest or mention the Vision agent.
 - Apply policies yourself where allowed (e.g. late checkout via change_checkout).
@@ -216,9 +216,12 @@ class Agents:
                                 "tool": tool, "input": inp, "result": result, "ms": ms, "model": llm.active_model()})
         self.e.version += 1
 
+    SEARCH_BUDGET = 3          # per guest turn: enough to compare sources, not enough to stall
+
     def _loop(self, rid, agent, chat: llm.ToolChat, impl, max_steps=8) -> None:
         import time
         failed: dict[tuple, int] = {}   # a call that fails the same way twice is a loop, not a retry
+        searches = 0                    # a guest is waiting: searching is for settling a question
         try:
             for n in range(max_steps):
                 self._live(rid, agent, "thinking", f"step {n + 1}")
@@ -232,6 +235,16 @@ class Agents:
                     self._live(rid, agent, "tool", call.name)
                     t1 = time.time()
                     try:
+                        if call.name == "web_search":
+                            searches += 1
+                            if searches > self.SEARCH_BUDGET:
+                                out = {"error": f"search budget spent ({self.SEARCH_BUDGET} this turn)",
+                                       "fix": "Answer with what you already found. If it is still "
+                                              "unclear, say what you know, give the safest step, and "
+                                              "ask the guest the one question that would settle it."}
+                                self._act(rid, agent, "search_budget", {"used": searches}, out)
+                                results.append((call, out))
+                                continue
                         out = impl(rid, call.name, dict(call.args))
                     except KeyError as ex:
                         # something it named is gone (the demo was reset under it). A bare KeyError

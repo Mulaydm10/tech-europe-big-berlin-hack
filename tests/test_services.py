@@ -89,3 +89,32 @@ def test_everything_is_marked_simulated():
                         params={"what": "full clean after a messy departure"})
     assert out["simulated"] is True
     assert all(s["simulated"] for s in services.catalogue())
+
+
+def test_web_search_is_capped_per_turn():
+    """A guest is waiting: the agent may compare sources, not keep rewording its query."""
+    from app import llm
+    from app.agent import Agents
+
+    seen = {"n": 0}
+
+    class Searcher(llm.ToolChat):
+        def __init__(self, *a, **k):
+            pass
+
+        def step(self):
+            seen["n"] += 1
+            query = "attempt %d" % seen["n"]
+            call = type("C", (), {"name": "web_search", "args": {"query": query}, "id": str(seen["n"])})()
+            return type("T", (), {"calls": [call]})()
+
+        def add_results(self, results):
+            pass
+
+    rid = next(iter(engine.reservations))
+    agents = Agents(engine)
+    agents._loop(rid, "concierge", Searcher(), agents._concierge_tool, max_steps=8)
+    done = [a for a in engine.activity if a.get("tool") == "web_search"]
+    refused = [a for a in engine.activity if a.get("tool") == "search_budget"]
+    assert len(done) <= Agents.SEARCH_BUDGET, "%d searches in one turn" % len(done)
+    assert refused, "the budget should be recorded when it stops a search"
