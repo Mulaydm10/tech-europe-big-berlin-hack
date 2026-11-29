@@ -242,7 +242,10 @@ def polish(draft: str, guest_name: str, language: str) -> str:
 
 
 def vision(prompt: str, image_jpeg: bytes) -> str | None:
-    return _ask("You inspect camera frames for an apartment operations team. Be brief and literal.", prompt, 200, image_jpeg)
+    """Read one frame. The budget is generous because a cramped one came back empty: the model
+    spends tokens thinking before it writes, and a 200-token ceiling left nothing to write with."""
+    return _ask("You inspect photos and camera frames for an apartment operations team. "
+                "Be brief, literal and specific. Never guess.", prompt, 600, image_jpeg)
 
 
 def copilot(context_json: str) -> dict | None:

@@ -199,7 +199,9 @@ class Engine:
             if image_b64:
                 seen = self.agent.look(rid, image_b64)
                 if seen:
-                    self.messages[rid][start - 1]["text"] += f"\n[CAMERA] {seen}"
+                    # keep it beside the message, never inside it: pasting the Vision agent's
+                    # analysis into the guest's own words shows them the AI thinking about them
+                    self.messages[rid][start - 1]["vision"] = seen
             if self.agent.concierge(rid):
                 self._enforce(rid, text)
                 return self.messages[rid][start:]

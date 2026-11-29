@@ -25,7 +25,9 @@ from .obs import Timer, log
 from .engine import Engine
 
 TOKEN_LIFETIME_SECONDS = 24 * 60 * 60
-MESSAGE_FIELDS = ("at", "from", "text", "tag", "guide", "by")
+# what a guest may see. "vision" is deliberately absent: it is the AI's reading of their
+# photo, which is working material, not something to show them.
+MESSAGE_FIELDS = ("at", "from", "text", "tag", "guide", "by", "image")
 
 
 def _secret() -> bytes:

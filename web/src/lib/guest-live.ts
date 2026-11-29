@@ -10,6 +10,7 @@ export type LiveMessage = {
   at?: string;
   by?: string;      // which agent wrote it
   tag?: string;
+  image?: boolean;  // the guest attached a photo; what the AI read in it stays on our side
 };
 
 export type Session = {

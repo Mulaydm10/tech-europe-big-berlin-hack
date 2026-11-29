@@ -433,6 +433,15 @@ export function LiveHelp({ onFallback }: { onFallback: () => void }) {
                 {m.from === "guest" ? "You" : AGENT_LABEL[m.by ?? ""] ?? "Arbio"}
               </p>
               <Rich text={m.text} />
+              {m.image ? (
+                <span className="mt-1 flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.08em] opacity-70">
+                  <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="3" y="6" width="18" height="14" rx="2" />
+                    <circle cx="12" cy="13" r="3.2" />
+                  </svg>
+                  photo sent
+                </span>
+              ) : null}
             </div>
           </div>
         ))}

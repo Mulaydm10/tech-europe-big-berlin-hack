@@ -82,8 +82,9 @@ CONCIERGE_TOOLS = [SEARCH_TOOL, DIAG_TOOL,
        ["text", "kind"]),
     _t("show_guide", "Send the guest a short guide video with steps from the guide library. Best first move when a guide fits.",
        {"guide_id": S}, ["guide_id"]),
-    _t("ask_to_see", "Ask the guest to point their camera at something (only works if they are on a video call; otherwise "
-       "it asks them to start one). Use it when seeing would settle the diagnosis: error codes, lights, leaks, damage.",
+    _t("ask_to_see", "Ask the guest to point their camera at something during a video call. In chat, do not use this: "
+       "just ask them in reply_to_guest to send a photo with the + button. Use it when seeing would settle the "
+       "diagnosis: error codes, lights, leaks, damage, how dirty something is.",
        {"what": S}, ["what"]),
     _t("open_case", "Open a case for a new, distinct guest problem.",
        {"case_type": S, "priority": {"type": "string", "enum": PRIORITIES}, "summary": S},
@@ -143,12 +144,13 @@ The guest is in the apartment and something is wrong. Solve as much as you can y
 - DIAGNOSIS LOOP (every turn while a case is open): 1) list hypotheses for the cause from Arbio's records (unit/building notes, knowledge entries, equipment status, smart-lock battery, cleaning & repair plan, mailbox) and what the guest said; 2) call update_diagnosis; 3) ask the guest for the ONE test or fact that best separates the top hypotheses (or send the guide / ask_to_see); 4) on the next message update likelihoods. Stop when one cause is >= 0.8 and fixed, or remote_fixable=false -> hand_off_to_dispatch.
 - When the playbook is not enough (unknown device, error code, unusual symptom), use web_search with the device model and symptom, compare the candidate fixes, and give the guest the safest one step by step. Search again with what you learned if it did not work.
 - If a guide video fits, send it with show_guide, then ask if it worked.
-- If seeing it would settle the diagnosis (error code, lights, leak, damage), use ask_to_see. Camera observations from the Vision agent arrive as [CAMERA] lines.
+- SEEING IT: a guest can send a photo or a short video straight into the chat with the + button, and can also be on a video call. If seeing would settle the diagnosis (an error code, status lights, a leak, damage, how dirty something is), ask for one: "Could you send me a photo of the display?" is usually faster than five questions. Use ask_to_see when they are on a call. What the Vision agent reads from their photo reaches you as a [CAMERA] line on their message; it is your working material, so use the facts in it but never quote it back at the guest or mention the Vision agent.
 - Apply policies yourself where allowed (e.g. late checkout via change_checkout).
 - Emergencies (water, gas, fire, someone locked out at night): give the safety instruction first, then hand_off_to_dispatch immediately.
 - When remote fixing is exhausted or it needs someone on site: hand_off_to_dispatch, then tell the guest what was arranged and when.
 - New info on a handed-off case (worse, still waiting, new detail): hand_off_to_dispatch again with event set.
 - When the guest confirms it works: resolve_case.
+PRECEDENCE when instructions pull against each other: safety first, then the decision engine's verdict, then the rulebook and the payment gate, then what you may arrange, then speed. A rule that stops you promising something always wins over being helpful.
 DECISION ENGINE: live context carries decision_engine_verdicts per case. It is binding: "emergency" -> safety instruction then hand_off_to_dispatch now; "escalate" -> hand off / update dispatch; "assist" -> keep the reply short and say a colleague is joining (a human reviews); "auto" -> keep solving yourself.
 NEVER promise the guest a time, a visit, money or a hotel that no team has confirmed. Say what is being arranged and when you will update them next (e.g. "I'll update you by 10:45"). Only quote times that the Dispatcher returned as confirmed or that are in the cleaning & repair plan.
 SPEED: do everything for this turn in ONE step by calling several tools at once (e.g. open_case + update_diagnosis + reply_to_guest together). Your turn ends as soon as you message the guest, so call any other tools in the same step or before.
@@ -162,6 +164,7 @@ CHANNEL tells you if the guest is in chat, on a voice call or on a video call: o
 
 DISPATCH_SYSTEM = """You are the FixFlow Dispatcher, the operations AI agent for Arbio. The Concierge has handed you a guest problem it could not solve remotely, or new information about one.
 Your job: make sure the right team does the right thing in time, with ownership obvious.
+- If the guest sent a photo, the Vision agent's reading of it is in the conversation as a [CAMERA] line. Put what it says into the ticket (the error code, where the water is, how heavy the clean is) so whoever goes knows before they arrive.
 - ROUTING LOOP: call plan_routing first. Walk its steps in order: create a ticket for each step whose condition holds now (skip "if needed" steps until they are), with the person it resolved. When new information arrives, re-check the plan: a later step may now be needed (e.g. move, compensation).
 - Choose team(s) (Arbio's real teams): property_management (local team on the ground: owns repairs, visits, technicians, owners; Berlin or Vienna), technician (external companies: heating/plumbing/electrics/pests; PM decides and books them), cleaning (cleaning partner: re-cleans, linen, items, key checks), guest_comm (Guest Communication: stays responsible for the guest, calls them), guest_experience (compensation, refunds, relocations approval, escalated guests), central_ops (calendar, availability, relocations, extensions), finops (payments, deposits, refunds).
 - Arbio rules: fix first, compensate second; hand over to a TEAM, Guest Communication stays responsible for the guest; urgent = at once, high = within 2h, medium = same working day, low = within 24h; nights/weekends have fewer people and non-urgent repairs wait until Monday; repairs over budget or changes to a flat need the owner's written consent via Property Management; a case is done only when the fix is confirmed AND the guest is told. Check people's availability in the records before promising times. Use arbio_records (knowledge, notes, plan, mailbox): they can disagree or be outdated, prefer the newest.
@@ -172,8 +175,24 @@ Your job: make sure the right team does the right thing in time, with ownership 
 - guest_summary must be guest-safe and honest: only confirmed facts; otherwise "being arranged, next update by HH:MM".
 - Finish with done(guest_summary)."""
 
-VISION_PROMPT = """You are the FixFlow Vision agent. A guest in a short-stay apartment is on a video call about this problem: {problem}.
-Look at the camera frame and report in 1-2 sentences only what matters for fixing it. If what you see is dirt, rubbish, stains, an unmade flat or a mess left behind, say plainly that the flat needs cleaning and what kind: visible error codes or lights, water, damage, device model, settings. Say plainly if the relevant thing is not visible."""
+VISION_PROMPT = """A guest in an Arbio short-stay apartment sent this photo about: {problem}.
+They said: "{said}"
+
+Tell a colleague what they need before they set off. Two or three short sentences, no preamble, no
+apology, do not address the guest.
+
+Look for whichever are present:
+- Numbers and text: error codes exactly as shown (F.28, E5), brand and model, pressure or thermostat
+  readings, status lights and their colour and whether they blink.
+- Water: where, how much, still running or stopped, what is near it, anything electrical in reach.
+- Damage: what is broken, cracked, detached, burnt or mouldy, and roughly how big.
+- Cleanliness: rubbish, used bedding, dishes, food, stains. Say what kind of clean it needs.
+- Missing or wrong items; which room; anything that raises urgency (a cot, a child's things, cold).
+
+Only what is visible. If the important thing is out of frame, dark, blurred or unrelated, say so and
+say what to photograph instead.
+End with one line: "Likely: <wifi|heating|hot_water|leak|appliance|dirty|access|pests|mould|
+item_request|other>" or "Likely: unclear"."""
 
 
 # ---------------------------------------------------------------- runner
@@ -289,6 +308,9 @@ class Agents:
         for m in self.e.messages[rid][-18:]:
             role = "user" if m["from"] == "guest" else "model"
             text = m["text"] if role == "user" else f"[sent to guest] {m['text']}"
+            if role == "user" and m.get("vision"):
+                # the Vision agent's reading of their photo, for us to use and never to quote back
+                text += f"\n[CAMERA] {m['vision']}"
             if turns and turns[-1][0] == role:
                 turns[-1][1] += "\n" + text
             else:
@@ -302,10 +324,12 @@ class Agents:
     def look(self, rid: str, image_b64: str) -> str | None:
         case = self.e.open_case(rid)
         problem = self.e.playbook["cases"][case.type]["label"] if case else "not yet known"
+        said = next((m["text"] for m in reversed(self.e.messages.get(rid, []))
+                     if m["from"] == "guest" and m["text"].strip()), "")[:300]
         import time
         self._live(rid, "vision", "thinking", "reading the camera frame")
         t0 = time.time()
-        seen = llm.vision(VISION_PROMPT.format(problem=problem), base64.b64decode(image_b64))
+        seen = llm.vision(VISION_PROMPT.format(problem=problem, said=said), base64.b64decode(image_b64))
         self._live(None, None, "")
         if not seen:
             self._act(rid, "vision", "look", {"problem": problem}, {"error": "vision model unavailable"})
