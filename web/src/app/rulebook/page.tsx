@@ -180,6 +180,25 @@ async function Ledger() {
           </p>
         </section>
 
+        <nav className="sticky top-16 z-30 mt-10 border-y border-ink/10 bg-white/90 backdrop-blur lg:top-20">
+          <div className="mx-auto flex max-w-6xl gap-6 overflow-x-auto px-4 py-3 lg:px-6">
+            {[
+              ["#teams", "Who may do what"],
+              ["#services", "What it can do"],
+              ["#open", "What it will not guess"],
+              ["#live", "Watch it work"],
+            ].map(([href, label]) => (
+              <a
+                key={href}
+                href={href}
+                className="whitespace-nowrap font-mono text-[11px] uppercase tracking-[0.08em] text-quiet hover:text-ink"
+              >
+                {label}
+              </a>
+            ))}
+          </div>
+        </nav>
+
         <section className="mx-auto mt-12 grid max-w-6xl gap-3 px-4 sm:grid-cols-2 lg:grid-cols-4 lg:px-6">
           {[
             ["Rules", counts.total, "from their own documents"],
@@ -187,16 +206,36 @@ async function Ledger() {
             ["Contested", counts.contested, "the documents disagree"],
             ["Gaps", counts.gap, "no written process"],
           ].map(([label, value, hint]) => (
-            <div key={String(label)} className="rounded-card bg-mist p-6">
-              <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-quiet">{label}</p>
+            <div
+              key={String(label)}
+              className={`rounded-card p-6 ${
+                label === "Contested" || label === "Gaps" ? "bg-ink text-white" : "bg-mist"
+              }`}
+            >
+              <p
+                className={`font-mono text-[11px] uppercase tracking-[0.08em] ${
+                  label === "Contested" || label === "Gaps" ? "text-lime" : "text-quiet"
+                }`}
+              >
+                {label}
+              </p>
               <p className="mt-2 text-5xl leading-none">{String(value)}</p>
-              <p className="mt-2 text-base leading-6 text-quiet">{hint}</p>
+              <p
+                className={`mt-2 text-base leading-6 ${
+                  label === "Contested" || label === "Gaps" ? "text-white/70" : "text-quiet"
+                }`}
+              >
+                {hint}
+              </p>
             </div>
           ))}
         </section>
 
-        <section className="mx-auto mt-16 max-w-6xl px-4 lg:px-6">
-          <h2 className="text-3xl leading-none sm:text-4xl">What each team may do on its own</h2>
+        <section id="teams" className="mx-auto mt-20 max-w-6xl scroll-mt-32 px-4 lg:px-6">
+          <p className="inline-flex rounded-md bg-mist px-3 py-1 font-mono text-[11px] uppercase tracking-[0.08em]">
+            The dial
+          </p>
+          <h2 className="mt-4 text-3xl leading-none sm:text-5xl">What each team may do on its own</h2>
           <p className="mt-4 max-w-2xl text-lg leading-7 text-quiet">
             Degrees of freedom, checked before the agent acts rather than suggested to it. Struck through is a thing the
             team may never do. Each card cites the Arbio sentence that grants or withholds it.
@@ -247,8 +286,11 @@ async function Ledger() {
         </section>
 
         {services ? (
-          <section className="mx-auto mt-20 max-w-6xl px-4 lg:px-6">
-            <h2 className="text-3xl leading-none sm:text-4xl">What the desk can actually do</h2>
+          <section id="services" className="mx-auto mt-24 max-w-6xl scroll-mt-32 px-4 lg:px-6">
+            <p className="inline-flex rounded-md bg-mist px-3 py-1 font-mono text-[11px] uppercase tracking-[0.08em]">
+              The hands
+            </p>
+            <h2 className="mt-4 text-3xl leading-none sm:text-5xl">What the desk can actually do</h2>
             <p className="mt-4 max-w-2xl text-lg leading-7 text-quiet">
               Routing a ticket tells a person what to do. These the agents can do themselves. The same card
               decides: inside its freedom an agent books it outright, over its limit the job waits for the
@@ -283,8 +325,11 @@ async function Ledger() {
           </section>
         ) : null}
 
-        <section className="mx-auto mt-20 max-w-6xl px-4 lg:px-6">
-          <h2 className="text-3xl leading-none sm:text-4xl">Where the documents disagree</h2>
+        <section id="open" className="mx-auto mt-24 max-w-6xl scroll-mt-32 px-4 lg:px-6">
+          <p className="inline-flex rounded-md bg-mist px-3 py-1 font-mono text-[11px] uppercase tracking-[0.08em]">
+            The honesty
+          </p>
+          <h2 className="mt-4 text-3xl leading-none sm:text-5xl">Where the documents disagree</h2>
           <p className="mt-4 max-w-2xl text-lg leading-7 text-quiet">
             These {open.length} questions are not settled anywhere in writing. The desk takes the reversible action and
             asks the named person; the answer becomes a rule with their name on it.
@@ -296,7 +341,7 @@ async function Ledger() {
           </div>
         </section>
 
-        <section className="mx-auto my-20 max-w-6xl px-4 lg:px-6">
+        <section id="live" className="mx-auto my-24 max-w-6xl scroll-mt-32 px-4 lg:px-6">
           <div className="rounded-card bg-ink p-8 text-white sm:p-12">
             <p className="inline-flex rounded-md bg-lime px-3 py-1 font-mono text-[11px] uppercase tracking-[0.08em] text-ink">
               Live
