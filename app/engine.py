@@ -95,10 +95,16 @@ class Engine:
             PLAYBOOK["teams"] = world.teams()
         else:
             PLAYBOOK["teams"] = SYNTH_TEAMS
+        # a guest talking to us right now is not demo data: keep their stay and their words,
+        # otherwise "Reset demo" drops live visitors mid-sentence and every agent tool then fails
+        live = {k: v for k, v in getattr(self, "reservations", {}).items() if k.startswith("rsv-demo-")}
+        live_msgs = {k: getattr(self, "messages", {}).get(k, []) for k in live}
         self.buildings, self.units, self.reservations = data.build()
+        self.reservations.update(live)
         self.cases: dict[str, Case] = {}
         self.tickets: dict[str, Ticket] = {}
         self.messages: dict[str, list[dict]] = {r: [] for r in self.reservations}
+        self.messages.update(live_msgs)
         self.activity: list[dict] = []
         self.live: dict | None = None
         self.verdicts: dict[str, dict] = {}

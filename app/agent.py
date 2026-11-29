@@ -199,6 +199,7 @@ class Agents:
 
     def _loop(self, rid, agent, chat: llm.ToolChat, impl, max_steps=8) -> None:
         import time
+        failed: dict[tuple, int] = {}   # a call that fails the same way twice is a loop, not a retry
         try:
             for n in range(max_steps):
                 self._live(rid, agent, "thinking", f"step {n + 1}")
@@ -213,8 +214,23 @@ class Agents:
                     t1 = time.time()
                     try:
                         out = impl(rid, call.name, dict(call.args))
+                    except KeyError as ex:
+                        # something it named is gone (the demo was reset under it). A bare KeyError
+                        # reads as nonsense to the model, which then retries it until the turn times out.
+                        out = {"error": f"{ex} does not exist any more, probably because the demo was reset",
+                               "fix": "Do not retry this and do not invent another id. Reply to the "
+                                      "guest with what you already know, or end the turn."}
                     except Exception as ex:  # noqa: BLE001  guardrail errors go back to the model
-                        out = {"error": str(ex)[:200]}
+                        out = {"error": str(ex)[:200],
+                               "fix": "Correct the arguments and try at most once more, or move on."}
+                    # the same call failing twice in one turn is a loop, not a retry
+                    if isinstance(out, dict) and out.get("error"):
+                        sig = (call.name, repr(sorted(dict(call.args).items()))[:300])
+                        failed[sig] = failed.get(sig, 0) + 1
+                        if failed[sig] >= 2:
+                            self._act(rid, agent, "loop_stopped", {"tool": call.name},
+                                      {"error": "the same failing call was repeated", "times": failed[sig]})
+                            return
                     self._act(rid, agent, call.name, call.args, out, ms=think_ms + int((time.time() - t1) * 1000))
                     think_ms = 0
                     stop = stop or (isinstance(out, dict) and out.get("_stop"))
