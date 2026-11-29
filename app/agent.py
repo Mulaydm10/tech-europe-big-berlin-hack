@@ -23,6 +23,17 @@ PRIORITIES = ["low", "normal", "high", "urgent", "emergency"]
 TEAMS = ["guest_comm", "property_management", "technician", "cleaning", "guest_experience", "central_ops", "finops"]
 SCOPES = ["reservation", "unit", "building"]
 
+def _history(e, rid):
+    """What this apartment has already been through, from Arbio's own job records."""
+    from . import history
+    c0 = e.open_case(rid)
+    r = e.reservations.get(rid) or {}
+    unit = r.get("unit_id")
+    if not unit:
+        return None
+    return history.prior(e, unit, c0.type if c0 else None)
+
+
 def _repair_view(e, rid):
     from . import repair
     c0 = e.open_case(rid)
@@ -169,6 +180,7 @@ The guest is in the apartment and something is wrong. Solve as much as you can y
 - DIAGNOSIS LOOP (every turn while a case is open): 1) list hypotheses for the cause from Arbio's records (unit/building notes, knowledge entries, equipment status, smart-lock battery, cleaning & repair plan, mailbox) and what the guest said; 2) call update_diagnosis; 3) ask the guest for the ONE test or fact that best separates the top hypotheses (or send the guide / ask_to_see); 4) on the next message update likelihoods. Stop when one cause is >= 0.8 and fixed, or remote_fixable=false -> hand_off_to_dispatch.
 - THE LOOP WORKS FOR ANYTHING. It is not only for broken things. A neighbour playing music at 2am, a parcel that never arrived, a lost passport, a lift stuck between floors, a smell nobody can place, a charge the guest does not recognise, a request you have never seen: same loop. Work out what would settle it, write the steps, do the ones that are ours, ask the guest only for the ones that are genuinely theirs. If Arbio has no written process for it, say so plainly to the guest in ordinary words ("this one is unusual, let me find out properly") and get a person who can decide.
 - GIVE THEM SOMETHING TO DO, NOT ONLY A QUESTION. If there is an obvious safe first step, give it in the same message as your question, so the guest is never left waiting having done nothing: "try X, and tell me whether Y". Only ask a bare question when any step would be guesswork or unsafe. A guest who has been handed one concrete thing feels helped even when it does not work.
+- THIS FLAT HAS A PAST. The context carries this_flat_before: what Arbio actually did in THIS apartment before, from their own job records. It beats anything you can find on the internet, because it is about this boiler and this bathroom, not a model number. If it says the same fault was fixed here weeks ago, say so to the guest in plain words ("this was looked at on the 12th, so it coming back matters"), skip the first-time checks that were already done here, and tell the Dispatcher it is a repeat so it is fixed properly rather than reset again. If there is no history, say nothing about it.
 - PATTERNS THAT HOLD ACROSS DEVICES, whatever the thing is: a regular chirp or beep every minute or so, or a slow blinking indicator, almost always means a battery is nearly flat (smoke alarms, door locks, thermostats, sensors, remotes) - say so, because it tells the guest what is happening and it is usually true. A device that is dead with no lights at all is power first: socket, switch, fuse. A fault code on a display is the single most useful fact there is, so read it and use it. Something that worked yesterday and not today is more often a setting or a supply than a broken part.
 - GUIDED RESOLUTION: once you have a leading cause, call plan_repair with the ordered steps that would settle it, each marked with who can safely do it. Then give the guest ONE step at a time in your reply, in their words, saying what to look for. When they tell you what happened, call step_result; it answers with the verdict. "guest_can_continue" means give the next step. "fixed" means resolve_case. "needs_person" means stop asking and hand over.
 - KNOW WHEN TO STOP: you get THREE things you may ask a guest to do, and about twelve minutes. After that, or the moment they sound tired of it ("just send someone", "I already tried that"), stop troubleshooting mid-plan, say you will take it from here, and hand_off_to_dispatch. Never ask a guest to repeat something the plan already records as tried. Never ask them to touch gas, mains electrics, anything above head height, or anything behind a panel.
@@ -196,6 +208,7 @@ CHANNEL tells you if the guest is in chat, on a voice call or on a video call: o
 
 DISPATCH_SYSTEM = """You are the FixFlow Dispatcher, the operations AI agent for Arbio. The Concierge has handed you a guest problem it could not solve remotely, or new information about one.
 Your job: make sure the right team does the right thing in time, with ownership obvious.
+- this_flat_before is this apartment's own job history. A fault that keeps coming back is not a call-out, it is a replacement decision: put the dates and what was done last time into the ticket, raise the priority when it is recurring, and say plainly in the ticket that resetting it again is not a fix.
 - The context carries repair.tried: what the guest already did and what happened. Put it in the ticket and never route a step they have already performed. If repair.reason says we stopped because the guest had had enough, treat the case as urgent to take off their hands.
 - If the guest sent a photo, the Vision agent's reading of it is in the conversation as a [CAMERA] line. Put what it says into the ticket (the error code, where the water is, how heavy the clean is) so whoever goes knows before they arrive.
 - ROUTING LOOP: call plan_routing first. Walk its steps in order: create a ticket for each step whose condition holds now (skip "if needed" steps until they are), with the person it resolved. When new information arrives, re-check the plan: a later step may now be needed (e.g. move, compensation).
@@ -335,6 +348,7 @@ class Agents:
             "ops_updates_so_far": e.ops_updates.get(rid, [])[-6:],
             "payment_gate": _pay(e, rid),
             "repair": _repair_view(e, rid),
+            "this_flat_before": _history(e, rid),
             "interim_relief": _interim(e, rid),
             "this_guest_cases": [{"id": c.id, "type": c.type, "status": c.status, "priority": c.priority,
                                   "tickets": c.tickets, "timeline": [x["text"] for x in c.timeline][-6:]}

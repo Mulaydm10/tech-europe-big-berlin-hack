@@ -44,6 +44,61 @@ def eligible(engine, tk) -> bool:
             and not any(b["ticket"] == tk.id for b in logistics.briefs.values()))
 
 
+def brief_on_arrival(engine, tid: str) -> dict:
+    """Call whoever is about to start work and tell them what they are walking into.
+
+    Different call from the one that asks "can you take this": by now the job is theirs, so the point
+    is that nobody arrives cold. They hear the flat's own history, what the guest already tried, what
+    not to ask again, and how to reach the guest.
+    """
+    tk = engine.tickets.get(tid)
+    if not tk:
+        return {"ok": False, "error": "unknown ticket"}
+    case = engine.cases[tk.case_id]
+    rid = case.reservation_id
+    r = engine.reservations[rid]
+    number = logistics.phone_for(tk.assignee)
+    if not number:
+        return {"ok": False, "error": f"no phone number for {tk.assignee}"}
+    if _state(tk).get("arrival_briefed"):
+        return {"ok": True, "skipped": "already briefed on arrival"}
+
+    from . import history, repair
+    unit = engine.units[r["unit_id"]]
+    past = history.prior(engine, r["unit_id"], case.type)
+    tried = repair.tried(case)
+    lines = [f"Hello {tk.assignee.split()[0]}, this is the Arbio assistant with the details for "
+             f"{unit['name']} before you start."]
+    lines.append(f"The guest is {r['guest_name']}. The problem is "
+                 f"{engine.playbook['cases'][case.type]['label']}.")
+    if tried:
+        lines.append("Please do not ask them to repeat what they have already done: "
+                     + "; ".join(t.split(" -> ")[0] for t in tried[:3]) + ".")
+    if past:
+        lines.append("This flat has history. " + past["summary"].split(";")[0] + ".")
+        if past["is_recurring"]:
+            lines.append("It has come back more than once, so please treat it as a proper repair "
+                         "rather than a reset.")
+    if r.get("guest_phone"):
+        lines.append("You can reach the guest on the number in the ticket.")
+    lines.append("Thank you.")
+    brief = " ".join(lines)
+
+    token = secrets.token_urlsafe(12)
+    ncco = [*asyncio.run(phone.say(brief, "en"))]
+    frm = os.environ.get("VONAGE_FROM_NUMBER")
+    res = logistics._post_call({"to": [{"type": "phone", "number": phone.normalize(number)}], "ncco": ncco,
+                                **({"from": {"type": "phone", "number": phone.normalize(frm)}} if frm
+                                   else {"random_from_number": True}),
+                                "event_url": [f"{phone.PUBLIC}/api/phone/work/{token}/event"]})
+    ok = res.get("status") in (200, 201)
+    _state(tk)["arrival_briefed"] = True
+    tk.log(("Briefed " + tk.assignee + " on arrival" if ok else f"Arrival brief failed: {res}"), "worker")
+    log("worker", "arrival_brief", ticket=tid, person=tk.assignee, ok=ok,
+        had_history=bool(past), tried_steps=len(tried))
+    return {"ok": ok, "brief": brief, "called": tk.assignee, "detail": res}
+
+
 def work(engine, tid: str, why: str = "new ticket") -> dict:
     """Call the ticket owner with a brief and a question; the answer comes back to /api/phone/work/{token}."""
     tk = engine.tickets[tid]

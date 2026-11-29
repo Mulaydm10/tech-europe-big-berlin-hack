@@ -62,14 +62,30 @@ def write_brief(engine, rid: str, ticket) -> str:
     unit = engine.units[r["unit_id"]]["name"]
     case = engine.cases[ticket.case_id]
     label = engine.playbook["cases"][case.type]["label"]
+    from . import history, repair
+    past = history.prior(engine, r["unit_id"], case.type)
+    tried = repair.tried(case)
     facts = (f"Guest {r['guest_name']} in {unit}. Case: {label}. Ticket for {ticket.team}: {ticket.title}. "
              f"Priority {ticket.priority}, due {ticket.due:%H:%M}. Recent timeline: "
              + "; ".join(x["text"] for x in case.timeline[-5:]))
-    text = llm._ask("You brief a colleague by phone for Arbio, a short-stay apartment operator. Three short "
-                    "spoken sentences: who and where, what is wrong and what was tried, what we need from them now. "
-                    "No markdown, no IDs.", facts, 160)
-    return text or f"Hi, this is the Arbio assistant. {r['guest_name']} in {unit} has an urgent issue: {label}. " \
-                   f"We need you on it, priority {ticket.priority}."
+    if tried:
+        # so nobody arrives and asks the guest to restart the thing they restarted an hour ago
+        facts += ". The guest already tried: " + "; ".join(tried[:4])
+    if past:
+        facts += ". This flat's own history: " + past["summary"]
+        if past["is_recurring"]:
+            facts += ". This is a repeat, so it needs fixing properly rather than resetting again"
+    text = llm._ask("You brief a colleague by phone for Arbio, a short-stay apartment operator. Three or four "
+                    "short spoken sentences: who and where, what is wrong, what the guest already tried so they "
+                    "do not repeat it, anything this flat has a history of, and what we need from them now. "
+                    "No markdown, no IDs, nothing they cannot act on.", facts, 240)
+    fallback = (f"Hi, this is the Arbio assistant. {r['guest_name']} in {unit} has an urgent issue: {label}. "
+                f"We need you on it, priority {ticket.priority}.")
+    if tried:
+        fallback += f" The guest already tried {tried[0].split(' -> ')[0]}."
+    if past and past["is_recurring"]:
+        fallback += " Note this flat has had the same problem before."
+    return text or fallback
 
 
 def _post_call(body: dict) -> dict:
