@@ -8,6 +8,7 @@ money, urgency, and decisions it should not make alone.
 
 | | |
 |---|---|
+| **Demo video (2 min)** | https://drive.google.com/file/d/1wqDgHynChGyIkBWfA0d-rzq3TRTlpJmr/view?usp=sharing |
 | **Guest side (live)** | https://fixflow-arbio.vercel.app/stay?chat=1 |
 | **Operations dashboard (read-only)** | https://dhruvs-mac-mini.tailaf7ebe.ts.net/public/ops |
 | **The rulebook, public** | https://fixflow-arbio.vercel.app/rulebook |
@@ -194,6 +195,9 @@ Keys, all optional: `GEMINI_API_KEY`, `GRADIUM_API_KEY`, `TAVILY_API_KEY`,
 Real phone numbers live in `data/contacts.local.yaml`, which is git-ignored and never committed.
 
 ---
+
+The last 23 seconds of the demo video are an unedited phone recording made outside a real
+building on submission day: no staging, no retakes, the deployed site on somebody's own phone.
 
 ## Honesty
 
