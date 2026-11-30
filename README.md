@@ -10,21 +10,24 @@ money, urgency, and decisions it should not make alone.
 |---|---|
 | **Demo video (2 min)** | https://drive.google.com/file/d/1wqDgHynChGyIkBWfA0d-rzq3TRTlpJmr/view?usp=sharing |
 | **Guest side (live)** | https://fixflow-arbio.vercel.app/stay?chat=1 |
-| **Operations dashboard (read-only)** | https://dhruvs-mac-mini.tailaf7ebe.ts.net/public/ops |
+| **Operations dashboard (read-only)** | https://dhruvs-mac-mini.tailaf7ebe.ts.net/public/ops — *needs the engine running; off since the event* |
 | **The rulebook, public** | https://fixflow-arbio.vercel.app/rulebook |
 | **Scan to try it** | ![QR](docs/qr-chat.png) |
 
-> The engine runs on a Mac behind a Tailscale funnel; the guest site is on Vercel and proxies to it
-> at `/fx/*`, so the browser never makes a cross-origin request. If the funnel is off after the
-> event, the site still loads and says so.
+> **The engine is switched off.** It ran on a Mac behind a Tailscale funnel for the event; the guest
+> site is on Vercel and proxied to it at `/fx/*`, so the browser never made a cross-origin request.
+> The Vercel pages and the repo are unaffected and still load. To see it working, either watch the
+> two-minute video or run it yourself — it takes one command and needs no keys (see *Running it*).
 
 ---
 
 ## Try it in two minutes
 
-**No install, nothing to sign up for.** Scan the QR above, or open
-[fixflow-arbio.vercel.app/stay?chat=1](https://fixflow-arbio.vercel.app/stay?chat=1) — it drops you
-straight into the chat as a guest in a real Arbio apartment.
+**The hosted engine is off after the event, so the six prompts below need it running locally.**
+`uv sync && uv run uvicorn app.main:app --port 8077`, then open <http://localhost:8077/ops> and press
+**Guest view**. Everything works without a single API key: the deterministic rule engine answers in
+place of the models, and the findings, the rulebook and the ticket behaviour are all unaffected
+because they come from the data, not from a model.
 
 Then try these, in order. Each one exercises a different part of the system:
 
